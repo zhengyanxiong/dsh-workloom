@@ -17,7 +17,9 @@ import { ExecutionOwnership } from './service/execution-runtime.ts'
 import { registerAgentTools } from './service/agent-tools.ts'
 import { RemoteOperations } from './service/remote-operations.ts'
 import { createLoomExtensionHost } from './extension-host.ts'
-import type { LoomExtensionHost, LoomSessionId, LoomTaskId } from '../api/extensions.ts'
+import type { ExtensionSmokeRequest, ExtensionSmokeResult, LoomExtensionHost, LoomSessionId, LoomTaskId } from '../api/extensions.ts'
+import { apiTestingExtension } from '../extensions/api-testing/definition.ts'
+import type { ApiTestingRun } from '../extensions/api-testing/contract.ts'
 export type { ContextConfig, Config } from './service/config.ts'
 import type {
   AttachSessionRequest, CatalogSnapshot, CreateTaskRequest, CreateVersionRequest, GenerateLockRequest,
@@ -36,6 +38,26 @@ import {
   VERSION_CONTEXT_DEFAULTS,
   type VersionContextLimits,
 } from '../shared/version-context.ts'
+
+function parseApiTestingRun(value: unknown): ApiTestingRun {
+  if (typeof value !== 'object' || value === null) throw serviceError('extension_smoke_failed', 'api-testing returned an invalid run')
+  const run = value as Record<string, unknown>
+  if (typeof run.runId !== 'string' || typeof run.caseName !== 'string' || typeof run.status !== 'string' || !['queued', 'running', 'passed', 'failed'].includes(run.status) || typeof run.variables !== 'object' || run.variables === null || Array.isArray(run.variables)) {
+    throw serviceError('extension_smoke_failed', 'api-testing returned an invalid run')
+  }
+  const variables: Record<string, string> = {}
+  for (const [key, entry] of Object.entries(run.variables)) {
+    if (typeof entry !== 'string') throw serviceError('extension_smoke_failed', 'api-testing returned invalid variables')
+    variables[key] = entry
+  }
+  return {
+    runId: brandString<ApiTestingRun['runId']>(run.runId),
+    caseName: run.caseName,
+    status: run.status as ApiTestingRun['status'],
+    variables,
+    error: typeof run.error === 'string' ? run.error : undefined,
+  }
+}
 
 /** Native runtime-context registration subset the Host calls. */
 interface PromptContextRegistrar {
@@ -81,6 +103,7 @@ export default class LoomService extends TypertRemoteService {
   private readonly operations: RemoteOperations
   private readonly workflowMonitor = new WorkflowMonitor()
   private readonly extensionHost: LoomExtensionHost
+  private disposeApiTestingExtension: () => void
   private readonly extensionSessionBindings = new Map<string, () => void>()
 
   constructor(ctx: Context, config: Config) {
@@ -112,6 +135,7 @@ export default class LoomService extends TypertRemoteService {
         error: event => this.ctx.logger.error(`loom.extension ${JSON.stringify(event)}`),
       },
     })
+    this.disposeApiTestingExtension = () => {}
     mkdirSync(dirname(admitted.catalogFile), { recursive: true })
     mkdirSync(this.workspacesDir, { recursive: true })
     this.catalog = createCatalog(admitted.catalogFile, resolveCommit, resolveCommitTime)
@@ -254,6 +278,54 @@ export default class LoomService extends TypertRemoteService {
 
   @Remote
   snapshot(): Promise<CatalogSnapshot> { return this.operations.snapshot(operation => this.run(operation)) }
+
+  @Remote
+  async extensionSmoke(request: ExtensionSmokeRequest): Promise<ExtensionSmokeResult> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    const sessionBinding = this.versionContext.findSessionBinding(brandString<Branded<'SessionId'>>(request.sessionId))
+    if (sessionBinding === undefined || sessionBinding.taskId !== request.taskId) {
+      throw serviceError('extension_binding_required')
+    }
+    const sessionId = brandString<LoomSessionId>(request.sessionId)
+    const taskId = brandString<LoomTaskId>(request.taskId)
+    const extensionId = brandString<import('../api/extensions.ts').LoomExtensionId>('api-testing')
+    this.disposeApiTestingExtension()
+    this.disposeApiTestingExtension = this.extensionHost.register(apiTestingExtension)
+    const disposeBinding = this.extensionHost.bindSession({ sessionId, taskId })
+    let bindingReleased = false
+    let result: { readonly create: ApiTestingRun; readonly get: ApiTestingRun } | undefined
+    try {
+      this.extensionHost.resolvePolicy({
+        sessionId,
+        taskId,
+        extensionId,
+        profile: { enabled: request.profile.enabled, config: request.profile.config },
+      })
+      const create = parseApiTestingRun(await this.extensionHost.callControlledApi({
+        sessionId,
+        taskId,
+        extensionId,
+        method: 'api-testing.create-run',
+        input: { caseName: request.caseName },
+      }))
+      const get = parseApiTestingRun(await this.extensionHost.callControlledApi({
+        sessionId,
+        taskId,
+        extensionId,
+        method: 'api-testing.get-run',
+        input: { runId: create.runId },
+      }))
+      result = { create, get }
+    } finally {
+      disposeBinding()
+      bindingReleased = true
+      this.disposeApiTestingExtension()
+      this.disposeApiTestingExtension = () => {}
+    }
+    if (result === undefined) throw serviceError('extension_smoke_failed')
+    return { ...result, bindingReleased }
+  }
 
   @Remote
   createProject(request: ProjectConfig): Promise<ProjectRecord> { return this.operations.createProject(operation => this.run(operation), request) }

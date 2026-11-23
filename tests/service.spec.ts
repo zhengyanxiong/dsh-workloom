@@ -30,6 +30,49 @@ async function setup() {
   const call = (method: string, args: Record<string, unknown> = {}) => ctx.typertGateway.invoke({ namespace: 'loom', method, args, peer })
   return { ctx, call, fiber, dir }
 }
+it('executes the api-testing extension through the real Host gateway', async () => {
+  const { call, dir } = await setup()
+  const repo = join(dir, 'repo'); await mkdir(repo)
+  const exec = promisify(execFile)
+  await exec('git', ['init', '--quiet', repo])
+  await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
+  await writeFile(join(repo, 'file'), 'content')
+  await exec('git', ['-C', repo, 'add', 'file'])
+  await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
+  const project = await call('createProject', { request: { name: 'Extension smoke', sources: [{ id: 'web', repo, path: 'web' }], modules: [] } }) as { id: string }
+  const version = await call('createVersion', { request: { projectId: project.id, name: 'v', sources: [{ sourceId: 'web', ref: 'HEAD' }] } }) as { id: string }
+  const lock = await call('generateLock', { request: { versionId: version.id } }) as { id: string }
+  const task = await call('createTask', { request: { versionId: version.id, title: 'Extension smoke' } }) as { id: string }
+  const workspace = await call('prepareWorkspace', { request: { path: join(dir, 'ws'), versionId: version.id, lockId: lock.id, branches: { web: 'loom/v1/web-test0001' } } }) as { id: string }
+  await call('startAttempt', { request: { taskId: task.id, workspaceId: workspace.id } })
+  await expect(call('extensionSmoke', { request: {
+    sessionId: 'untrusted-session', taskId: task.id, caseName: 'untrusted',
+    profile: { enabled: true, config: { provider: 'fake' } },
+  } })).rejects.toThrow('extension_binding_required')
+  await call('attachSession', { request: { taskId: task.id, sessionId: 'runtime-session-queued' } })
+  await call('attachSession', { request: { taskId: task.id, sessionId: 'runtime-session-passed' } })
+  await call('snapshot')
+  const bindingSnapshot = await call('snapshot') as { tasks: { id: string; attempts: { sessionIds: string[]; workspaceId: string }[] }[] }
+  expect(bindingSnapshot.tasks).toEqual(expect.arrayContaining([expect.objectContaining({ id: task.id, attempts: expect.arrayContaining([expect.objectContaining({ sessionIds: expect.arrayContaining(['runtime-session-queued']) })]) })]))
+  const queued = await call('extensionSmoke', {
+    request: {
+      sessionId: 'runtime-session-queued',
+       taskId: task.id,
+      caseName: 'runtime-queued',
+      profile: { enabled: true, config: { provider: 'fake', autoComplete: false } },
+    },
+  }) as { create: { status: string }; get: { status: string }; bindingReleased: boolean }
+  expect(queued).toMatchObject({ create: { status: 'queued' }, get: { status: 'queued' }, bindingReleased: true })
+  const passed = await call('extensionSmoke', {
+    request: {
+      sessionId: 'runtime-session-passed',
+      taskId: task.id,
+      caseName: 'runtime-passed',
+      profile: { enabled: true, config: { provider: 'fake', autoComplete: true } },
+    },
+  }) as { create: { status: string }; get: { status: string }; bindingReleased: boolean }
+  expect(passed).toMatchObject({ create: { status: 'passed' }, get: { status: 'passed' }, bindingReleased: true })
+})
 it('creates durable catalog records through the real gateway', async () => {
   const { call } = await setup()
   const project = await call('createProject', { request: { name: 'Shop', sources: [{ id: 'web', repo: '/local/web', path: 'web' }], modules: [] } }) as { id: string }

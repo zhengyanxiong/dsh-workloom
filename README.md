@@ -19,6 +19,16 @@ Workloom 复用 DSH 原生的会话、Diff、输入框、模型选择、审批�
 | <img src="https://raw.githubusercontent.com/zhengyanxiong/dsh-workloom/main/assets/screenshots/task-session.png" width="100%" alt="A native Agent session opened from a Workloom task with Lock and version context"> | <img src="https://raw.githubusercontent.com/zhengyanxiong/dsh-workloom/main/assets/screenshots/settings.png" width="100%" alt="Workloom appearance themes and workspace preferences"> |
 
 > 截图使用演示项目 “Nimbus Storefront” 和 “Orbit Console”；Screenshots use the demo projects “Nimbus Storefront” and “Orbit Console”.
+>
+> ## 目标架构 / Target Architecture
+>
+> Workloom 的目标是把 DSH 原生运行时、项目任务和可插拔开发能力织成一个统一工作台。DSH Profile 负责加载独立 bundle，Loom Host 负责注册、授权和管理扩展；新增的 API Testing、开发流程 Agent 和未来 MCP 能力都先进入 Capability Layer，再按 Task policy 投影到 Prompt、Tool、Projection、API 和 UI。
+>
+> <a href="assets/architecture.html"><img src="assets/architecture.svg" width="100%" alt="Workloom target architecture: DSH bundles load into Cordis, Loom orchestrates capabilities, and Task policies connect extensions to Sessions and Agents"></a>
+>
+> [打开完整 HTML 架构图 / Open the full HTML diagram](assets/architecture.html)
+>
+> 图中标注了当前实现、目标架构和未来 Workflow Layer。`Capability Layer` 是当前扩展设计的重点；Workflow Layer 只作为后续流程编排的预留，不代表当前已经实现。
 
 ## 它能做什么
 
@@ -66,7 +76,25 @@ dsh plugin --profile desktop add dsh-workloom@0.3.5
 dsh plugin --profile web add file:/path/to/dsh-workloom-0.3.5.tgz
 ```
 
-## 快速开始
+## Capability Layer runtime smoke
+
+Workloom 的 `api-testing` Extension 默认关闭；它只会在 Task policy 显式启用后暴露受控的
+`create-run` / `get-run` API。fake provider 不访问网络：`autoComplete: false` 返回
+`queued`，`autoComplete: true` 返回 `passed`。诊断 Remote 还要求 Session 已在 Loom
+catalog 中通过 Task attempt 建立 trusted binding。
+
+在开发 checkout 中运行完整验证（使用隔离 Loom Profile 和端口 `3090`）：
+
+```bash
+pnpm run typecheck
+pnpm test
+pnpm run build
+pnpm run smoke
+```
+
+`pnpm run smoke` 会启动独立 Profile，准备 Workloom bundle，并检查 Host/Client 的运行时
+路径；不要把诊断 Remote 当作业务 API 使用。
+
 
 1. **新建项目**：填写项目名，添加一个或多个本地 Git 仓库；仓库使用绝对路径，工作区相对目录不能重叠。
 2. **新建版本**：为每个仓库填写分支、标签或 commit。Workloom 不会自动 fetch，ref 必须已经在本地存在。

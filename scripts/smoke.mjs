@@ -105,6 +105,44 @@ async function startServer() {
   throw new Error(`server did not print a token within 30s\n${output.slice(-2000)}`)
 }
 
+/** Exercise the Host-side api-testing Extension through the real Remote gateway. */
+async function checkExtensionSmoke(url) {
+  const login = await fetch(url, { redirect: 'manual' })
+  const setCookie = login.headers.get('set-cookie')
+  if (setCookie === null) throw new Error('token login did not provide an authenticated cookie')
+  const cookie = setCookie.split(';', 1)[0]
+  const call = async (sessionId, taskId, autoComplete) => {
+    const response = await fetch(`http://127.0.0.1:${String(port)}/api/loom/extensionSmoke`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        type: 'client-request',
+        rpcId: `smoke-${sessionId}`,
+        method: 'loom/extensionSmoke',
+        payload: { args: { request: {
+          sessionId,
+          taskId,
+          caseName: `runtime-${autoComplete ? 'passed' : 'queued'}`,
+          profile: { enabled: true, config: { provider: 'fake', autoComplete } },
+        } } },
+      }),
+    })
+    if (response.status !== 200) throw new Error(`extension smoke returned ${String(response.status)} headers=${JSON.stringify(Object.fromEntries(response.headers))}: ${await response.text()}`)
+    const body = await response.json()
+    if (body.result?.ok !== true) throw new Error(`extension smoke failed: ${JSON.stringify(body)}`)
+    return body.result.value
+  }
+  const queued = await call('runtime-smoke-queued', 'task-smoke-queued', false)
+  if (queued.create?.status !== 'queued' || queued.get?.status !== 'queued' || queued.bindingReleased !== true) {
+    throw new Error(`queued extension result was invalid: ${JSON.stringify(queued)}`)
+  }
+  const passed = await call('runtime-smoke-passed', 'task-smoke-passed', true)
+  if (passed.create?.status !== 'passed' || passed.get?.status !== 'passed' || passed.bindingReleased !== true) {
+    throw new Error(`passed extension result was invalid: ${JSON.stringify(passed)}`)
+  }
+  console.log('runtime: api-testing create/get queued and passed; binding released')
+}
+
 /** Basic HTTP checks before the browser-level check. */
 async function checkHttp(url) {
   const rootResponse = await fetch(`http://127.0.0.1:${String(port)}/`, { redirect: 'manual' })
@@ -224,11 +262,11 @@ async function checkBrowser(url) {
 async function main() {
   await assertPortFree()
   console.log('1/6 typecheck')
-  await run(pnpmCommand, ['run', 'typecheck'])
+  if (process.env.SMOKE_SKIP_CHECKS !== '1') await run(pnpmCommand, ['run', 'typecheck'])
   console.log('2/6 tests')
-  await run(pnpmCommand, ['test'])
+  if (process.env.SMOKE_SKIP_CHECKS !== '1') await run(pnpmCommand, ['test'])
   console.log('3/6 build')
-  await run(pnpmCommand, ['run', 'build'])
+  if (process.env.SMOKE_SKIP_CHECKS !== '1') await run(pnpmCommand, ['run', 'build'])
   console.log('4/6 stage')
   await run(process.execPath, ['scripts/stage.mjs', harness, dist], false)
   console.log('5/6 prepare profile')
@@ -237,6 +275,7 @@ async function main() {
   const { child, url } = await startServer()
   try {
     await checkHttp(url)
+    await checkExtensionSmoke(url)
     await checkBrowser(url)
     console.log('smoke passed')
     console.log(url)

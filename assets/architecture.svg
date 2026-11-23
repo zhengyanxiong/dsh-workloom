@@ -1,0 +1,41 @@
+<svg viewBox="0 0 1280 720" role="img" aria-labelledby="loom-architecture-title loom-architecture-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="loom-architecture-title">Workloom target architecture</title>
+<desc id="loom-architecture-desc">DSH loads independent bundles into Cordis. Loom provides a capability layer that connects extensions to tasks, sessions and agents under task policy.</desc>
+<defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4f5d75"/></marker>
+  <marker id="arrow-accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#bf4520"/></marker>
+  <marker id="arrow-link" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#2e5aa8"/></marker>
+</defs>
+<!-- zones -->
+<rect x="32" y="48" width="1216" height="156" rx="8" fill="rgba(45,49,66,.025)" stroke="rgba(45,49,66,.16)"/>
+<rect x="32" y="236" width="1216" height="338" rx="8" fill="rgba(191,69,32,.035)" stroke="rgba(191,69,32,.32)" stroke-dasharray="6,5"/>
+<rect x="32" y="604" width="1216" height="72" rx="8" fill="rgba(45,49,66,.025)" stroke="rgba(45,49,66,.16)"/>
+<text x="52" y="72" fill="#5a6580" font-size="11" font-family="Geist Mono, monospace" letter-spacing=".14em">DSH COMPOSITION PLANE · CURRENT</text>
+<text x="52" y="260" fill="#bf4520" font-size="11" font-family="Geist Mono, monospace" letter-spacing=".14em">LOOM ORCHESTRATION PLANE · CURRENT + TARGET</text>
+<text x="52" y="628" fill="#5a6580" font-size="11" font-family="Geist Mono, monospace" letter-spacing=".14em">PERSISTENCE AND FUTURE DIRECTION</text>
+<!-- arrows behind nodes -->
+<path d="M256 130 H320" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M544 130 H608" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M832 130 H896" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<path d="M720 204 V292" fill="none" stroke="#bf4520" stroke-width="1.5" marker-end="url(#arrow-accent)"/>
+<path d="M368 402 H304 V474 H256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M912 402 H976 V474 H1024" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M720 510 V640" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<path d="M1104 530 V640 H896" fill="none" stroke="#bf4520" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-accent)"/>
+<!-- top nodes -->
+<g><rect x="64" y="96" width="192" height="68" rx="6" fill="#fff" stroke="#2d3142"/><rect x="76" y="108" width="56" height="14" rx="2" fill="#ececec"/><text x="104" y="118" text-anchor="middle" fill="#5a6580" font-size="8" font-family="Geist Mono,monospace">PROFILE</text><text x="80" y="142" fill="#2d3142" font-size="14" font-weight="600">DSH Profile</text><text x="80" y="156" fill="#5a6580" font-size="10" font-family="Geist Mono,monospace">bundles + overlays</text></g>
+<g><rect x="320" y="96" width="224" height="68" rx="6" fill="#fff" stroke="#2d3142"/><rect x="332" y="108" width="64" height="14" rx="2" fill="#ececec"/><text x="364" y="118" text-anchor="middle" fill="#5a6580" font-size="8" font-family="Geist Mono,monospace">LOADER</text><text x="336" y="142" fill="#2d3142" font-size="14" font-weight="600">Bundle Loader</text><text x="336" y="156" fill="#5a6580" font-size="10" font-family="Geist Mono,monospace">patch → plugin tree</text></g>
+<g><rect x="608" y="96" width="224" height="68" rx="6" fill="#fff" stroke="#2d3142"/><rect x="620" y="108" width="64" height="14" rx="2" fill="#ececec"/><text x="652" y="118" text-anchor="middle" fill="#5a6580" font-size="8" font-family="Geist Mono,monospace">RUNTIME</text><text x="624" y="142" fill="#2d3142" font-size="14" font-weight="600">Cordis Runtime</text><text x="624" y="156" fill="#5a6580" font-size="10" font-family="Geist Mono,monospace">services + events</text></g>
+<g><rect x="896" y="96" width="320" height="68" rx="6" fill="#fff" stroke="#2d3142"/><rect x="908" y="108" width="72" height="14" rx="2" fill="#ececec"/><text x="944" y="118" text-anchor="middle" fill="#5a6580" font-size="8" font-family="Geist Mono,monospace">BUNDLES</text><text x="912" y="142" fill="#2d3142" font-size="14" font-weight="600">Independent Extensions</text><text x="912" y="156" fill="#5a6580" font-size="10" font-family="Geist Mono,monospace">api-testing · flow-agent · MCP</text></g>
+<!-- loom host focal -->
+<g><rect x="488" y="292" width="464" height="96" rx="8" fill="rgba(191,69,32,.08)" stroke="#bf4520" stroke-width="1.4"/><rect x="504" y="306" width="100" height="16" rx="2" fill="#bf4520"/><text x="554" y="318" text-anchor="middle" fill="#111" font-size="8" font-family="Geist Mono,monospace" letter-spacing=".12em">LOOM CORE</text><text x="512" y="348" fill="#2d3142" font-size="18" font-weight="600">Loom Host</text><text x="512" y="370" fill="#5a6580" font-size="11" font-family="Geist Mono,monospace">registry · lifecycle · trusted Session → Task binding</text></g>
+<!-- capability layer -->
+<g><rect x="368" y="402" width="544" height="108" rx="8" fill="#fff" stroke="#bf4520" stroke-width="1.2"/><rect x="384" y="416" width="152" height="16" rx="2" fill="rgba(191,69,32,.12)"/><text x="460" y="428" text-anchor="middle" fill="#bf4520" font-size="8" font-family="Geist Mono,monospace" letter-spacing=".12em">CAPABILITY LAYER</text><text x="392" y="458" fill="#2d3142" font-size="16" font-weight="600">TaskExtensionPolicy</text><text x="392" y="480" fill="#4f5d75" font-size="11">Prompt · Tools · Projection · API · UI</text><text x="392" y="496" fill="#5a6580" font-size="10" font-family="Geist Mono,monospace">policy decides access; projections record state</text></g>
+<!-- lower nodes -->
+<g><rect x="64" y="474" width="192" height="68" rx="6" fill="#fff" stroke="#2d3142"/><text x="80" y="500" fill="#2d3142" font-size="14" font-weight="600">Task Model</text><text x="80" y="520" fill="#5a6580" font-size="10" font-family="Geist Mono,monospace">project · version · lock · workspace</text></g>
+<g><rect x="1024" y="474" width="192" height="68" rx="6" fill="#fff" stroke="#2d3142"/><text x="1040" y="500" fill="#2d3142" font-size="14" font-weight="600">Session / Agent</text><text x="1040" y="520" fill="#5a6580" font-size="10" font-family="Geist Mono,monospace">native DSH execution context</text></g>
+<g><rect x="64" y="640" width="320" height="20" rx="4" fill="#ececec"/><text x="224" y="654" text-anchor="middle" fill="#4f5d75" font-size="10" font-family="Geist Mono,monospace">catalog.json · durable Loom state</text></g>
+<g><rect x="896" y="640" width="320" height="20" rx="4" fill="rgba(45,49,66,.04)" stroke="#5a6580" stroke-dasharray="4,3"/><text x="1056" y="654" text-anchor="middle" fill="#5a6580" font-size="10" font-family="Geist Mono,monospace">FUTURE · Workflow Layer</text></g>
+<!-- legend -->
+<line x1="64" y1="694" x2="96" y2="694" stroke="#bf4520" stroke-width="1.5"/><text x="104" y="698" fill="#5a6580" font-size="10">主编排路径</text><line x1="224" y1="694" x2="256" y2="694" stroke="#4f5d75" stroke-width="1.2"/><text x="264" y="698" fill="#5a6580" font-size="10">数据/能力流</text><line x1="384" y1="694" x2="416" y2="694" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4"/><text x="424" y="698" fill="#5a6580" font-size="10">目标或异步方向</text>
+</svg>
