@@ -1,10 +1,16 @@
-/* DSH component aliases bridged onto Loom's scoped design tokens. */
+/* DSH component aliases bridged onto Loom's scoped design tokens.
+   Semantic chrome that DSH derives from its own theme flags — tooltip and
+   toast surfaces, overlay masks, interaction overlays, toolbar fills, the
+   switch thumb and menu icons — is deliberately NOT bridged: Loom keeps
+   body[data-ds-dark-theme] in sync with its theme preference, so those
+   aliases already resolve to the native light/dark values. Inverting them
+   here (dark surfaces mapped onto ink) breaks designed contrasts such as the
+   tooltip's fixed white label and the dark toast surface. */
 .loomRoot {
   --dsw-alias-bg-base: var(--color-bg);
   --dsw-alias-bg-layer-1: var(--color-surface);
   --dsw-alias-bg-layer-2: var(--color-panel);
   --dsw-alias-bg-layer-3: var(--color-line-soft);
-  --dsw-alias-bg-mask-1: color-mix(in srgb, var(--color-ink) 42%, transparent);
   --dsw-alias-bg-module-platform: var(--color-panel);
   --dsw-alias-border-l1: var(--color-line-soft);
   --dsw-alias-border-l2: var(--color-line);
@@ -20,15 +26,10 @@
   --dsw-alias-label-dimmed: var(--color-muted);
   --dsw-alias-label-error: var(--color-danger);
   --dsw-alias-link: var(--color-accent);
-  --dsw-alias-interactive-bg-hover: var(--color-panel);
-  --dsw-alias-interactive-bg-active: var(--color-accent-soft);
-  --dsw-alias-interactive-bg-hover-danger: var(--color-danger-soft);
   --dsw-alias-button-primary-fill: var(--color-accent-solid);
   --dsw-alias-button-primary-hover: var(--color-accent-ink);
   --dsw-alias-button-ghost-active-fill: var(--color-accent-soft);
   --dsw-alias-button-ghost-active-border: var(--color-accent);
-  --dsw-alias-button-tool-bar-fill: var(--color-panel);
-  --dsw-alias-button-tool-bar-hover: var(--color-line-soft);
   --dsw-alias-state-success-primary: var(--color-success);
   --dsw-alias-state-success-tertiary: var(--color-success-soft);
   --dsw-alias-state-warn-primary: var(--color-warning);
@@ -37,14 +38,7 @@
   --dsw-alias-state-error-primary: var(--color-danger);
   --dsw-alias-state-business-primary: var(--color-accent-ink);
   --dsw-alias-state-idle-primary: var(--color-muted);
-  --dsw-alias-switch-thumb: var(--color-surface);
-  --dsw-alias-tooltip-bg: var(--color-ink);
-  --dsw-alias-tooltip-label: var(--color-bg);
-  --dsw-alias-tooltip-key-bg: color-mix(in srgb, var(--color-bg) 18%, transparent);
-  --dsw-alias-toast-bg: var(--color-ink);
-  --dsw-alias-toast-label: var(--color-bg);
   --dsw-alias-menu-group-header-fill: var(--color-panel);
-  --dsw-alias-menu-icon: var(--color-muted);
   --dsw-alias-markdown-code-block: var(--color-panel);
   --dsw-alias-markdown-code-block-banner: var(--color-line-soft);
   --dsw-alias-code-diff-added: var(--color-success-soft);
@@ -68,7 +62,6 @@
   --dsw-alias-button-info-fill: var(--color-accent-solid);
   --dsw-alias-button-info-hover: color-mix(in srgb, var(--color-accent-solid) 88%, var(--color-bg));
   --dsw-alias-label-primary-bluish: var(--color-accent-ink);
-  --dsw-alias-interactive-bg-hover-solid: var(--color-panel);
   --dsw-alias-state-business-tertiary: var(--color-accent-soft);
   --dsw-elevation-panel: var(--shadow-popover);
   --dsw-elevation-prominent: var(--shadow-float);
