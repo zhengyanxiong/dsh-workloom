@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import { previewAsideStyle } from '../../../src/client/shell/preview-layout.ts'
+import { LOOM_FULLSCREEN_SURFACE, previewAsideStyle } from '../../../src/client/shell/preview-layout.ts'
+
+it('expands every Loom fullscreen surface against the Loom root, not the window', () => {
+  expect(LOOM_FULLSCREEN_SURFACE).toMatchObject({ position: 'absolute', inset: 0, zIndex: 90 })
+  expect(LOOM_FULLSCREEN_SURFACE.position).not.toBe('fixed')
+})
 
 it('keeps the normal preview aside at its configured width', () => {
   expect(previewAsideStyle(false, 344)).toEqual({ width: 344 })
