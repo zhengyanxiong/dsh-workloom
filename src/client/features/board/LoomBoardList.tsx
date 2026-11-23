@@ -1,5 +1,6 @@
 /** Dense status-grouped list view for the board. */
-import { IconPlusOutlineRegular } from '../../ui/primitives.ts'
+import { useMemo } from 'react'
+import { extractMarkdownPlainText, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskRecord } from 'dsh-workloom/types'
 import type { BoardColumn } from './board.ts'
 import { boardEvidence, evidenceLabel, type BoardEvidenceTone } from './board-evidence.ts'
@@ -46,10 +47,13 @@ function Row({ t, snapshot, task, versionNames, projectNames, sessionByTask, onS
   const priority = PRIORITY_META[task.priority ?? 'normal']
   const evidence = boardEvidence(snapshot, task)
   const session = sessionByTask.get(task.id)
+  const description = useMemo(() => task.description === undefined || task.description === ''
+    ? ''
+    : extractMarkdownPlainText(task.description, { mode: 'first-paragraph' }), [task.description])
   return <button type="button" data-loom-hover="row" className={classes.row} onClick={() => onSelect(task)}>
     <span className={classes.titleCell}>
       <span className={classes.taskTitle}>{task.title}</span>
-      {task.description !== undefined && task.description !== '' && <span className={classes.taskDesc}>{task.description}</span>}
+      {description !== '' && <span className={classes.taskDesc}>{description}</span>}
     </span>
     <span className={classes.statusCell}>
       <span className={classes.statusLine}>

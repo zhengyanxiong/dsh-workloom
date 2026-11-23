@@ -70,6 +70,18 @@ it('groups rows by business status and keeps every row a real button', () => {
   expect((html.match(/<button/g) ?? []).length).toBeGreaterThanOrEqual(2)
 })
 
+it('shows the task brief on a list row as plain text, without Markdown markup', () => {
+  const markdown: TaskRecord = {
+    id: brandString<TaskRecord['id']>('t3'), versionId: version.id, title: 'Docs', status: 'running',
+    description: '## 目标\n\n**加粗** 重点', attempts: [],
+  }
+  const markdownColumns: readonly BoardColumn[] = columns.map(column => column.status === 'running' ? { ...column, tasks: [markdown] } : { ...column, tasks: [] })
+  const html = render(markdownColumns)
+  expect(html).toContain('加粗 重点')
+  expect(html).not.toContain('**加粗**')
+  expect(html).not.toContain('## 目标')
+})
+
 it('shows real evidence under the status of a review row', () => {
   expect(render()).toContain(en['kb.evidence.noTests'])
 })

@@ -39,6 +39,7 @@ import { useLoomAgentPresets } from './shell/useLoomAgentPresets.ts'
 import { useLoomDiffCount } from './shell/useLoomDiffCount.ts'
 import { useLoomSessionHold } from './shell/useLoomSessionHold.ts'
 import { useLoomPreviewSide } from './shell/useLoomPreviewSide.ts'
+import { previewAsideStyle } from './shell/preview-layout.ts'
 import { useLoomRoute } from './shell/useLoomRoute.ts'
 import { useLoomViewport } from './shell/useLoomViewport.ts'
 import shell from './shell/LoomShell.module.css'
@@ -552,7 +553,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
         togglePreviewWrap={togglePreviewWrap}
       />
       {asideOpen && !previewFullscreen && <LoomResizeHandle label={t('layout.resizeAside')} orientation="vertical" value={asideWidth} min={asideMin} max={asideMax} invert onChange={setAsideWidth} className={view === 'kanban' ? 'loom-aside-handle loom-aside-handle-kanban' : 'loom-aside-handle'} />}
-      {asideOpen && route !== 'home' && route !== 'project' && route !== 'board' && route !== 'settings' && <aside className={`${shell.aside} ${preview === undefined && review === undefined ? 'loom-aside' : 'loom-aside loom-aside-preview'}${view === 'kanban' ? ' loom-aside-kanban' : ''}`} data-loom-preview-fullscreen={previewFullscreen ? 'true' : undefined} style={previewFullscreen && (preview !== undefined || review !== undefined) ? { position: 'fixed', inset: 0, width: '100vw', maxWidth: 'none', zIndex: 90, borderLeft: 'none' } : { width: asideWidth }}>
+      {asideOpen && route !== 'home' && route !== 'project' && route !== 'board' && route !== 'settings' && <aside className={`${shell.aside} ${preview === undefined && review === undefined ? 'loom-aside' : 'loom-aside loom-aside-preview'}${view === 'kanban' ? ' loom-aside-kanban' : ''}`} data-loom-preview-fullscreen={previewFullscreen ? 'true' : undefined} style={previewAsideStyle(previewFullscreen && (preview !== undefined || review !== undefined), asideWidth)}>
         {review !== undefined
           ? <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', borderBottom: `0.5px solid ${COLORS.border}`, flex: 'none' }}>
