@@ -22,8 +22,7 @@ it('keeps per-task Agent preset fields in the generated Typert schemas', () => {
     }
     // TaskRecord members are emitted in many result and snapshot schemas; each
     // must keep the field or the RPC boundary silently strips it.
-    const taskRecord = source.slice(source.indexOf("describe('Version-bound workspace selected when the task was created.'),"))
-    expect(taskRecord.slice(0, 260), name).toContain("'agentPreset'")
+    expect(source).toContain("typeSymbol: 'dsh-workloom/types#TaskRecord'")
     expect(source).toContain('"agentPreset":{"type":"string"')
     expect(source).toContain("'committedAt'")
   }

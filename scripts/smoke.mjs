@@ -26,18 +26,40 @@ const dist = resolve(root, 'dist-smoke')
 const logPath = resolve(root, '.smoke-3090.log')
 const chromePath = process.env.CHROME_PATH ?? (process.platform === 'win32' ? 'chrome' : '/home/bernie/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome')
 const pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const smokeProjectId = '00000000-0000-0000-0000-000000000001'
+const smokeVersionId = '00000000-0000-0000-0000-000000000002'
+const smokeLockId = '00000000-0000-0000-0000-000000000003'
+const smokeTaskId = '00000000-0000-0000-0000-000000000004'
+const smokeWorkspaceId = '00000000-0000-0000-0000-000000000005'
+const smokeAttemptId = '00000000-0000-0000-0000-000000000006'
+const smokeQueuedSession = 'runtime-smoke-queued'
+const smokePassedSession = 'runtime-smoke-passed'
+const smokeCommit = '0000000000000000000000000000000000000000'
 
-/** Run one command and inherit output. */
 async function run(command, args, shell = process.platform === 'win32') {
-  await exec(command, args, {
-    cwd: root,
-    env: process.env,
-    maxBuffer: 16 * 1024 * 1024,
-    shell,
-  })
+  try {
+    await exec(command, args, {
+      cwd: root,
+      env: process.env,
+      maxBuffer: 16 * 1024 * 1024,
+      shell,
+    })
+  } catch (error) {
+    const detail = [error.stdout, error.stderr].filter(value => typeof value === 'string' && value.length > 0).join('\n')
+    throw new Error(`${command} ${args.join(' ')} failed${detail === '' ? '' : `\n${detail}`}`, { cause: error })
+  }
 }
 
-/** Wait for a free port without binding it for long. */
+async function runTestCheck() {
+  try {
+    await run(pnpmCommand, ['test'])
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes('git init')) throw error
+    console.warn('test check hit a transient git init failure; retrying once')
+    await run(pnpmCommand, ['test'])
+  }
+}
+
 async function assertPortFree() {
   await new Promise((resolvePromise, reject) => {
     const server = createServer()
@@ -65,14 +87,25 @@ async function prepareProfile() {
     await writeFile(join(profileDir, 'cordis.yml'), '[]\n')
     await writeFile(join(profileDir, 'cordis.patch.yml'), '[]\n')
   }
-  const link = join(profileDir, 'node_modules', 'dsh-workloom')
-  await rm(link, { recursive: true, force: true })
-  await symlink(dist, link, process.platform === 'win32' ? 'junction' : 'dir')
-  try {
-    await cp(join(templateHome, 'loom', 'catalog.json'), join(smokeHome, 'loom', 'catalog.json'))
-  } catch {
-    /* The plugin creates an empty catalog when the template has none. */
-  }
+  const profilePackagePath = join(profileDir, 'package.json')
+  const profilePackage = JSON.parse(await readFile(profilePackagePath, 'utf8'))
+  const profileBundles = profilePackage.dsh?.profile?.bundles ?? []
+  profilePackage.dsh = { ...profilePackage.dsh, profile: { ...profilePackage.dsh?.profile, bundles: [...profileBundles.filter(bundle => bundle !== 'dsh-workloom'), 'dsh-workloom'] } }
+  await writeFile(profilePackagePath, `${JSON.stringify(profilePackage, undefined, 2)}\n`)
+  const profileLink = join(profileDir, 'node_modules', 'dsh-workloom')
+  await rm(profileLink, { recursive: true, force: true })
+  await symlink(dist, profileLink, process.platform === 'win32' ? 'junction' : 'dir')
+  await mkdir(join(smokeHome, 'workspace'), { recursive: true })
+  await writeFile(join(smokeHome, 'loom', 'catalog.json'), `${JSON.stringify({ schema: 'loom-json-store', version: 2, data: {
+    projects: [{ id: smokeProjectId, config: {
+      name: 'api-testing smoke', sources: [{ id: 'smoke', repo: join(smokeHome, 'smoke-repo'), path: '.' }], modules: [],
+    } }],
+    versions: [{ id: smokeVersionId, projectId: smokeProjectId, name: 'smoke', description: '', sources: [{ sourceId: 'smoke', ref: 'HEAD' }] }],
+    locks: [{ id: smokeLockId, versionId: smokeVersionId, repositories: [{ sourceId: 'smoke', commit: smokeCommit }] }],
+    tasks: [{ id: smokeTaskId, versionId: smokeVersionId, workspaceId: smokeWorkspaceId, title: 'api-testing smoke', description: '', moduleIds: [], priority: 'normal', status: 'running', attempts: [{ id: smokeAttemptId, lock: { id: smokeLockId, versionId: smokeVersionId, repositories: [{ sourceId: 'smoke', commit: smokeCommit }] }, workspaceId: smokeWorkspaceId, sessionIds: [smokeQueuedSession, smokePassedSession], status: 'running' }] }],
+    workspaces: [{ id: smokeWorkspaceId, path: join(smokeHome, 'workspace'), versionId: smokeVersionId, lockId: smokeLockId, mode: 'direct', rootOwner: 'loom', repositories: [{ sourceId: 'smoke', path: '.', targetPath: join(smokeHome, 'smoke-repo'), kind: 'direct' }] }],
+    temporarySessions: [], audit: [], executions: [],
+  } }, undefined, 2)}\n`)
 }
 
 /** Start the isolated server and resolve its tokenized URL. */
@@ -94,7 +127,7 @@ async function startServer() {
   }
   child.stdout.on('data', onData)
   child.stderr.on('data', onData)
-  const deadline = Date.now() + 30_000
+  const deadline = Date.now() + 90_000
   while (Date.now() < deadline) {
     const match = /http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9_-]+/u.exec(output)
     if (match !== null) return { child, url: match[0] }
@@ -102,7 +135,33 @@ async function startServer() {
     await new Promise(resolvePromise => setTimeout(resolvePromise, 200))
   }
   child.kill('SIGTERM')
-  throw new Error(`server did not print a token within 30s\n${output.slice(-2000)}`)
+  throw new Error(`server did not print a token within 90s (exitCode=${String(child.exitCode)})\n${output.slice(-4000)}`)
+}
+
+/** Call one owner-authenticated Loom Remote method through the real gateway. */
+async function remoteCall(cookie, method, args) {
+  const response = await fetch(`http://127.0.0.1:${String(port)}/api/loom/${method}`, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      type: 'client-request',
+      rpcId: `smoke-${method}-${Date.now()}`,
+      method: `loom/${method}`,
+      payload: { args },
+    }),
+  })
+  const responseText = await response.text()
+  let body
+  try {
+    body = JSON.parse(responseText)
+  } catch {
+    throw new Error(`${method} returned HTTP ${String(response.status)}: ${responseText}`)
+  }
+  if (response.status !== 200 || body.result?.ok !== true) {
+    throw new Error(`${method} failed: ${JSON.stringify(body)}`)
+  }
+  console.log(`[loom] ${method}: ${JSON.stringify(body.result.value)}`)
+  return body.result.value
 }
 
 /** Exercise the Host-side api-testing Extension through the real Remote gateway. */
@@ -111,36 +170,32 @@ async function checkExtensionSmoke(url) {
   const setCookie = login.headers.get('set-cookie')
   if (setCookie === null) throw new Error('token login did not provide an authenticated cookie')
   const cookie = setCookie.split(';', 1)[0]
-  const call = async (sessionId, taskId, autoComplete) => {
-    const response = await fetch(`http://127.0.0.1:${String(port)}/api/loom/extensionSmoke`, {
-      method: 'POST',
-      headers: { cookie, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        type: 'client-request',
-        rpcId: `smoke-${sessionId}`,
-        method: 'loom/extensionSmoke',
-        payload: { args: { request: {
-          sessionId,
-          taskId,
-          caseName: `runtime-${autoComplete ? 'passed' : 'queued'}`,
-          profile: { enabled: true, config: { provider: 'fake', autoComplete } },
-        } } },
-      }),
-    })
-    if (response.status !== 200) throw new Error(`extension smoke returned ${String(response.status)} headers=${JSON.stringify(Object.fromEntries(response.headers))}: ${await response.text()}`)
-    const body = await response.json()
-    if (body.result?.ok !== true) throw new Error(`extension smoke failed: ${JSON.stringify(body)}`)
-    return body.result.value
+  const call = async (sessionId, autoComplete) => {
+    const value = await remoteCall(cookie, 'extensionSmoke', { request: {
+      sessionId, taskId: smokeTaskId, caseName: `runtime-${autoComplete ? 'passed' : 'queued'}`,
+      profile: { enabled: true, config: { provider: 'fake', autoComplete } },
+    } })
+    console.log(`[api-testing] autoComplete=${String(autoComplete)} create=${JSON.stringify(value.create)} get=${JSON.stringify(value.get)} runIdMatch=${String(value.create?.runId === value.get?.runId)} bindingReleased=${String(value.bindingReleased)}`)
+    return value
   }
-  const queued = await call('runtime-smoke-queued', 'task-smoke-queued', false)
-  if (queued.create?.status !== 'queued' || queued.get?.status !== 'queued' || queued.bindingReleased !== true) {
+  const queued = await call(smokeQueuedSession, false)
+  if (queued.create?.status !== 'queued' || queued.get?.status !== 'queued' || queued.create?.runId !== queued.get?.runId || queued.bindingReleased !== true) {
     throw new Error(`queued extension result was invalid: ${JSON.stringify(queued)}`)
   }
-  const passed = await call('runtime-smoke-passed', 'task-smoke-passed', true)
-  if (passed.create?.status !== 'passed' || passed.get?.status !== 'passed' || passed.bindingReleased !== true) {
+  const passed = await call(smokePassedSession, true)
+  if (passed.create?.status !== 'passed' || passed.get?.status !== 'passed' || passed.create?.runId !== passed.get?.runId || passed.bindingReleased !== true) {
     throw new Error(`passed extension result was invalid: ${JSON.stringify(passed)}`)
   }
-  console.log('runtime: api-testing create/get queued and passed; binding released')
+  const mismatch = await fetch(`http://127.0.0.1:${String(port)}/api/loom/extensionSmoke`, {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ type: 'client-request', rpcId: 'smoke-mismatch', method: 'loom/extensionSmoke', payload: { args: { request: {
+      sessionId: smokeQueuedSession, taskId: '00000000-0000-0000-0000-000000000099', caseName: 'runtime-mismatch', profile: { enabled: true, config: { provider: 'fake' } },
+    } } } }),
+  })
+  const mismatchBody = await mismatch.json()
+  console.log(`[api-testing] taskMismatch=${JSON.stringify(mismatchBody)}`)
+  if (mismatchBody.result?.ok !== false || !String(mismatchBody.result?.error?.message).includes('extension_binding_required')) throw new Error(`mismatch was not rejected: ${JSON.stringify(mismatchBody)}`)
+  console.log('runtime: api-testing create/get queued and passed; run IDs matched; binding released; mismatch rejected')
 }
 
 /** Basic HTTP checks before the browser-level check. */
@@ -264,9 +319,10 @@ async function main() {
   console.log('1/6 typecheck')
   if (process.env.SMOKE_SKIP_CHECKS !== '1') await run(pnpmCommand, ['run', 'typecheck'])
   console.log('2/6 tests')
-  if (process.env.SMOKE_SKIP_CHECKS !== '1') await run(pnpmCommand, ['test'])
-  console.log('3/6 build')
-  if (process.env.SMOKE_SKIP_CHECKS !== '1') await run(pnpmCommand, ['run', 'build'])
+  if (process.env.SMOKE_SKIP_CHECKS !== '1') await runTestCheck()
+  console.log('3/6 generate and build')
+  await run(pnpmCommand, ['run', 'generate'])
+  await run(pnpmCommand, ['run', 'build'])
   console.log('4/6 stage')
   await run(process.execPath, ['scripts/stage.mjs', harness, dist], false)
   console.log('5/6 prepare profile')

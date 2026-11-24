@@ -4,7 +4,7 @@ import type {
   TypertRemoteInfo,
   TypertRemoteMethod,
 } from '@deepseek-ai/dsh-typert-protocol'
-import type { AttachSessionRequest, CatalogSnapshot, CleanupWorkspaceRequest, CommitWorkspaceRequest, CreateTaskRequest, CreateVersionRequest, DeleteProjectRequest, DeleteTaskRequest, DeleteVersionRequest, DeleteWorkspaceRequest, ExecutionRequest, ExecutionState, ForgetTemporarySessionRequest, GenerateLockRequest, InspectWorkspaceRequest, Lock, PrepareWorkspaceRequest, ProjectConfig, ProjectRecord, RegisterTemporarySessionRequest, RegisterWorkspaceRequest, ReleaseExecutionRequest, ReorderExecutionQueueRequest, RepositoryBranchesRequest, StartAttemptRequest, TaskRecord, TemporarySessionRecord, TransitionTaskRequest, UpdateProjectRequest, UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest, VersionRecord, WorkspaceChangesRequest, WorkspaceCommitResult, WorkspaceInspection, WorkspaceRecord, WorkspaceRepositoryChangesRecord, WorkspaceStatusResult, WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest } from 'dsh-workloom/types'
+import type { AttachSessionRequest, CatalogSnapshot, CleanupWorkspaceRequest, CommitWorkspaceRequest, CreateTaskRequest, CreateVersionRequest, DeleteProjectRequest, DeleteTaskRequest, DeleteVersionRequest, DeleteWorkspaceRequest, ExecutionRequest, ExecutionState, ExtensionSmokeRequest, ExtensionSmokeResult, ForgetTemporarySessionRequest, GenerateLockRequest, InspectWorkspaceRequest, Lock, PrepareWorkspaceRequest, ProjectConfig, ProjectRecord, RegisterTemporarySessionRequest, RegisterWorkspaceRequest, ReleaseExecutionRequest, ReorderExecutionQueueRequest, RepositoryBranchesRequest, RestoreWorkspaceArtifactRequest, StartAttemptRequest, TaskRecord, TemporarySessionRecord, TransitionTaskRequest, UpdateProjectRequest, UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest, VersionRecord, WorkflowRunsRequest, WorkflowRunView, WorkspaceChangesRequest, WorkspaceCommitResult, WorkspaceInspection, WorkspaceRecord, WorkspaceRepositoryChangesRecord, WorkspaceStatusResult } from 'dsh-workloom/types'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface TypertRemoteNamespace$6c6f6f6d {
@@ -20,6 +20,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     deleteTask: (request: DeleteTaskRequest) => Promise<RemoteResult<void>>
     deleteVersion: (request: DeleteVersionRequest) => Promise<RemoteResult<void>>
     deleteWorkspace: (request: DeleteWorkspaceRequest) => Promise<RemoteResult<void>>
+    extensionSmoke: (request: ExtensionSmokeRequest) => Promise<RemoteResult<ExtensionSmokeResult>>
     forgetTemporarySession: (request: ForgetTemporarySessionRequest) => Promise<RemoteResult<void>>
     generateLock: (request: GenerateLockRequest) => Promise<RemoteResult<Lock>>
     inspectWorkspace: (request: InspectWorkspaceRequest) => Promise<RemoteResult<WorkspaceInspection>>
@@ -29,6 +30,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     releaseExecution: (request: ReleaseExecutionRequest) => Promise<RemoteResult<ExecutionState>>
     reorderExecutionQueue: (request: ReorderExecutionQueueRequest) => Promise<RemoteResult<ExecutionState>>
     repositoryBranches: (request: RepositoryBranchesRequest) => Promise<RemoteResult<{ topLevel: string; current?: string; branches: readonly string[]; }>>
+    restoreWorkspaceArtifact: (request: RestoreWorkspaceArtifactRequest) => Promise<RemoteResult<void>>
     snapshot: () => Promise<RemoteResult<CatalogSnapshot>>
     startAttempt: (request: StartAttemptRequest) => Promise<RemoteResult<TaskRecord>>
     takeoverExecution: (request: ExecutionRequest) => Promise<RemoteResult<ExecutionState>>
@@ -37,11 +39,10 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     updateTask: (request: UpdateTaskRequest) => Promise<RemoteResult<TaskRecord>>
     updateVersion: (request: UpdateVersionRequest) => Promise<RemoteResult<VersionRecord>>
     updateWorkspace: (request: UpdateWorkspaceRequest) => Promise<RemoteResult<WorkspaceRecord>>
+    workflowRuns: (request: WorkflowRunsRequest) => Promise<RemoteResult<readonly WorkflowRunView[]>>
     workspaceChangeCount: (request: WorkspaceChangesRequest) => Promise<RemoteResult<number>>
     workspaceChanges: (request: WorkspaceChangesRequest) => Promise<RemoteResult<{ repositories: WorkspaceRepositoryChangesRecord[]; }>>
     workspaceStatus: (request: WorkspaceChangesRequest) => Promise<RemoteResult<WorkspaceStatusResult>>
-    workflowRuns: (request: WorkflowRunsRequest) => Promise<RemoteResult<readonly WorkflowRunView[]>>
-    restoreWorkspaceArtifact: (request: RestoreWorkspaceArtifactRequest) => Promise<RemoteResult<void>>
   }
   interface TypertRemoteMap {
     'loom/acquireExecution': (request: ExecutionRequest) => Promise<RemoteResult<ExecutionState>>
@@ -56,6 +57,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'loom/deleteTask': (request: DeleteTaskRequest) => Promise<RemoteResult<void>>
     'loom/deleteVersion': (request: DeleteVersionRequest) => Promise<RemoteResult<void>>
     'loom/deleteWorkspace': (request: DeleteWorkspaceRequest) => Promise<RemoteResult<void>>
+    'loom/extensionSmoke': (request: ExtensionSmokeRequest) => Promise<RemoteResult<ExtensionSmokeResult>>
     'loom/forgetTemporarySession': (request: ForgetTemporarySessionRequest) => Promise<RemoteResult<void>>
     'loom/generateLock': (request: GenerateLockRequest) => Promise<RemoteResult<Lock>>
     'loom/inspectWorkspace': (request: InspectWorkspaceRequest) => Promise<RemoteResult<WorkspaceInspection>>
@@ -65,6 +67,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'loom/releaseExecution': (request: ReleaseExecutionRequest) => Promise<RemoteResult<ExecutionState>>
     'loom/reorderExecutionQueue': (request: ReorderExecutionQueueRequest) => Promise<RemoteResult<ExecutionState>>
     'loom/repositoryBranches': (request: RepositoryBranchesRequest) => Promise<RemoteResult<{ topLevel: string; current?: string; branches: readonly string[]; }>>
+    'loom/restoreWorkspaceArtifact': (request: RestoreWorkspaceArtifactRequest) => Promise<RemoteResult<void>>
     'loom/snapshot': () => Promise<RemoteResult<CatalogSnapshot>>
     'loom/startAttempt': (request: StartAttemptRequest) => Promise<RemoteResult<TaskRecord>>
     'loom/takeoverExecution': (request: ExecutionRequest) => Promise<RemoteResult<ExecutionState>>
@@ -73,11 +76,10 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'loom/updateTask': (request: UpdateTaskRequest) => Promise<RemoteResult<TaskRecord>>
     'loom/updateVersion': (request: UpdateVersionRequest) => Promise<RemoteResult<VersionRecord>>
     'loom/updateWorkspace': (request: UpdateWorkspaceRequest) => Promise<RemoteResult<WorkspaceRecord>>
+    'loom/workflowRuns': (request: WorkflowRunsRequest) => Promise<RemoteResult<readonly WorkflowRunView[]>>
     'loom/workspaceChangeCount': (request: WorkspaceChangesRequest) => Promise<RemoteResult<number>>
     'loom/workspaceChanges': (request: WorkspaceChangesRequest) => Promise<RemoteResult<{ repositories: WorkspaceRepositoryChangesRecord[]; }>>
     'loom/workspaceStatus': (request: WorkspaceChangesRequest) => Promise<RemoteResult<WorkspaceStatusResult>>
-    'loom/workflowRuns': (request: WorkflowRunsRequest) => Promise<RemoteResult<readonly WorkflowRunView[]>>
-    'loom/restoreWorkspaceArtifact': (request: RestoreWorkspaceArtifactRequest) => Promise<RemoteResult<void>>
   }
   interface TypertRemoteNamespaceMap {
     'loom': TypertRemoteNamespace$6c6f6f6d
@@ -97,6 +99,7 @@ export declare const TYPERT_REMOTE: TypertRemoteInfo<{
   readonly 'loom/deleteTask': TypertRemoteMethod<{ readonly 'request': DeleteTaskRequest }, void>
   readonly 'loom/deleteVersion': TypertRemoteMethod<{ readonly 'request': DeleteVersionRequest }, void>
   readonly 'loom/deleteWorkspace': TypertRemoteMethod<{ readonly 'request': DeleteWorkspaceRequest }, void>
+  readonly 'loom/extensionSmoke': TypertRemoteMethod<{ readonly 'request': ExtensionSmokeRequest }, ExtensionSmokeResult>
   readonly 'loom/forgetTemporarySession': TypertRemoteMethod<{ readonly 'request': ForgetTemporarySessionRequest }, void>
   readonly 'loom/generateLock': TypertRemoteMethod<{ readonly 'request': GenerateLockRequest }, Lock>
   readonly 'loom/inspectWorkspace': TypertRemoteMethod<{ readonly 'request': InspectWorkspaceRequest }, WorkspaceInspection>
@@ -106,6 +109,7 @@ export declare const TYPERT_REMOTE: TypertRemoteInfo<{
   readonly 'loom/releaseExecution': TypertRemoteMethod<{ readonly 'request': ReleaseExecutionRequest }, ExecutionState>
   readonly 'loom/reorderExecutionQueue': TypertRemoteMethod<{ readonly 'request': ReorderExecutionQueueRequest }, ExecutionState>
   readonly 'loom/repositoryBranches': TypertRemoteMethod<{ readonly 'request': RepositoryBranchesRequest }, { topLevel: string; current?: string; branches: readonly string[]; }>
+  readonly 'loom/restoreWorkspaceArtifact': TypertRemoteMethod<{ readonly 'request': RestoreWorkspaceArtifactRequest }, void>
   readonly 'loom/snapshot': TypertRemoteMethod<{  }, CatalogSnapshot>
   readonly 'loom/startAttempt': TypertRemoteMethod<{ readonly 'request': StartAttemptRequest }, TaskRecord>
   readonly 'loom/takeoverExecution': TypertRemoteMethod<{ readonly 'request': ExecutionRequest }, ExecutionState>
@@ -114,11 +118,10 @@ export declare const TYPERT_REMOTE: TypertRemoteInfo<{
   readonly 'loom/updateTask': TypertRemoteMethod<{ readonly 'request': UpdateTaskRequest }, TaskRecord>
   readonly 'loom/updateVersion': TypertRemoteMethod<{ readonly 'request': UpdateVersionRequest }, VersionRecord>
   readonly 'loom/updateWorkspace': TypertRemoteMethod<{ readonly 'request': UpdateWorkspaceRequest }, WorkspaceRecord>
+  readonly 'loom/workflowRuns': TypertRemoteMethod<{ readonly 'request': WorkflowRunsRequest }, readonly WorkflowRunView[]>
   readonly 'loom/workspaceChangeCount': TypertRemoteMethod<{ readonly 'request': WorkspaceChangesRequest }, number>
   readonly 'loom/workspaceChanges': TypertRemoteMethod<{ readonly 'request': WorkspaceChangesRequest }, { repositories: WorkspaceRepositoryChangesRecord[]; }>
   readonly 'loom/workspaceStatus': TypertRemoteMethod<{ readonly 'request': WorkspaceChangesRequest }, WorkspaceStatusResult>
-  readonly 'loom/workflowRuns': TypertRemoteMethod<{ readonly 'request': WorkflowRunsRequest }, readonly WorkflowRunView[]>
-  readonly 'loom/restoreWorkspaceArtifact': TypertRemoteMethod<{ readonly 'request': RestoreWorkspaceArtifactRequest }, void>
 }>
 export default TYPERT_REMOTE
 //# sourceMappingURL=typert.remote-client.d.ts.map

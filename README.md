@@ -92,8 +92,14 @@ pnpm run build
 pnpm run smoke
 ```
 
-`pnpm run smoke` 会启动独立 Profile，准备 Workloom bundle，并检查 Host/Client 的运行时
-路径；不要把诊断 Remote 当作业务 API 使用。
+`pnpm run smoke` 会启动独立 Profile，从隔离 catalog fixture 读取测试 Session→Task 关系，
+通过真实 Remote 调用 `loom/extensionSmoke`，并打印 `create/get` 结果、run ID 一致性、
+临时 binding 释放和 Task mismatch 拒绝。Host 启动 stdout/stderr 会写入 `.smoke-3090.log`；脚本结束时会
+清理隔离 Host 和端口 `3090`。不要把诊断 Remote 当作业务 API 使用。
+
+这条 smoke 验证的是 Loom Extension 接线和受控 API 生命周期，不是真实外部 API 服务：当前
+`api-testing` 由 `apiTestingExtension` 加载 `createFakeApiTestingProvider()`，provider 只在
+Host 进程内运行且不访问网络。真实 provider、凭据和外部 API 请求不属于当前实现。
 
 
 1. **新建项目**：填写项目名，添加一个或多个本地 Git 仓库；仓库使用绝对路径，工作区相对目录不能重叠。
