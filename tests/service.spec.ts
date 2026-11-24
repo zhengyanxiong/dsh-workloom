@@ -31,7 +31,7 @@ async function setup() {
   return { ctx, call, fiber, dir }
 }
 it('executes the api-testing extension through the real Host gateway', async () => {
-  const { call, dir } = await setup()
+  const { ctx, call, dir } = await setup()
   const repo = join(dir, 'repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
@@ -51,6 +51,18 @@ it('executes the api-testing extension through the real Host gateway', async () 
   } })).rejects.toThrow('extension_binding_required')
   await call('attachSession', { request: { taskId: task.id, sessionId: 'runtime-session-queued' } })
   await call('attachSession', { request: { taskId: task.id, sessionId: 'runtime-session-passed' } })
+  const guest = new Peer(ctx, { principal: { kind: 'loomGuest' } })
+  ctx.remoteAccess.registerPolicy('loomGuest', {
+    bindings: () => [{ resource: { kind: 'global' }, role: { name: 'test', resource: 'global', actions: ['loom/extensionSmoke'] } }],
+  })
+  try {
+    await expect(ctx.typertGateway.invoke({ namespace: 'loom', method: 'extensionSmoke', peer: guest, args: { request: {
+      sessionId: 'runtime-session-queued', taskId: task.id, caseName: 'guest',
+      profile: { enabled: true, config: { provider: 'fake' } },
+    } } })).rejects.toThrow('owner_required')
+  } finally {
+    await guest.dispose()
+  }
   await call('snapshot')
   const bindingSnapshot = await call('snapshot') as { tasks: { id: string; attempts: { sessionIds: string[]; workspaceId: string }[] }[] }
   expect(bindingSnapshot.tasks).toEqual(expect.arrayContaining([expect.objectContaining({ id: task.id, attempts: expect.arrayContaining([expect.objectContaining({ sessionIds: expect.arrayContaining(['runtime-session-queued']) })]) })]))

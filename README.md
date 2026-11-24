@@ -92,10 +92,14 @@ pnpm run build
 pnpm run smoke
 ```
 
-`pnpm run smoke` 会启动独立 Profile，从隔离 catalog fixture 读取测试 Session→Task 关系，
-通过真实 Remote 调用 `loom/extensionSmoke`，并打印 `create/get` 结果、run ID 一致性、
-临时 binding 释放和 Task mismatch 拒绝。Host 启动 stdout/stderr 会写入 `.smoke-3090.log`；脚本结束时会
-清理隔离 Host 和端口 `3090`。不要把诊断 Remote 当作业务 API 使用。
+`pnpm run smoke` 会启动独立 Profile，用真实 Loom Remote 创建 Project、Version、Lock、
+Task、Workspace 和 Attempt，并用 `attachSession` 关联两个测试 Session ID，不预置 catalog。
+脚本调用 `loom/extensionSmoke`，断言 `create/get` 状态、run ID 一致性、Task mismatch 拒绝，
+并从 Host 日志验证两次激活、注销和 Session 解绑。日志写入 `.smoke-3090.log`；脚本结束时
+会停止隔离 Host。不要把诊断 Remote 当作业务 API 使用。
+
+当前 Web Runtime 只签发 Owner Peer。`extensionSmoke` 对非 Owner 返回 `owner_required` 的
+行为由 Host Gateway 集成测试覆盖，不算作 `3090` HTTP 验证；HTTP `401` 仅代表未认证。
 
 这条 smoke 验证的是 Loom Extension 接线和受控 API 生命周期，不是真实外部 API 服务：当前
 `api-testing` 由 `apiTestingExtension` 加载 `createFakeApiTestingProvider()`，provider 只在
