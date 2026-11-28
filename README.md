@@ -101,6 +101,21 @@ Task、Workspace 和 Attempt，并用 `attachSession` 关联两个测试 Session
 当前 Web Runtime 只签发 Owner Peer。`extensionSmoke` 对非 Owner 返回 `owner_required` 的
 行为由 Host Gateway 集成测试覆盖，不算作 `3090` HTTP 验证；HTTP `401` 仅代表未认证。
 
+`loom/extensions` 是只读观察入口，同样要求 Owner：返回每个已注册扩展的 `extensionId`、
+`defaultEnabled`、是否已激活，以及激活后持有的受控方法与能力。注册只存在于 Host 进程内，
+不写入 catalog；受控方法只有在某个可信 Session→Task 策略激活该扩展之后才出现在 `methods` 里。
+
+扩展注册时必须给出 `profileConfig`（Provider 自己的连接配置）；Loom 在注册时用
+`validateProfileConfig` 校验一次，配置非法直接拒绝注册。是否启用仍由 Loom 的策略决定：
+`task.enabled` 覆盖 `profile.enabled`，两者都缺省时才用 `defaultEnabled`。策略解析时若调用方
+不转发 `config`，Loom 使用注册时保存的那份，调用方因此无法改写连接目标。
+
+`loom/callExtension` 是 Owner 派发入口：校验 Session→Task 可信绑定，按 Loom 的可用性决策解析
+策略，再调用受控方法。它不接收 `config`，只接受可选 `enabled`。扩展载荷用 JSON 字符串跨线传输
+（`input` 与返回值 `value`），因为受控方法的输入类型由扩展自己定义；解析失败返回
+`extension_input_invalid`，扩展宿主拒绝时返回 `extension_call_failed`。catalog 认可但尚未在
+进程内运行的 Session 没有宿主绑定，该入口只在此次调用期间临时绑定并在结束时释放。
+
 这条 smoke 验证的是 Loom Extension 接线和受控 API 生命周期，不是真实外部 API 服务：当前
 `api-testing` 由 `apiTestingExtension` 加载 `createFakeApiTestingProvider()`，provider 只在
 Host 进程内运行且不访问网络。真实 provider、凭据和外部 API 请求不属于当前实现。
