@@ -1,3 +1,4 @@
+import { isLoomExtensionError } from '../api/extensions.ts'
 import type {
   ControlledApiDefinition,
   ExtensionCapability,
@@ -35,6 +36,7 @@ export type ExtensionHostErrorCode =
   | 'invalid_config'
   | 'identity_mismatch'
   | 'invalid_input'
+  | 'extension_failed'
   | 'duplicate_contribution'
   | 'host_disposed'
 
@@ -61,13 +63,11 @@ const NOOP_LOGGER: LoomExtensionLogger = { debug() {}, info() {}, warn() {}, err
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
-
 const logErrorCode = (error: unknown): string | undefined => error instanceof ExtensionHostError ? error.code : undefined
 
 const safeLog = (logger: LoomExtensionLogger, level: keyof LoomExtensionLogger, event: LoomExtensionLogEvent): void => {
   try { logger[level](event) } catch { /* diagnostics must never change Host behavior */ }
 }
-
 
 const hasOnlyEnabled = (value: LoomExtensionTaskConfig): boolean => {
   if (!isRecord(value)) return false
@@ -93,6 +93,7 @@ const toApiEntry = <Input, Output>(
 export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}): LoomExtensionHost {
   const logger = options.logger ?? NOOP_LOGGER
   const definitions = new Map<LoomExtensionId, LoomExtensionDefinition<unknown>>()
+  const configs = new Map<LoomExtensionId, unknown>()
   const activations = new Map<LoomExtensionId, ActivationRecord>()
   const bindings = new Map<LoomSessionId, Binding>()
   const policies = new Map<string, TaskExtensionPolicy>()
@@ -187,10 +188,8 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
     ensureOpen()
     const binding = getBinding(input.sessionId, input.taskId)
     const definition = getDefinition(input.extensionId)
-    if (!isRecord(input.profile) || !Object.prototype.hasOwnProperty.call(input.profile, 'config')) {
-      throw new ExtensionHostError('invalid_config', 'profile.config is required')
-    }
     const profileEnabled = validateBoolean(input.profile.enabled, 'profile.enabled')
+    if (!isRecord(input.profile)) throw new ExtensionHostError('invalid_config', 'profile is required')
     if (input.task !== undefined && !hasOnlyEnabled(input.task)) {
       throw new ExtensionHostError('invalid_config', 'task extension config may only contain enabled')
     }
@@ -201,9 +200,12 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
       event: 'extension_policy_resolved', extensionId: input.extensionId, sessionId: input.sessionId,
       taskId: binding.taskId, enabled,
     })
+    const forwardedConfig = Object.prototype.hasOwnProperty.call(input.profile, 'config') ? input.profile.config : undefined
+    const rawConfig = forwardedConfig ?? configs.get(input.extensionId)
+    if (rawConfig === undefined) throw new ExtensionHostError('invalid_config', 'profile config is required')
     const validatedConfig = (() => {
       try {
-        return definition.validateProfileConfig(input.profile.config)
+        return definition.validateProfileConfig(rawConfig)
       } catch (error) {
         if (error instanceof ExtensionHostError) throw error
         throw new ExtensionHostError('invalid_config', 'invalid profile config')
@@ -227,7 +229,15 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
     register(definition) {
       ensureOpen()
       if (definitions.has(definition.id)) throw new ExtensionHostError('duplicate_contribution', `extension is already registered: ${definition.id}`)
+      const validatedConfig = (() => {
+        try {
+          return definition.validateProfileConfig(definition.profileConfig)
+        } catch (error) {
+          throw new ExtensionHostError('invalid_config', `invalid profile config for ${definition.id}`)
+        }
+      })()
       definitions.set(definition.id, definition as LoomExtensionDefinition<unknown>)
+      configs.set(definition.id, validatedConfig)
       safeLog(logger, 'info', { event: 'extension_registered', extensionId: definition.id })
       return () => {
         const record = activations.get(definition.id)
@@ -237,6 +247,7 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
           activations.delete(definition.id)
         }
         definitions.delete(definition.id)
+        configs.delete(definition.id)
         safeLog(logger, 'info', { event: 'extension_unregistered', extensionId: definition.id })
       }
     },
@@ -264,6 +275,19 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
       ensureOpen()
       if (bindings.get(sessionId) === undefined) return false
       return policies.get(`${sessionId}:${extensionId}`)?.enabled === true
+    },
+    listExtensions() {
+      ensureOpen()
+      return [...definitions.values()].map(definition => {
+        const record = activations.get(definition.id)
+        return {
+          extensionId: definition.id,
+          defaultEnabled: definition.defaultEnabled,
+          activated: record !== undefined,
+          methods: [...(record?.apis.keys() ?? [])],
+          capabilities: [...(record?.capabilities ?? [])],
+        }
+      })
     },
     filterCapabilities(sessionId, policy) {
       ensureOpen()
@@ -316,9 +340,31 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
         return result
       } catch (error) {
         if (error instanceof ExtensionHostError) throw error
+        if (isLoomExtensionError(error)) {
+          safeLog(logger, 'warn', { event: 'controlled_api_failed', sessionId: input.sessionId, taskId: binding.taskId, extensionId: input.extensionId, method: input.method, errorCode: error.code })
+          throw new ExtensionHostError('extension_failed', `${error.code}: ${error.message}`)
+        }
         safeLog(logger, 'warn', { event: 'controlled_api_failed', sessionId: input.sessionId, taskId: binding.taskId, extensionId: input.extensionId, method: input.method, errorCode: 'invalid_input' })
         throw new ExtensionHostError('invalid_input', 'invalid controlled API input')
       }
+    },
+    async callExtension(input) {
+      ensureOpen()
+      getBinding(input.sessionId, input.taskId)
+      resolvePolicy({
+        sessionId: input.sessionId,
+        taskId: input.taskId,
+        extensionId: input.extensionId,
+        profile: { enabled: input.enabled },
+      })
+      const host: LoomExtensionHost = this
+      return await host.callControlledApi({
+        sessionId: input.sessionId,
+        taskId: input.taskId,
+        extensionId: input.extensionId,
+        method: input.method,
+        input: input.input,
+      })
     },
     async dispose() {
       if (disposed) return

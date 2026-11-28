@@ -17,8 +17,8 @@ import { ExecutionOwnership } from './service/execution-runtime.ts'
 import { registerAgentTools } from './service/agent-tools.ts'
 import { RemoteOperations } from './service/remote-operations.ts'
 import { ExtensionOperations } from './service/extension-operations.ts'
-import { createLoomExtensionHost } from './extension-host.ts'
-import type { ExtensionSmokeRequest, ExtensionSmokeResult, LoomExtensionHost, LoomSessionId, LoomTaskId } from '../api/extensions.ts'
+import { createLoomExtensionHost, ExtensionHostError } from './extension-host.ts'
+import type { CallExtensionRequest, CallExtensionResult, ExtensionSmokeRequest, ExtensionSmokeResult, LoomExtensionDefinition, LoomExtensionHost, LoomExtensionId, LoomExtensionInfo, LoomSessionId, LoomTaskId } from '../api/extensions.ts'
 export type { ContextConfig, Config } from './service/config.ts'
 import type {
   AttachSessionRequest, CatalogSnapshot, CreateTaskRequest, CreateVersionRequest, GenerateLockRequest,
@@ -258,11 +258,77 @@ export default class LoomService extends TypertRemoteService {
   @Remote
   snapshot(): Promise<CatalogSnapshot> { return this.operations.snapshot(operation => this.run(operation)) }
 
+  /**
+   * Register one external Loom extension through the public service boundary.
+   *
+   * @param definition - the extension contract and its profile configuration.
+   * @returns a disposer that removes the definition and releases its activation.
+   */
+  registerExtension<ProviderConfig>(definition: LoomExtensionDefinition<ProviderConfig>): () => void {
+    return this.extensionHost.register(definition)
+  }
+
   @Remote
   async extensionSmoke(request: ExtensionSmokeRequest): Promise<ExtensionSmokeResult> {
     if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
     if (this.closed) throw serviceError('loom_disposed')
     return this.extensionOperations.extensionSmoke(request)
+  }
+
+  /**
+   * List every registered Loom extension and the contributions it currently holds.
+   *
+   * @returns one entry per registered definition, including its activation state.
+   */
+  @Remote
+  async extensions(): Promise<readonly LoomExtensionInfo[]> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    return this.extensionHost.listExtensions()
+  }
+
+  /**
+   * Invoke one registered extension method for a trusted Session→Task binding.
+   *
+   * @param request - session, task, extension, method, and JSON-encoded input.
+   * @returns the extension payload encoded as JSON.
+   */
+  @Remote
+  async callExtension(request: CallExtensionRequest): Promise<CallExtensionResult> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    const sessionBinding = this.versionContext.findSessionBinding(brandString<Branded<'SessionId'>>(request.sessionId))
+    if (sessionBinding === undefined || sessionBinding.taskId !== request.taskId) throw serviceError('extension_binding_required')
+    const input: unknown = (() => {
+      try {
+        return JSON.parse(request.input)
+      } catch {
+        throw serviceError('extension_input_invalid')
+      }
+    })()
+    // A catalog-trusted Session that is not live yet has no host binding; bind it for this call only.
+    const transientBinding = this.extensionSessionBindings.has(request.sessionId)
+      ? undefined
+      : this.extensionHost.bindSession({
+        sessionId: brandString<LoomSessionId>(request.sessionId),
+        taskId: brandString<LoomTaskId>(request.taskId),
+      })
+    try {
+      const value = await this.extensionHost.callExtension({
+        sessionId: brandString<LoomSessionId>(request.sessionId),
+        taskId: brandString<LoomTaskId>(request.taskId),
+        extensionId: brandString<LoomExtensionId>(request.extensionId),
+        method: request.method,
+        input,
+        enabled: request.enabled,
+      })
+      return { value: JSON.stringify(value ?? null) }
+    } catch (error) {
+      if (error instanceof ExtensionHostError) throw serviceError('extension_call_failed', `${error.code}: ${error.message}`)
+      throw error
+    } finally {
+      transientBinding?.()
+    }
   }
 
   @Remote

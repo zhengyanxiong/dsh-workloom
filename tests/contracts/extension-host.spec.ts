@@ -37,6 +37,7 @@ const fakeApi: ControlledApiDefinition<{ readonly query: string }, { readonly ok
 const fakeDefinition: LoomExtensionDefinition<FakeConfig> = {
   id: extensionId,
   defaultEnabled: false,
+  profileConfig: { endpoint: 'https://registered.test' },
   validateProfileConfig(value) {
     if (typeof value !== 'object' || value === null || !('endpoint' in value) || typeof value.endpoint !== 'string') {
       throw new Error('invalid profile config')
@@ -73,9 +74,9 @@ const policy: TaskExtensionPolicy = {
 }
 
 import { createLoomExtensionHost, ExtensionHostError } from '../../src/host/extension-host.ts'
+import { LoomExtensionError } from '../../src/api/extensions.ts'
 
 const createHost = (logger?: LoomExtensionLogger) => createLoomExtensionHost({ logger })
-
 
 const createFakeDefinition = (onActivate?: (context: LoomExtensionContext<FakeConfig>) => LoomExtensionActivation) => ({
   ...fakeDefinition,
@@ -108,6 +109,126 @@ describe('extension host diagnostics', () => {
   })
 })
 
+describe('extension host dispatch', () => {
+  it('activates on the Loom availability decision and invokes the registered method', async () => {
+    const host = createHost()
+    host.register(createFakeDefinition(context => {
+      context.registerControlledApi(fakeApi)
+      return { dispose: () => undefined }
+    }))
+    host.bindSession({ sessionId, taskId })
+    await expect(host.callExtension({
+      sessionId, taskId, extensionId, method: fakeApi.method, input: { query: 'ok' }, enabled: true,
+    })).resolves.toEqual({ ok: true })
+    expect(host.listExtensions()[0]).toMatchObject({ activated: true, methods: [fakeApi.method] })
+  })
+
+  it('refuses dispatch when Loom keeps the extension disabled', async () => {
+    const host = createHost()
+    host.register(createFakeDefinition(context => {
+      context.registerControlledApi(fakeApi)
+      return { dispose: () => undefined }
+    }))
+    host.bindSession({ sessionId, taskId })
+    await expect(host.callExtension({
+      sessionId, taskId, extensionId, method: fakeApi.method, input: { query: 'ok' },
+    })).rejects.toThrowError(ExtensionHostError)
+  })
+})
+
+describe('extension host failure detail', () => {
+  const registerFailing = (host: ReturnType<typeof createHost>, failure: unknown): void => {
+    host.register(createFakeDefinition(context => {
+      context.registerControlledApi({
+        method: 'fake.fail',
+        parse: () => ({}),
+        handle: async () => { throw failure },
+      })
+      return { dispose: () => undefined }
+    }))
+  }
+
+  it('keeps the provider code for a declared extension failure', async () => {
+    const host = createHost()
+    registerFailing(host, new LoomExtensionError('ouroboros_timeout', 'Ouroboros run timed out after 10000ms'))
+    host.bindSession({ sessionId, taskId })
+    await expect(host.callExtension({
+      sessionId, taskId, extensionId, method: 'fake.fail', input: {}, enabled: true,
+    })).rejects.toMatchObject({ code: 'extension_failed' })
+    await expect(host.callExtension({
+      sessionId, taskId, extensionId, method: 'fake.fail', input: {}, enabled: true,
+    })).rejects.toThrowError(/ouroboros_timeout/)
+  })
+
+  it('keeps the provider code for a failure built by another copy of the module', async () => {
+    const host = createHost()
+    // A plugin resolves its own copy of src/api/extensions.ts, so the class
+    // identity differs while the failure shape is the documented one.
+    const foreign = Object.assign(new Error('Ouroboros run was not found'), {
+      code: 'run_not_found',
+      loomExtensionError: true,
+    })
+    registerFailing(host, foreign)
+    host.bindSession({ sessionId, taskId })
+    await expect(host.callExtension({
+      sessionId, taskId, extensionId, method: 'fake.fail', input: {}, enabled: true,
+    })).rejects.toThrowError(/run_not_found/)
+  })
+
+  it('collapses an undeclared failure to invalid_input', async () => {
+    const host = createHost()
+    registerFailing(host, new Error('internal secret detail'))
+    host.bindSession({ sessionId, taskId })
+    const failure = host.callExtension({ sessionId, taskId, extensionId, method: 'fake.fail', input: {}, enabled: true })
+    await expect(failure).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(failure).rejects.not.toThrowError(/internal secret detail/)
+  })
+})
+
+describe('extension host profile configuration', () => {
+  it('rejects a definition whose own profile config fails validation', () => {
+    const host = createHost()
+    const invalid: LoomExtensionDefinition<FakeConfig> = {
+      ...fakeDefinition,
+      validateProfileConfig: () => { throw new Error('invalid registered config') },
+    }
+    expect(() => host.register(invalid)).toThrowError(ExtensionHostError)
+    expect(host.listExtensions()).toEqual([])
+  })
+
+  it('activates with the registered provider config when the caller forwards none', () => {
+    const host = createHost()
+    let activatedEndpoint: string | undefined
+    host.register(createFakeDefinition(context => {
+      activatedEndpoint = context.config.endpoint
+      return { dispose: () => undefined }
+    }))
+    host.bindSession({ sessionId, taskId })
+    const resolved = host.resolvePolicy({ sessionId, extensionId, profile: { enabled: true } })
+    expect(resolved.isEnabled()).toBe(true)
+    expect(activatedEndpoint).toBe('https://registered.test')
+  })
+})
+
+describe('extension host inventory', () => {
+  it('lists registered extensions with their contributions, and drops them on unregister', () => {
+    const host = createHost()
+    const unregister = host.register(fakeDefinition)
+
+    expect(host.listExtensions()).toEqual([
+      { extensionId, defaultEnabled: false, activated: false, methods: [], capabilities: [] },
+    ])
+
+    host.bindSession({ sessionId, taskId })
+    host.resolvePolicy({ sessionId, extensionId, profile, task: { enabled: true } })
+    const [activated] = host.listExtensions()
+    expect(activated).toMatchObject({ extensionId, defaultEnabled: false, activated: true, methods: [fakeApi.method] })
+    expect(activated?.capabilities).toHaveLength(6)
+
+    unregister()
+    expect(host.listExtensions()).toEqual([])
+  })
+})
 
 describe('extension host policy', () => {
   it('resolves profile defaults and task overrides', () => {

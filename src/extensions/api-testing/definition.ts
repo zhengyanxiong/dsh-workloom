@@ -97,6 +97,7 @@ const getRunApi = (provider: ApiTestingProvider): ControlledApiDefinition<{ read
 export const apiTestingExtension: LoomExtensionDefinition<ApiTestingProfileConfig> = {
   id: extensionId,
   defaultEnabled: false,
+  profileConfig: { provider: 'fake' },
   validateProfileConfig: validateApiTestingProfileConfig,
   activate(context: LoomExtensionContext<ApiTestingProfileConfig>): LoomExtensionActivation {
     const provider = createFakeApiTestingProvider({ autoComplete: context.config.autoComplete })

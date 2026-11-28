@@ -21,6 +21,8 @@ const SERVICE_ERROR_DESCRIPTION: Readonly<Record<string, string>> = {
   version_lagging: 'the version Lock does not include every repository this task needs',
   extension_smoke_failed: 'the extension smoke check failed',
   extension_binding_required: 'the Session is not trusted for the requested Task',
+  extension_input_invalid: 'the extension call payload is not valid JSON',
+  extension_call_failed: 'the extension call was refused',
 }
 export function serviceError(code: string, detail?: string): Error {
   const description = SERVICE_ERROR_DESCRIPTION[code] ?? 'the Loom operation failed'
