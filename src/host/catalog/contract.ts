@@ -70,7 +70,18 @@ export interface WorkspaceStatusRepository extends WorkspaceRepositoryChanges {
  * Prepare a managed or linked workspace from one version Lock.
  */
 export interface PrepareWorkspaceInput {
-  readonly path: string
+  /**
+   * Explicit absolute root; omitted only when {@link auto} names the root.
+   */
+  readonly path?: string
+  /**
+   * Host-owned root construction: the Host joins `parentPath` and `name` with
+   * its native separator and derives repository directory paths below it.
+   */
+  readonly auto?: {
+    readonly parentPath: string
+    readonly name: string
+  }
   readonly versionId: Lock['versionId']
   readonly lockId: Lock['id']
   readonly branches?: Readonly<Record<string, string>>

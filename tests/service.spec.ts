@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdtemp, readFile, rm, writeFile, mkdir, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import Schema from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-typert-protocol'
@@ -149,6 +149,35 @@ it('materializes a workspace from a Lock through the gateway', async () => {
   await call('deleteVersion', { request: { versionId: version.id } })
   await call('deleteProject', { request: { projectId: project.id } })
   expect(await call('snapshot')).toMatchObject({ projects: [], versions: [], locks: [], tasks: [], workspaces: [] })
+})
+it('joins an auto workspace root on the Host instead of accepting a browser-built path', async () => {
+  const { call, dir } = await setup()
+  const repo = join(dir, 'repo'); await mkdir(repo)
+  const exec = promisify(execFile)
+  await exec('git', ['init', '--quiet', repo])
+  await writeFile(join(repo, 'file'), 'content')
+  await exec('git', ['-C', repo, 'add', 'file'])
+  await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
+  const project = await call('createProject', { request: { name: 'Git', sources: [{ id: 'web', repo, path: 'web' }], modules: [] } }) as { id: string }
+  const version = await call('createVersion', { request: { projectId: project.id, name: 'v', sources: [{ sourceId: 'web', ref: 'HEAD' }] } }) as { id: string }
+  const lock = await call('generateLock', { request: { versionId: version.id } }) as { id: string }
+  const parent = join(dir, 'parent'); await mkdir(parent)
+  // The trailing separator proves joining is Host-owned and normalized.
+  const workspace = await call('prepareWorkspace', {
+    request: {
+      auto: { parentPath: `${parent}${sep}`, name: 'demo' },
+      versionId: version.id, lockId: lock.id, mode: 'managed', branches: { web: 'feature/x' }, requireBranches: true,
+    },
+  }) as { id: string; path: string; rootPath: string; repositories: { path: string; targetPath: string }[] }
+  expect(workspace.path).toBe(join(parent, 'demo'))
+  expect(workspace.rootPath).toBe(join(parent, 'demo'))
+  expect(workspace.repositories).toMatchObject([{ path: 'web', targetPath: join(parent, 'demo', 'web') }])
+  expect(await readFile(join(parent, 'demo', 'web', 'file'), 'utf8')).toBe('content')
+  expect(await call('snapshot')).toMatchObject({ workspaces: [{ id: workspace.id, path: join(parent, 'demo') }] })
+  await expect(call('prepareWorkspace', {
+    request: { auto: { parentPath: parent, name: '../escape' }, versionId: version.id, lockId: lock.id },
+  })).rejects.toThrow('invalid_workspace_path')
+  expect((await call('snapshot') as { workspaces: unknown[] }).workspaces).toHaveLength(1)
 })
 it('inspects an existing Git workspace, lists branches and registers it without a default branch', async () => {
   const { call, dir } = await setup()
