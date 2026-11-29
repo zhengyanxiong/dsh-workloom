@@ -8,12 +8,13 @@
 import { resolve } from 'node:path'
 import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { AuditEntry, AuditEvent } from '../../domain/audit.ts'
-import type { CatalogSnapshot, WorkspaceCleanupRepository, WorkspaceCleanupRepositoryStatus, WorkspaceRecord } from '../../api/records.ts'
+import type { CatalogSnapshot, WorkspaceArchiveProgress, WorkspaceCleanupRepository, WorkspaceCleanupRepositoryStatus, WorkspaceRecord } from '../../api/records.ts'
 import {
   commitsSince, latestCommitTimestamp, removeLinkedWorkspaceLink, removeLinkedWorkspaceRoot, removeWorkspaceRoot, removeWorkspaceSkills,
   removeWorkspaceWorktree, workingTreeDirty,
 } from '../../git/workspace.ts'
 import { CatalogError } from './errors.ts'
+import type { WorkspaceDestroyHooks } from './contract.ts'
 import { nowIso, workspaceBindings } from './schema.ts'
 import { workspaceIn } from './selectors.ts'
 import { workspaceWorktrees } from './workspace-git.ts'
@@ -43,18 +44,18 @@ export interface WorkspaceLifecycleRuntime {
   ): void
 }
 
-export async function deleteWorkspace(runtime: WorkspaceLifecycleRuntime, workspaceId: WorkspaceRecord['id'], deleteFiles: boolean, confirmPath?: string): Promise<void> {
+export async function deleteWorkspace(runtime: WorkspaceLifecycleRuntime, workspaceId: WorkspaceRecord['id'], deleteFiles: boolean, confirmPath?: string, hooks?: WorkspaceDestroyHooks): Promise<void> {
   const state = runtime.snapshot()
   const workspace = workspaceIn(state, workspaceId)
     const root = workspace.rootPath ?? workspace.path
     const execution = state.executions.find(item => item.workspaceId === workspaceId)
     if (execution !== undefined && execution.owner !== null) throw new CatalogError('workspace_busy', execution.owner.sessionId)
     if (state.tasks.some(task => task.attempts.some(attempt => attempt.workspaceId === workspaceId))) throw new CatalogError('workspace_in_use', root)
-    if (!deleteFiles) return cleanupWorkspace(runtime, workspaceId, true)
+    if (!deleteFiles) return cleanupWorkspace(runtime, workspaceId, true, hooks)
     if (confirmPath !== root) throw new CatalogError('invalid_workspace_path', 'confirmPath must equal the workspace root')
     const mode = workspace.mode ?? (workspace.managed === true ? 'managed' : 'direct')
     if (mode !== 'direct') {
-      await cleanupWorkspace(runtime, workspaceId, true)
+      await cleanupWorkspace(runtime, workspaceId, true, hooks)
       // Cleanup can leave a partial root when git refuses one worktree. The
       // explicit delete action promised the directory is gone, so force the
       // Loom-owned root and then drop any partial cleanup record.
@@ -83,7 +84,7 @@ export async function deleteWorkspace(runtime: WorkspaceLifecycleRuntime, worksp
       runtime.recordAudit(draft, 'workspace.cleaned', 'human', { workspaceId, detail: root })
     })
   }
-export async function cleanupWorkspace(runtime: WorkspaceLifecycleRuntime, workspaceId: WorkspaceRecord['id'], discardChanges: boolean): Promise<void> {
+export async function cleanupWorkspace(runtime: WorkspaceLifecycleRuntime, workspaceId: WorkspaceRecord['id'], discardChanges: boolean, hooks?: WorkspaceDestroyHooks): Promise<void> {
   const state = runtime.snapshot()
   const workspace = workspaceIn(state, workspaceId)
     if (workspace.cleaned === true) throw new CatalogError('workspace_cleaned')
@@ -158,6 +159,21 @@ export async function cleanupWorkspace(runtime: WorkspaceLifecycleRuntime, works
         cleanup: { status: 'cleaning', startedAt: prior?.startedAt ?? nowIso(), updatedAt: nowIso(), repositories: entries },
       }))
     })
+    // Preserve scratch files only when this cleanup really destroys the root: a
+    // direct workspace keeps every file, so copying it would duplicate data.
+    // The archive runs after validation and before the first deletion.
+    if (mode !== 'direct' && hooks?.archive !== undefined) {
+      const report = async (progress: WorkspaceArchiveProgress | undefined): Promise<void> => {
+        await runtime.transaction(draft => runtime.patchCleanup(draft, workspaceId, cleanup => ({ ...cleanup, archive: progress })))
+      }
+      try {
+        await hooks.archive(workspace, report)
+      } finally {
+        // Never leave a stale copy progress behind; the cleanup transaction
+        // below (or the failed RPC) owns the final record.
+        await report(undefined)
+      }
+    }
     /**
      * Record one repository step without invalidating its siblings.
      */
@@ -217,7 +233,8 @@ export async function cleanupWorkspace(runtime: WorkspaceLifecycleRuntime, works
     await runtime.transaction(draft => {
       const index = draft.workspaces.findIndex(item => item.id === workspaceId)
       if (index === -1) throw new CatalogError('missing_workspace')
-      if (references) {
+      const artifacts = draft.workspaces[index]!.artifacts ?? []
+      if (references || artifacts.length > 0) {
         draft.workspaces[index] = {
           ...draft.workspaces[index]!,
           cleaned: true,

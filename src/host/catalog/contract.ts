@@ -11,7 +11,7 @@ import type { VersionTarget } from '../../domain/version.ts'
 import type { ExecutionOwner, ExecutionState, StopOutcome } from '../../domain/execution.ts'
 import type { WorkspaceMode, WorkspaceRepositoryBinding } from '../../domain/workspace.ts'
 import type { WorkspaceRepositoryChanges } from '../../git/workspace.ts'
-import type { CatalogSnapshot, ProjectRecord, TaskPriority, TaskRecord, TemporarySessionRecord, VersionRecord, WorkspaceArtifactRecord, WorkspaceRecord } from '../../api/records.ts'
+import type { CatalogSnapshot, ProjectRecord, TaskPriority, TaskRecord, TemporarySessionRecord, VersionRecord, WorkspaceArchiveProgress, WorkspaceArtifactRecord, WorkspaceRecord } from '../../api/records.ts'
 
 /**
  * A Session's advisory completion report; only a human transition confirms it.
@@ -119,6 +119,19 @@ export interface CreateTaskOptions {
 }
 
 /**
+ * Filesystem work a caller runs after cleanup validation and before the first
+ * directory is removed, such as preserving `.loomtmp` and reporting its copy
+ * progress through the catalog.
+ */
+export interface WorkspaceDestroyHooks {
+  /**
+   * @param workspace - validated workspace whose root is about to be destroyed.
+   * @param report - publish copy progress, or `undefined` to clear it.
+   */
+  archive?(workspace: WorkspaceRecord, report: (progress: WorkspaceArchiveProgress | undefined) => Promise<void>): Promise<void>
+}
+
+/**
  * Persistent catalog operations. Writes are committed before snapshots change.
  */
 export interface Catalog {
@@ -149,8 +162,8 @@ export interface Catalog {
   workspaceDirty(workspaceId: WorkspaceRecord['id']): Promise<boolean>
   updateWorkspace(workspaceId: WorkspaceRecord['id'], label: string): Promise<WorkspaceRecord>
   recordWorkspaceArtifact(workspaceId: WorkspaceRecord['id'], artifact: WorkspaceArtifactRecord): Promise<void>
-  deleteWorkspace(workspaceId: WorkspaceRecord['id'], deleteFiles: boolean, confirmPath?: string): Promise<void>
-  cleanupWorkspace(workspaceId: WorkspaceRecord['id'], discardChanges: boolean): Promise<void>
+  deleteWorkspace(workspaceId: WorkspaceRecord['id'], deleteFiles: boolean, confirmPath?: string, hooks?: WorkspaceDestroyHooks): Promise<void>
+  cleanupWorkspace(workspaceId: WorkspaceRecord['id'], discardChanges: boolean, hooks?: WorkspaceDestroyHooks): Promise<void>
   ensureWorkspaceBranches(workspaceId: WorkspaceRecord['id']): Promise<WorkspaceRecord>
   ensureWorkspaceSkillLinks(workspaceId: WorkspaceRecord['id']): Promise<WorkspaceRecord>
   registerPreparedWorkspace(input: RegisterPreparedWorkspaceInput): Promise<WorkspaceRecord>

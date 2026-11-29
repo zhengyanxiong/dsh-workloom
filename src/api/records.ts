@@ -128,6 +128,13 @@ export interface WorkspaceCleanupRepository {
   readonly residual?: string | undefined
 }
 /**
+ * Scratch-archive copy progress while a cleanup is `cleaning` the workspace.
+ */
+export interface WorkspaceArchiveProgress {
+  readonly done: number
+  readonly total: number
+}
+/**
  * Stepwise cleanup state of one workspace record.
  */
 export interface WorkspaceCleanup {
@@ -142,6 +149,10 @@ export interface WorkspaceCleanup {
    * Paths the last attempt could not remove.
    */
   readonly residual?: readonly string[] | undefined
+  /**
+   * Copy progress of the `.loomtmp` archive that runs before repositories are removed.
+   */
+  readonly archive?: WorkspaceArchiveProgress | undefined
   readonly repositories: readonly WorkspaceCleanupRepository[]
 }
 /** One archived `.loomtmp` snapshot retained under the project artifact root. */
@@ -149,6 +160,12 @@ export interface WorkspaceArtifactRecord {
   readonly id: string
   readonly path: string
   readonly createdAt: string
+  /** Identity of the archived tree; equal fingerprints never copy twice. */
+  readonly fingerprint?: string | undefined
+  /** Number of files in this snapshot. */
+  readonly files?: number | undefined
+  /** Total file bytes in this snapshot. */
+  readonly bytes?: number | undefined
 }
 
 /**
