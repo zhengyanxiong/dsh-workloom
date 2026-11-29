@@ -14,6 +14,9 @@ Releases start at 0.1.8 in this repository.
   works on Windows: the client sends the parent directory and name, and the
   Host joins them with its native separator instead of rejecting the mixed
   `/` and `\` path.
+- Cleaning up or deleting a workspace whose `.loomtmp` contains files no longer
+  fails with `write_failed`; the scratch archive is persisted on the workspace
+  record, so the project page can list and restore it.
 
 ## [0.3.5] - 2026-11-15
 

@@ -121,6 +121,11 @@ const workspaceRepositorySchema = z.strictObject({
   branch: text.optional(),
   commit: z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u).optional(),
 })
+const workspaceArtifactSchema = z.strictObject({
+  id: text,
+  path: z.string().refine(catalogPath),
+  createdAt: isoTimestamp,
+})
 const workspaceSchema = z.strictObject({
   id: id<'loom.workspace'>(),
   path: z.string().refine(catalogPath),
@@ -135,6 +140,7 @@ const workspaceSchema = z.strictObject({
   rootPath: z.string().refine(catalogPath).optional(),
   rootOwner: z.enum(['loom', 'user']).optional(),
   repositories: z.array(workspaceRepositorySchema).min(1).optional(),
+  artifacts: z.array(workspaceArtifactSchema).optional(),
   skillLinks: z.array(z.string().refine(catalogPath)).optional(),
   preparation: preparationSchema.optional(),
   cleanup: cleanupSchema.optional(),
