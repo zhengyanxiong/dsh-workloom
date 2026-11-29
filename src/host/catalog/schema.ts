@@ -104,12 +104,17 @@ const cleanupRepositorySchema = z.strictObject({
   error: z.string().max(1000).optional(),
   residual: z.string().max(4096).optional(),
 })
+const archiveProgressSchema = z.strictObject({
+  done: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+})
 const cleanupSchema = z.strictObject({
   status: z.enum(['waiting', 'cleaning', 'partial', 'cleaned']),
   startedAt: isoTimestamp.optional(),
   updatedAt: isoTimestamp.optional(),
   error: z.string().max(1000).optional(),
   residual: z.array(z.string().max(4096)).max(50).optional(),
+  archive: archiveProgressSchema.optional(),
   repositories: z.array(cleanupRepositorySchema).min(1),
 })
 const workspaceRepositorySchema = z.strictObject({
@@ -125,6 +130,9 @@ const workspaceArtifactSchema = z.strictObject({
   id: text,
   path: z.string().refine(catalogPath),
   createdAt: isoTimestamp,
+  fingerprint: z.string().regex(/^[0-9a-f]{64}$/u).optional(),
+  files: z.number().int().nonnegative().optional(),
+  bytes: z.number().int().nonnegative().optional(),
 })
 const workspaceSchema = z.strictObject({
   id: id<'loom.workspace'>(),

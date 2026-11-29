@@ -8,6 +8,27 @@ Releases start at 0.1.8 in this repository.
 
 ## [Unreleased]
 
+### Changed
+
+- Cleaning a direct workspace no longer copies its `.loomtmp`: cleanup keeps
+  the files on disk, so the archive was a second full copy. A managed or linked
+  cleanup that destroys its root still archives, and the cleaned record is kept
+  while it owns that archive (an explicit delete-files action does not archive).
+- Scratch archives are fingerprinted before copying. An unchanged `.loomtmp`
+  reuses its existing archive instead of writing another full copy, and file
+  copies run in parallel instead of one sequential `fs.cp` pass.
+- The cleanup dialog shows archived-file progress (`done / total`) while a
+  scratch archive is being written.
+
+### Fixed
+
+- Archive directories that no catalog record references are reclaimed during
+  cleanup, so failed pre-0.3.6 attempts stop consuming hundreds of megabytes
+  that the UI can neither list nor restore.
+- A managed or linked cleanup removes the archived `.loomtmp` after the copy
+  succeeds. A non-empty scratch directory no longer makes a linked container
+  fail its final `rmdir` and report a partial cleanup.
+
 ## [0.3.6] - 2026-11-29
 
 ### Added

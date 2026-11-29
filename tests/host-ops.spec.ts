@@ -270,6 +270,56 @@ it('reports partial cleanup, keeps retryable state and never reports a false suc
   await expect(readFile(join(root, 'x'))).rejects.toThrow()
 })
 
+it('cleans a direct workspace without copying its retained scratch directory', async () => {
+  const { dir, catalog } = await fixture()
+  const project = await catalog.createProject({ name: 'Shop', sources: [{ id: 'web', repo: join(dir, 'repo'), path: 'web' }], modules: [] })
+  const version = await catalog.createVersion(project.id, 'v', [{ sourceId: project.config.sources[0]!.id, ref: 'main' }])
+  const lock = await catalog.generateLock(version.id)
+  const root = join(dir, 'direct')
+  await mkdir(join(root, '.loomtmp'), { recursive: true })
+  await writeFile(join(root, '.loomtmp', 'scratch.txt'), 'keep me')
+  const workspace = await catalog.registerPreparedWorkspace({ path: root, versionId: version.id, lockId: lock.id, mode: 'direct' })
+  let archived = false
+  await catalog.cleanupWorkspace(workspace.id, true, { archive: async () => { archived = true } })
+  // Direct cleanup only unregisters the workspace: its files stay in place.
+  expect(archived).toBe(false)
+  expect(await readFile(join(root, '.loomtmp', 'scratch.txt'), 'utf8')).toBe('keep me')
+})
+
+it('archives scratch files before destroying a managed workspace and keeps the cleaned record', async () => {
+  const { dir, catalog } = await fixture()
+  const web = await repository(dir, 'web-repo')
+  const project = await catalog.createProject({ name: 'Shop', sources: [{ id: 'web', repo: web.repo, path: 'web' }], modules: [] })
+  const version = await catalog.createVersion(project.id, 'v', [{ sourceId: project.config.sources[0]!.id, ref: 'HEAD' }])
+  const lock = await catalog.generateLock(version.id)
+  const root = join(dir, 'workspace')
+  const workspace = await catalog.prepareWorkspace({ path: root, versionId: version.id, lockId: lock.id })
+  await mkdir(join(root, '.loomtmp'), { recursive: true })
+  await writeFile(join(root, '.loomtmp', 'scratch.txt'), 'keep me')
+  let progressVisible = false
+  await catalog.cleanupWorkspace(workspace.id, true, {
+    archive: async (record, report) => {
+      await report({ done: 1, total: 2 })
+      progressVisible = catalog.snapshot().workspaces.find(candidate => candidate.id === record.id)?.cleanup?.archive?.done === 1
+      await catalog.recordWorkspaceArtifact(record.id, {
+        id: 'artifact-1',
+        path: join(dir, 'artifacts', 'p1', 'w1', '2026-11-29T08-46-14-656Z-4e17e9ce'),
+        createdAt: new Date().toISOString(),
+        files: 2,
+        bytes: 7,
+        fingerprint: 'a'.repeat(64),
+      })
+    },
+  })
+  const cleaned = catalog.snapshot().workspaces.find(candidate => candidate.id === workspace.id)!
+  // A retained archive is reachable from the project page, so the cleaned record stays.
+  expect(cleaned).toMatchObject({ cleaned: true })
+  expect(cleaned.artifacts).toHaveLength(1)
+  expect(progressVisible).toBe(true)
+  expect(cleaned.cleanup?.archive).toBeUndefined()
+  await expect(readFile(join(root, '.loomtmp', 'scratch.txt'))).rejects.toThrow()
+})
+
 it('blocks cleanup while a round runs or a Session owns execution and names the concrete owner', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'loom-host-ops-')); dirs.push(dir)
   const repo = await repository(dir, 'repo')

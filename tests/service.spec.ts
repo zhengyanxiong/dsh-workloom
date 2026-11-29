@@ -5,7 +5,7 @@ import Access from '@deepseek-ai/dsh-api-remote-access'
 import Gateway from '@deepseek-ai/dsh-api-gateway'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { mkdtemp, readFile, rm, writeFile, mkdir, symlink } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile, mkdir, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -805,6 +805,81 @@ it('records a non-empty .loomtmp archive when cleaning and reloads it from the p
   const reopened = await createCatalog(join(dir, 'catalog.json'), async () => 'a'.repeat(40))
   expect(reopened.snapshot().workspaces.find(candidate => candidate.id === workspace.id)?.artifacts).toEqual(cleaned.artifacts)
 })
+
+it('never duplicates a direct workspace that cleanup leaves on disk and reclaims its orphan archives', async () => {
+  const { call, dir } = await setup()
+  const exec = promisify(execFile)
+  const repo = join(dir, 'repo'); await mkdir(repo)
+  await exec('git', ['init', '--quiet', repo])
+  await writeFile(join(repo, 'file'), 'content\n')
+  await exec('git', ['-C', repo, 'add', 'file'])
+  await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
+  const project = await call('createProject', { request: { name: 'Direct', sources: [{ id: 'web', repo, path: '.' }], modules: [] } }) as { id: string }
+  const version = await call('createVersion', { request: { projectId: project.id, name: 'v1', sources: [{ sourceId: 'web', ref: 'HEAD' }] } }) as { id: string }
+  const lock = await call('generateLock', { request: { versionId: version.id } }) as { id: string }
+  const workspace = await call('registerWorkspace', { request: { path: repo, rootPath: repo, versionId: version.id, lockId: lock.id, mode: 'direct', rootOwner: 'user', repositories: [{ sourceId: 'web', path: '.', targetPath: repo }] } }) as { id: string }
+  const task = await call('createTask', { request: { versionId: version.id, title: 'Direct round', workspaceId: workspace.id } }) as { id: string }
+  await call('startAttempt', { request: { taskId: task.id, workspaceId: workspace.id } })
+  await call('transitionTask', { request: { taskId: task.id, target: 'review', actor: 'human' } })
+  await call('transitionTask', { request: { taskId: task.id, target: 'completed', actor: 'human' } })
+  await mkdir(join(repo, '.loomtmp'), { recursive: true })
+  await writeFile(join(repo, '.loomtmp', 'scratch.txt'), 'kept output\n')
+  // An archive left behind by the 0.3.5 write failure is invisible to the catalog.
+  const orphan = join(dir, 'artifacts', 'unassigned', 'gone', '2026-11-28T08-46-14-656Z-deadbeef')
+  await mkdir(orphan, { recursive: true })
+  await writeFile(join(orphan, 'copy.txt'), 'orphan\n')
+  await call('cleanupWorkspace', { request: { workspaceId: workspace.id } })
+  const snapshot = await call('snapshot') as { workspaces: { id: string; cleaned?: boolean; artifacts?: unknown[] }[] }
+  const cleaned = snapshot.workspaces.find(candidate => candidate.id === workspace.id)!
+  expect(cleaned).toMatchObject({ cleaned: true })
+  // The root stays, so archiving it would only duplicate the same 457 MB.
+  expect(cleaned.artifacts).toBeUndefined()
+  expect(await readFile(join(repo, '.loomtmp', 'scratch.txt'), 'utf8')).toBe('kept output\n')
+  await expect(stat(orphan)).rejects.toThrow()
+})
+
+it('publishes archive progress to snapshot callers and cleans a linked container', async () => {
+  const { call, dir } = await setup()
+  const exec = promisify(execFile)
+  const repo = join(dir, 'repo'); await mkdir(repo)
+  await exec('git', ['init', '--quiet', '--initial-branch=main', repo])
+  await writeFile(join(repo, 'file'), 'content\n')
+  await exec('git', ['-C', repo, 'add', '.'])
+  await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
+  const project = await call('createProject', { request: { name: 'Linked archive', sources: [{ id: 'web', repo, path: 'web' }], modules: [] } }) as { id: string }
+  const version = await call('createVersion', { request: { projectId: project.id, name: 'v1', sources: [{ sourceId: 'web', ref: 'HEAD' }] } }) as { id: string }
+  const lock = await call('generateLock', { request: { versionId: version.id } }) as { id: string }
+  const root = join(dir, 'linked-workspace')
+  const workspace = await call('prepareWorkspace', { request: { path: root, versionId: version.id, lockId: lock.id, mode: 'linked', repositories: [{ sourceId: 'web', path: 'web', targetPath: repo }] } }) as { id: string }
+  // Enough scratch files that the copy outlives several progress polls.
+  for (let batch = 0; batch < 40; batch += 1) {
+    const directory = join(root, '.loomtmp', `batch-${String(batch)}`)
+    await mkdir(directory, { recursive: true })
+    const writes: Promise<void>[] = []
+    for (let file = 0; file < 500; file += 1) writes.push(writeFile(join(directory, `out-${String(file)}.log`), 'archive payload\n'))
+    await Promise.all(writes)
+  }
+  const cleanup = call('cleanupWorkspace', { request: { workspaceId: workspace.id, discardChanges: true } })
+  let observed: { done: number; total: number } | undefined
+  const deadline = Date.now() + 20_000
+  while (Date.now() < deadline) {
+    const snapshot = await call('snapshot') as { workspaces: { id: string; cleanup?: { archive?: { done: number; total: number } } }[] }
+    observed = snapshot.workspaces.find(candidate => candidate.id === workspace.id)?.cleanup?.archive
+    if (observed !== undefined) break
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  await cleanup
+  // A snapshot call must resolve while the cleanup RPC is still archiving.
+  expect(observed).toMatchObject({ total: 20_000 })
+  expect(observed!.done).toBeGreaterThan(0)
+  const snapshot = await call('snapshot') as { workspaces: { id: string; cleaned?: boolean; artifacts?: { path: string; files: number }[] }[] }
+  const cleaned = snapshot.workspaces.find(candidate => candidate.id === workspace.id)!
+  expect(cleaned.cleaned).toBe(true)
+  expect(cleaned.artifacts?.[0]?.files).toBe(20_000)
+  // Removing the archived source lets the Loom-owned container disappear.
+  await expect(stat(root)).rejects.toThrow()
+  expect(await readFile(join(repo, 'file'), 'utf8')).toBe('content\n')
+}, 30_000)
 
 it('extends a managed workspace with a repository the version gained before it starts', async () => {
   const { call, dir } = await setup()

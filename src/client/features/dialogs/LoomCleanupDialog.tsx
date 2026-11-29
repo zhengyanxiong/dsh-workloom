@@ -98,6 +98,7 @@ export function LoomCleanupDialog({ t, workspace, busy, failure, discardAllowed,
           ? <><p style={partialNote}>{t('cleanup.partial')}</p><p style={muted}>{t('cleanup.partialHint')}</p></>
           : cleanup.status === 'cleaned' ? <p style={{ ...partialNote, color: COLORS.green }}>{t('cleanup.allRemoved')}</p>
             : <p style={muted}>{busy ? t('cleanup.retrying') : t('cleanup.progressTitle')}</p>}
+        {cleanup.archive !== undefined && <p style={mono}>{t('cleanup.archiveProgress').replace('{done}', String(cleanup.archive.done)).replace('{total}', String(cleanup.archive.total))}</p>}
         <ul style={list}>{cleanup.repositories.map(entry => <li key={entry.sourceId} style={row}>
           <span style={rowHead}>
             <span style={{ ...mono, color: COLORS.text }}>{entry.sourceId}</span>

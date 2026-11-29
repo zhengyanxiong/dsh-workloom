@@ -5,7 +5,8 @@
  * transport and lifecycle stay on the service.
  */
 import { randomUUID } from 'node:crypto'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { rm, stat } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import { workspaceBindings, type Catalog } from '../catalog.ts'
 import type {
@@ -19,7 +20,10 @@ import type {
   UpdateWorkspaceRequest, DeleteWorkspaceRequest, ReorderExecutionQueueRequest, RestoreWorkspaceArtifactRequest,
 } from '../../types.ts'
 import type { Lock } from '../../domain/task.ts'
-import type { TemporarySessionRecord } from '../../api/records.ts'
+import type {
+  TemporarySessionRecord, WorkspaceArchiveProgress, WorkspaceArtifactRecord,
+} from '../../api/records.ts'
+import type { WorkspaceDestroyHooks } from '../catalog/contract.ts'
 import type { ExecutionState } from '../../domain/execution.ts'
 import { parseProject } from '../../domain/project.ts'
 import { ensureWorkspaceTempDirectory, reconcileWorkspaceBranches, repositoryBranches } from '../../git/workspace.ts'
@@ -33,7 +37,7 @@ import {
   updateWorkspaceRequest, deleteWorkspaceRequest, versionRequest, workspaceChangesRequest, workspaceRequest,
 } from './requests.ts'
 import { serviceError } from './errors.ts'
-import { archiveWorkspaceTemp, restoreWorkspaceArtifact } from './artifacts.ts'
+import { archiveWorkspaceTemp, isWorkspaceArchivePath, pruneWorkspaceArchives, restoreWorkspaceArtifact } from './artifacts.ts'
 import type { VersionContextRegistry } from './version-context.ts'
 
 /** Owner-checked catalog runner supplied by the service facade. */
@@ -42,6 +46,11 @@ export type RunCatalog = <T>(operation: (catalog: Catalog) => T | Promise<T>) =>
 /** Remote operation bodies that do not own service lifecycle. */
 export class RemoteOperations {
   private readonly artifactsDir: string
+  /**
+   * Serialize artifact maintenance so an orphan sweep can never delete the
+   * archive another cleanup is still copying.
+   */
+  private artifactWork: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly workspacesDir: string,
@@ -252,12 +261,14 @@ export class RemoteOperations {
 
   /** Remove a workspace, optionally deleting its directory after path confirmation. @param request - workspace, delete-files flag and echoed root. @returns nothing after the record and optional files are gone. */
   deleteWorkspace(run: RunCatalog, request: DeleteWorkspaceRequest): Promise<void> {
-    return run(async catalog => {
+    return run(catalog => this.exclusiveArtifacts(async () => {
       const parsed = deleteWorkspaceRequest.parse(request)
       const workspaceId = brandString<WorkspaceRecord['id']>(parsed.workspaceId)
-      await this.archiveWorkspaceTemp(catalog, workspaceId)
-      return catalog.deleteWorkspace(workspaceId, parsed.deleteFiles === true, parsed.confirmPath)
-    })
+      await this.pruneArtifacts(catalog)
+      // An explicit delete-files action promises the files are gone, so there
+      // is no retained record that could make an archive reachable.
+      return catalog.deleteWorkspace(workspaceId, parsed.deleteFiles === true, parsed.confirmPath, parsed.deleteFiles === true ? undefined : this.archiveHooks(catalog))
+    }))
   }
 
   /** Update editable Workspace metadata. @param request - workspace identity and display label. @returns persisted workspace. */
@@ -270,29 +281,94 @@ export class RemoteOperations {
 
   /** Remove a retained workspace after explicit confirmation. @param request - workspace and whether uncommitted changes may be discarded. @returns nothing after worktrees and the record are gone. */
   cleanupWorkspace(run: RunCatalog, request: CleanupWorkspaceRequest): Promise<void> {
-    return run(async catalog => {
+    return run(catalog => this.exclusiveArtifacts(async () => {
       const parsed = cleanupWorkspaceRequest.parse(request)
       const workspaceId = brandString<WorkspaceRecord['id']>(parsed.workspaceId)
-      await this.archiveWorkspaceTemp(catalog, workspaceId)
-      await catalog.cleanupWorkspace(workspaceId, parsed.discardChanges === true)
-    })
+      await this.pruneArtifacts(catalog)
+      await catalog.cleanupWorkspace(workspaceId, parsed.discardChanges === true, this.archiveHooks(catalog))
+    }))
+  }
+
+  /** Run artifact maintenance one operation at a time so a sweep never races a copy. */
+  private exclusiveArtifacts<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.artifactWork.then(operation, operation)
+    this.artifactWork = result.then(() => undefined, () => undefined)
+    return result
+  }
+
+  /** Reclaim archive directories no current workspace record references. */
+  private async pruneArtifacts(catalog: Catalog): Promise<void> {
+    const referenced = new Set(catalog.snapshot().workspaces.flatMap(workspace => (workspace.artifacts ?? []).map(artifact => resolve(artifact.path))))
+    try {
+      await pruneWorkspaceArchives(this.artifactsDir, referenced)
+    } catch {
+      // Reclaiming untracked archives is best effort; it must never block a cleanup.
+    }
+  }
+
+  /** Filesystem hooks the catalog runs after cleanup validation and before destruction. */
+  private archiveHooks(catalog: Catalog): WorkspaceDestroyHooks {
+    return { archive: (workspace, report) => this.archiveWorkspaceTemp(catalog, workspace, report) }
   }
 
   /**
-   * Preserve a workspace's scratch directory before its root can be removed.
+   * Preserve a workspace's scratch directory before its root is removed.
    * @param catalog - live catalog owning the workspace.
-   * @param workspaceId - workspace whose `.loomtmp` is archived.
+   * @param workspace - validated workspace whose root is about to be destroyed.
+   * @param report - publishes copy progress through the cleanup record.
    */
-  private async archiveWorkspaceTemp(catalog: Catalog, workspaceId: WorkspaceRecord['id']): Promise<void> {
+  private async archiveWorkspaceTemp(
+    catalog: Catalog,
+    workspace: WorkspaceRecord,
+    report: (progress: WorkspaceArchiveProgress | undefined) => Promise<void>,
+  ): Promise<void> {
+    if (workspace.cleaned === true) return
     const state = catalog.snapshot()
-    const workspace = state.workspaces.find(candidate => candidate.id === workspaceId)
-    if (workspace === undefined || workspace.cleaned === true) return
     const projectId = workspace.projectId ?? state.versions.find(version => version.id === workspace.versionId)?.projectId
     const destination = join(this.artifactsDir, projectId === undefined ? 'unassigned' : String(projectId), String(workspace.id))
-    const archived = await archiveWorkspaceTemp(workspace.rootPath ?? workspace.path, destination)
-    if (archived !== undefined) {
-      await catalog.recordWorkspaceArtifact(workspaceId, { id: randomUUID(), path: archived, createdAt: new Date().toISOString() })
+    const known = workspace.artifacts ?? []
+    let progress: Promise<void> = Promise.resolve()
+    let reportedAt = 0
+    const onProgress = (next: WorkspaceArchiveProgress): void => {
+      const now = Date.now()
+      if (next.done < next.total && now - reportedAt < 750) return
+      reportedAt = now
+      progress = progress.then(() => report(next)).catch(() => undefined)
     }
+    const archived = await archiveWorkspaceTemp(workspace.rootPath ?? workspace.path, destination, {
+      findReusable: tree => this.reusableArchive(known, tree.fingerprint),
+      onProgress,
+    })
+    await progress
+    if (archived === undefined) return
+    if (!archived.reused) {
+      await catalog.recordWorkspaceArtifact(workspace.id, {
+        id: randomUUID(),
+        path: archived.path,
+        createdAt: new Date().toISOString(),
+        fingerprint: archived.fingerprint,
+        files: archived.files,
+        bytes: archived.bytes,
+      })
+    }
+    // The archive now owns these bytes and the root is about to be destroyed.
+    // Removing the source also lets a linked container become empty enough for
+    // its root to be removed instead of reporting a partial cleanup.
+    await rm(join(workspace.rootPath ?? workspace.path, '.loomtmp'), { recursive: true, force: true }).catch(() => undefined)
+  }
+
+  /** Find an existing archive whose tree is byte-for-byte this snapshot. */
+  private async reusableArchive(known: readonly WorkspaceArtifactRecord[], fingerprint: string): Promise<string | undefined> {
+    for (const artifact of known) {
+      if (artifact.fingerprint !== fingerprint || !isWorkspaceArchivePath(this.artifactsDir, artifact.path)) continue
+      const path = resolve(artifact.path)
+      try {
+        if ((await stat(path)).isDirectory()) return path
+      } catch {
+        // A manually removed archive cannot be reused; copy the snapshot again.
+      }
+    }
+    return undefined
   }
 
   /** Restore one archived scratch snapshot into its workspace. @param request - workspace and archive identities. @returns nothing after the copy. */
@@ -305,10 +381,8 @@ export class RemoteOperations {
       if (workspace.cleaned === true) throw serviceError('workspace_cleaned')
       const artifact = workspace.artifacts?.find(candidate => candidate.id === parsed.artifactId)
       if (artifact === undefined) throw serviceError('missing_workspace_artifact')
-      const archivePath = resolve(artifact.path)
-      const inside = relative(resolve(this.artifactsDir), archivePath)
-      if (!isAbsolute(artifact.path) || inside.startsWith('..') || isAbsolute(inside)) throw serviceError('invalid_workspace_artifact')
-      await restoreWorkspaceArtifact(archivePath, workspace.rootPath ?? workspace.path)
+      if (!isWorkspaceArchivePath(this.artifactsDir, artifact.path)) throw serviceError('invalid_workspace_artifact')
+      await restoreWorkspaceArtifact(resolve(artifact.path), workspace.rootPath ?? workspace.path)
     })
   }
 
