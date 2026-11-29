@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import remoteClient from '../lib/typert.remote-client.js'
 
 const artifact = (name: string): string => readFileSync(new URL(`../lib/${name}`, import.meta.url), 'utf8')
 
@@ -27,4 +28,24 @@ it('keeps per-task Agent preset fields in the generated Typert schemas', () => {
     expect(source).toContain('"agentPreset":{"type":"string"')
     expect(source).toContain("'committedAt'")
   }
+})
+
+it('keeps the Host-owned auto workspace request in the generated RPC schemas', () => {
+  for (const name of ['typert.host.js', 'typert.remote-client.js']) {
+    const source = artifact(name)
+    for (const schema of [
+      'prepareWorkspace_parameter_0$schema',
+      'prepareWorkspace_parameter_0_strict$schema',
+    ]) {
+      const text = block(source, schema)
+      expect(text, `${name}: ${schema}`).toContain("'auto'")
+      expect(text, `${name}: ${schema}`).toContain("'parentPath'")
+      expect(text, `${name}: ${schema}`).toContain("'name'")
+    }
+  }
+  // The generated codec is the RPC boundary; a stale schema silently drops the
+  // field and the Host would then prepare its default workspace directory.
+  const parse = remoteClient.methods['loom/prepareWorkspace'].input({ strict: true }).create()
+  const request = { auto: { parentPath: 'E:\\work', name: 'demo' }, versionId: 'v1', lockId: 'lock1' }
+  expect(parse.parse({ request })).toEqual({ request })
 })
