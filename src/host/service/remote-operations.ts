@@ -167,13 +167,18 @@ export class RemoteOperations {
     })
   }
 
-  /** Materialize a workspace from a version Lock and record it. @param request - owning baseline and an optional absolute root. @returns persisted workspace. */
+  /** Materialize a workspace from a version Lock and record it. @param request - owning baseline and either an explicit root or an auto parent/name. @returns persisted workspace. */
   prepareWorkspace(run: RunCatalog, request: PrepareWorkspaceRequest): Promise<WorkspaceRecord> {
     return run(async catalog => {
       const parsed = workspaceRequest.parse(request)
-      const path = parsed.path ?? join(this.workspacesDir, `workspace-${randomUUID().slice(0, 8)}`)
+      // An auto request owns path construction on the Host; never inject the
+      // default workspace directory when the caller supplied `auto`.
+      const path = parsed.auto === undefined
+        ? parsed.path ?? join(this.workspacesDir, `workspace-${randomUUID().slice(0, 8)}`)
+        : parsed.path
       const workspace = await catalog.prepareWorkspace({
-        path,
+        ...(path === undefined ? {} : { path }),
+        ...(parsed.auto === undefined ? {} : { auto: parsed.auto }),
         versionId: brandString<Lock['versionId']>(parsed.versionId),
         lockId: brandString<Lock['id']>(parsed.lockId),
         ...(parsed.branches === undefined ? {} : { branches: parsed.branches }),

@@ -10,9 +10,8 @@ import type {
   CatalogSnapshot, ProjectRecord, VersionRecord, VersionWorkspaceInput, WorkspaceRecord,
 } from 'dsh-workloom/types'
 import type { LoomHostPort } from '../../../ports/loom-host.ts'
-import { autoWorkspaceRepositoryPath } from '../../../domain/workspace.ts'
 import { failureReport } from '../../ui/failure.ts'
-import { workspaceBranch } from './workspace-refs.ts'
+import { autoWorkspaceRequest } from './auto-workspace.ts'
 import { registerDirectoryWorkspace } from './register-directory.ts'
 import { reuseWorkspace, reuseTargetOf, type ReuseWorkspaceOutcome } from '../version/reuse-workspace.ts'
 import { createVersionAdoptingLinkedDirectory, createVersionReusingWorkspace as createVersionReusingWorkspaceRemote } from '../version/create-version-reuse.ts'
@@ -85,25 +84,12 @@ export function useLoomWorkspaceActions(input: LoomWorkspaceActionsInput): LoomW
   }
   const prepareAutoWorkspace = async (
     version: VersionRecord,
-    project: ProjectRecord,
     workspace: { readonly parentPath: string; readonly name: string; readonly branchPrefix?: string | undefined; readonly branchName?: string | undefined },
   ): Promise<RemoteResult<WorkspaceRecord>> => {
     if (snapshot === undefined) throw new Error(t('state.error'))
     const lock = snapshot.locks.filter(candidate => candidate.versionId === version.id).at(-1)
     if (lock === undefined) throw new Error(t('lock.generateFirst'))
-    const parent = workspace.parentPath.replace(/\/+$/u, '')
-    const root = `${parent}/${workspace.name}`
-    const branch = workspaceBranch(workspace.branchPrefix, workspace.name, workspace.branchName)
-    const branches: Record<string, string> = {}
-    const repositories = lock.repositories.map(entry => {
-      const source = project.config.sources.find(candidate => candidate.id === entry.sourceId)
-      if (source === undefined) throw new Error(t('error.workspaceMismatch'))
-      const subProjectId = entry.subProjectId === undefined ? 'default' : String(entry.subProjectId)
-      const path = autoWorkspaceRepositoryPath(subProjectId, source)
-      branches[String(source.id)] = branch
-      return { sourceId: String(source.id), path, targetPath: `${root}/${path}` }
-    })
-    const result = await (prepareWorkspaceSilent ?? prepareWorkspace)({ path: root, versionId: version.id, lockId: lock.id, mode: 'managed', repositories, branches, requireBranches: true })
+    const result = await (prepareWorkspaceSilent ?? prepareWorkspace)(autoWorkspaceRequest(version.id, lock, workspace))
     if (!result.ok) return result
     if (result.value.preparation?.status === 'failed') {
       const failed = result.value.preparation.repositories.filter(repository => repository.status === 'failed')
@@ -132,7 +118,7 @@ export function useLoomWorkspaceActions(input: LoomWorkspaceActionsInput): LoomW
   const addVersionWorkspace = async (workspace: VersionWorkspaceInput): Promise<RemoteResult<WorkspaceRecord>> => {
     if (displayVersion === undefined || displayVersionProject === undefined) throw new Error(t('state.error'))
     if (workspace.mode !== 'auto') throw new Error(t('workspace.auto'))
-    return prepareAutoWorkspace(displayVersion, displayVersionProject, workspace)
+    return prepareAutoWorkspace(displayVersion, workspace)
   }
   const reuseVersionWorkspace = async (workspaceId: string): Promise<RemoteResult<WorkspaceRecord>> => {
     if (displayVersion === undefined) throw new Error(t('state.error'))
@@ -186,7 +172,7 @@ export function useLoomWorkspaceActions(input: LoomWorkspaceActionsInput): LoomW
   const createTaskWorkspace = async (workspace: WorkspaceCreationInput): Promise<WorkspaceCreateOutcome> => {
     try {
       if (currentVersion === undefined || currentVersionProject === undefined) throw new Error(t('state.error'))
-      const result = await prepareAutoWorkspace(currentVersion, currentVersionProject, workspace)
+      const result = await prepareAutoWorkspace(currentVersion, workspace)
       return result.ok ? { ok: true, workspace: result.value } : { ok: false, error: failureReport(result.error.code, result.error.message) }
     } catch (error) {
       return { ok: false, error: failureReport('unknown', error instanceof Error ? error.message : String(error)) }
