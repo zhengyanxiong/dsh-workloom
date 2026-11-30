@@ -49,6 +49,19 @@ export interface LoomToolRunContext {
 /** Host-owned takeover used by the confirmation-gated Agent tool. */
 export type LoomTakeover = (sessionId: string) => Promise<Record<string, unknown>>
 
+/**
+ * Policy-checked extension dispatch owned by the calling Session.
+ *
+ * The Session cannot name a Task here: Loom resolves the binding itself, so the
+ * tool inherits exactly the trust the Remote boundary enforces.
+ */
+export type LoomExtensionCall = (request: {
+  readonly sessionId: string
+  readonly extensionId: string
+  readonly method: string
+  readonly input: unknown
+}) => Promise<unknown>
+
 /** Native tool registry subset the Host registers through. */
 export interface LoomToolRegistrar {
   register(definition: LoomToolDefinition): () => void
@@ -203,14 +216,26 @@ function describeReport(value: unknown): string {
   return `Recorded the failure suggestion for ${taskId}. The task remains "${status}"; a human must confirm the failure in the Loom task view.`
 }
 
+/** Render one extension payload for the model, keeping its exact shape and bounds. */
+function describeExtensionResult(value: unknown): string {
+  if (typeof value !== 'object' || value === null) return 'The extension returned no payload.'
+  const record = value as Record<string, unknown>
+  const method = typeof record.method === 'string' ? record.method : 'the extension'
+  const payload = JSON.stringify(record.value ?? null, null, 2) ?? 'null'
+  const text = payload.length > 4000 ? `${payload.slice(0, 4000)}\n… (truncated)` : payload
+  return `${method} returned:\n${text}`
+}
+
 /**
  * Register the Loom Agent tools on one tools registry.
  * @param tools - native registry (or a test double with the same shape).
  * @param catalog - committed catalog the tools report into.
  * @param refresh - optional snapshot refresh invoked after a successful write.
+ * @param takeover - optional Host-owned workspace takeover.
+ * @param callExtension - optional policy-checked extension dispatch for the calling Session.
  * @returns a disposer that unregisters every tool it registered.
  */
-export function registerLoomAgentTools(tools: LoomToolRegistrar, catalog: Catalog, refresh?: () => void, takeover?: LoomTakeover): () => void {
+export function registerLoomAgentTools(tools: LoomToolRegistrar, catalog: Catalog, refresh?: () => void, takeover?: LoomTakeover, callExtension?: LoomExtensionCall): () => void {
   const disposers: (() => void)[] = []
   disposers.push(tools.register({
     name: 'loom_request_review',
@@ -282,5 +307,35 @@ export function registerLoomAgentTools(tools: LoomToolRegistrar, catalog: Catalo
       return result
     },
   }))
+  if (callExtension !== undefined) {
+    disposers.push(tools.register({
+      name: 'loom_call_extension',
+      description: 'Call one business API that a Loom extension exposes for the Task this Session is working on. Loom checks the Session→Task binding and the Task extension policy first, so a disabled extension reports why instead of running; failures keep the extension code and message.',
+      parameters: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          extensionId: { type: 'string', description: 'Registered extension id, for example "ouroboros".' },
+          method: { type: 'string', description: 'Controlled API method name, for example "ouroboros.create-run".' },
+          input: { type: 'object', additionalProperties: true, description: 'Payload the method expects; omit for methods that take none.' },
+        },
+        required: ['extensionId', 'method'],
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true, properties: { value: { description: 'Decoded payload returned by the extension.' } } },
+        render: (_args, value) => [{ type: 'text', text: describeExtensionResult(value) }],
+      },
+      execute: async (raw, exec) => {
+        const session = exec.agent?.session
+        if (session === undefined || session.id === '') throw new Error('this Loom tool requires an owning Agent session')
+        const args = readArguments(raw)
+        const extensionId = readText(args.extensionId, 'extensionId')
+        const method = readText(args.method, 'method')
+        if (extensionId === undefined || extensionId.trim() === '') throw new Error('extensionId is required')
+        if (method === undefined || method.trim() === '') throw new Error('method is required')
+        const value = await callExtension({ sessionId: session.id, extensionId, method, input: args.input ?? {} })
+        return { extensionId, method, value }
+      },
+    }))
+  }
   return () => { for (const dispose of disposers.reverse()) dispose() }
 }

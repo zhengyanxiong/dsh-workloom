@@ -16,9 +16,11 @@ import { VersionContextRegistry } from './service/version-context.ts'
 import { ExecutionOwnership } from './service/execution-runtime.ts'
 import { registerAgentTools } from './service/agent-tools.ts'
 import { RemoteOperations } from './service/remote-operations.ts'
+import '../api/remote-events.ts'
 import { ExtensionOperations } from './service/extension-operations.ts'
 import { createLoomExtensionHost, ExtensionHostError } from './extension-host.ts'
-import type { CallExtensionRequest, CallExtensionResult, ExtensionSmokeRequest, ExtensionSmokeResult, LoomExtensionDefinition, LoomExtensionHost, LoomExtensionId, LoomExtensionInfo, LoomSessionId, LoomTaskId } from '../api/extensions.ts'
+import { dispatchExtension, dispatchExtensionForSession, ExtensionDispatchError, type ExtensionDispatchDependencies } from './service/extension-dispatch.ts'
+import type { CallExtensionRequest, CallExtensionResult, ExtensionSmokeRequest, ExtensionSmokeResult, LoomExtensionDefinition, LoomExtensionHost, LoomExtensionInfo, LoomSessionId, LoomTaskId, SetExtensionEnabledRequest } from '../api/extensions.ts'
 export type { ContextConfig, Config } from './service/config.ts'
 import type {
   AttachSessionRequest, CatalogSnapshot, CreateTaskRequest, CreateVersionRequest, GenerateLockRequest,
@@ -233,7 +235,22 @@ export default class LoomService extends TypertRemoteService {
       this.extensionSessionBindings.delete(sessionId)
       void this.execution.releaseSession(session.id)
     })
-    registerAgentTools(this.ctx, catalog, () => this.refreshSnapshot(catalog), sessionId => this.execution.takeoverForAgent(sessionId))
+    registerAgentTools(
+      this.ctx,
+      catalog,
+      () => this.refreshSnapshot(catalog),
+      sessionId => this.execution.takeoverForAgent(sessionId),
+      async request => {
+        const value = await dispatchExtensionForSession(this.extensionDispatch, request)
+        this.ctx.emit('loom/extension-called', request.sessionId, request.extensionId, request.method)
+        return value
+      },
+    )
+  }
+
+  /** Host, catalog bindings and live bindings in the shape the dispatcher expects. */
+  private get extensionDispatch(): ExtensionDispatchDependencies {
+    return { extensionHost: this.extensionHost, bindings: this.versionContext, liveBindings: this.extensionSessionBindings }
   }
 
   private run<T>(operation: (catalog: Catalog) => T | Promise<T>): Promise<T> {
@@ -292,13 +309,13 @@ export default class LoomService extends TypertRemoteService {
    *
    * @param request - session, task, extension, method, and JSON-encoded input.
    * @returns the extension payload encoded as JSON.
+   * @throws serviceError with `extension_binding_required`, `extension_input_invalid`,
+   *   or `extension_call_failed`; the last keeps the extension's own code.
    */
   @Remote
   async callExtension(request: CallExtensionRequest): Promise<CallExtensionResult> {
     if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
     if (this.closed) throw serviceError('loom_disposed')
-    const sessionBinding = this.versionContext.findSessionBinding(brandString<Branded<'SessionId'>>(request.sessionId))
-    if (sessionBinding === undefined || sessionBinding.taskId !== request.taskId) throw serviceError('extension_binding_required')
     const input: unknown = (() => {
       try {
         return JSON.parse(request.input)
@@ -306,33 +323,47 @@ export default class LoomService extends TypertRemoteService {
         throw serviceError('extension_input_invalid')
       }
     })()
-    // A catalog-trusted Session that is not live yet has no host binding; bind it for this call only.
-    const transientBinding = this.extensionSessionBindings.has(request.sessionId)
-      ? undefined
-      : this.extensionHost.bindSession({
-        sessionId: brandString<LoomSessionId>(request.sessionId),
-        taskId: brandString<LoomTaskId>(request.taskId),
-      })
+    // Availability is Loom state, never a caller claim: a task entry wins over
+    // the catalog entry, and both win over the registered default.
+    const snapshot = (await this.catalog).snapshot()
+    const taskEntry = snapshot.tasks.find(task => task.id === request.taskId)
+    const taskEnabled = taskEntry?.extensions?.[request.extensionId]?.enabled
+    const catalogEnabled = snapshot.extensions?.[request.extensionId]?.enabled
+    const enabled = taskEnabled ?? catalogEnabled
     try {
-      const value = await this.extensionHost.callExtension({
-        sessionId: brandString<LoomSessionId>(request.sessionId),
-        taskId: brandString<LoomTaskId>(request.taskId),
-        extensionId: brandString<LoomExtensionId>(request.extensionId),
-        method: request.method,
-        input,
-        enabled: request.enabled,
-      })
+      const value = await dispatchExtension(this.extensionDispatch, { ...request, input, enabled })
+      this.ctx.emit('loom/extension-called', request.sessionId, request.extensionId, request.method)
       return { value: JSON.stringify(value ?? null) }
     } catch (error) {
-      if (error instanceof ExtensionHostError) throw serviceError('extension_call_failed', `${error.code}: ${error.message}`)
+      if (error instanceof ExtensionDispatchError) {
+        this.ctx.logger.warn(`loom: ${request.extensionId}.${request.method} refused for session ${request.sessionId}`)
+        throw serviceError('extension_binding_required')
+      }
+      if (error instanceof ExtensionHostError) {
+        this.ctx.logger.warn(`loom: ${request.extensionId}.${request.method} failed for session ${request.sessionId}: ${error.code}: ${error.message}`)
+        throw serviceError('extension_call_failed', `${error.code}: ${error.message}`)
+      }
       throw error
-    } finally {
-      transientBinding?.()
     }
   }
 
   @Remote
   createProject(request: ProjectConfig): Promise<ProjectRecord> { return this.operations.createProject(operation => this.run(operation), request) }
+
+  /**
+   * Record extension availability for the catalog or for one task.
+   *
+   * @param request - extension id, desired availability and optional task.
+   * @returns nothing; the next call resolves against the committed catalog.
+   */
+  @Remote
+  setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<void> {
+    return this.run(catalog => catalog.setExtensionEnabled(
+      request.extensionId,
+      request.enabled,
+      request.taskId === undefined ? undefined : brandString<Branded<'loom.task'>>(request.taskId),
+    ))
+  }
 
   @Remote
   updateProject(request: UpdateProjectRequest): Promise<ProjectRecord> { return this.operations.updateProject(operation => this.run(operation), request) }

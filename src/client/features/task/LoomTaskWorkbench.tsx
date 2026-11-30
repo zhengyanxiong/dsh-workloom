@@ -11,6 +11,8 @@ import type { LoadWorkspaceChanges } from '../preview/LoomDiff.tsx'
 import { ExecutionPanel, type ExecutionActions } from './LoomExecution.tsx'
 import { LoomOutcomePanel } from './LoomOutcomePanel.tsx'
 import { LoomExecutionQueue } from './LoomExecutionQueue.tsx'
+import { LoomExtensionsSection } from '../settings/LoomExtensionsSection.tsx'
+import type { LoomHostPort } from '../../../ports/loom-host.ts'
 import type { TaskAttemptRow } from '../../shared/projection.ts'
 import { absoluteTime, relativeTime } from '../../shared/time.ts'
 import classes from './LoomTaskWorkbench.module.css'
@@ -75,6 +77,9 @@ export interface LoomTaskWorkbenchProps {
   readonly version: VersionRecord | undefined
   readonly snapshot: CatalogSnapshot
   readonly audit: readonly AuditEntry[]
+  /** Registry listing for the task-scoped extension overrides. */
+  readonly listExtensions: LoomHostPort['listExtensions']
+  readonly setExtensionEnabled: LoomHostPort['setExtensionEnabled']
   readonly agentPresets?: readonly AgentPresetOption[] | undefined
   readonly actions: ExecutionActions
   readonly loadChanges: LoadWorkspaceChanges
@@ -96,7 +101,7 @@ export interface LoomTaskWorkbenchProps {
  * @returns the task document.
  */
 export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
-  const { t, task, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onBack } = props
+  const { t, task, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onBack, listExtensions, setExtensionEnabled } = props
   const status = STATUS_META[task.status]
   const priority = PRIORITY_META[task.priority ?? 'normal']
   const items = acceptanceItems(task.description ?? '')
@@ -175,6 +180,16 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
         </Stage>
         <Stage index="03" title={t('workbench.decision')} hint={undefined}>
           {outcomeCard}
+        </Stage>
+        <Stage index="04" title={t('workbench.extensions')} hint={t('workbench.extensionsHint')}>
+          <LoomExtensionsSection
+            t={t}
+            catalog={snapshot.extensions}
+            taskOverrides={task.extensions}
+            taskId={String(task.id)}
+            listExtensions={listExtensions}
+            setExtensionEnabled={setExtensionEnabled}
+          />
         </Stage>
       </div>
       {recent.length > 0 && <section className={classes.activity} aria-label={t('workbench.activity')}>

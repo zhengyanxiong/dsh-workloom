@@ -12,6 +12,7 @@ import type { Lock, Task, TaskOutcome, Workspace } from '../domain/task.ts'
 import type { WorkspaceMode, WorkspaceRepositoryBinding } from '../domain/workspace.ts'
 import type { AuditEntry } from '../domain/audit.ts'
 import type { ExecutionState } from '../domain/execution.ts'
+import type { LoomExtensionTaskConfig } from './extensions.ts'
 
 export interface ProjectRecord { id: Branded<'loom.project'>; config: ProjectConfig }
 /**
@@ -65,6 +66,11 @@ export interface TaskRecord extends Task {
    * suggestion never means the task is complete.
    */
   outcome?: TaskOutcome | undefined
+  /**
+   * Availability overrides for Loom extensions, keyed by extension id. An
+   * absent entry inherits the catalog setting, then the registered default.
+   */
+  extensions?: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
 }
 /**
  * Aggregate progress of one multi-repository workspace preparation.
@@ -202,4 +208,18 @@ export interface TemporarySessionRecord {
 /**
  * Detached durable catalog snapshot.
  */
-export interface CatalogSnapshot { projects: ProjectRecord[]; versions: VersionRecord[]; locks: Lock[]; tasks: TaskRecord[]; workspaces: WorkspaceRecord[]; temporarySessions: TemporarySessionRecord[]; audit: AuditEntry[]; executions: ExecutionState[] }
+export interface CatalogSnapshot {
+  projects: ProjectRecord[]
+  versions: VersionRecord[]
+  locks: Lock[]
+  tasks: TaskRecord[]
+  workspaces: WorkspaceRecord[]
+  temporarySessions: TemporarySessionRecord[]
+  audit: AuditEntry[]
+  executions: ExecutionState[]
+  /**
+   * Catalog-wide extension availability, keyed by extension id; a task record
+   * may still override one entry.
+   */
+  extensions?: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
+}

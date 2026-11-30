@@ -83,6 +83,28 @@ export class VersionContextRegistry {
   }
 
   /**
+   * Resolve the Task a Session was attached to, whatever became of its workspace.
+   *
+   * Extension calls do not read the workspace, so a completed Task whose
+   * workspace was cleaned still answers for its own Session; use
+   * {@link findSessionBinding} for operations that need a live workspace.
+   *
+   * @param sessionId - the Session asking.
+   * @returns the attached Task, or undefined when no attempt recorded the Session.
+   */
+  findSessionTask(sessionId: Branded<'SessionId'>): { taskId: string } | undefined {
+    const snapshot = this.runtime.snapshot()
+    if (snapshot === undefined) return undefined
+    for (let taskIndex = snapshot.tasks.length - 1; taskIndex >= 0; taskIndex -= 1) {
+      const task = snapshot.tasks[taskIndex]!
+      for (let attemptIndex = task.attempts.length - 1; attemptIndex >= 0; attemptIndex -= 1) {
+        if (task.attempts[attemptIndex]!.sessionIds.includes(sessionId)) return { taskId: task.id }
+      }
+    }
+    return undefined
+  }
+
+  /**
    * Resolve the task a Session is attached to, as recorded by the Host catalog.
    * Temporary Sessions and Sessions without a live workspace have no binding.
    */

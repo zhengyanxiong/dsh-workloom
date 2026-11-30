@@ -123,6 +123,26 @@ describe('extension host dispatch', () => {
     expect(host.listExtensions()[0]).toMatchObject({ activated: true, methods: [fakeApi.method] })
   })
 
+  it('hands the trusted Session and Task to the controlled API', async () => {
+    const host = createHost()
+    const seen: unknown[] = []
+    host.register(createFakeDefinition(context => {
+      context.registerControlledApi({
+        method: 'fake.whoami',
+        parse: (input: unknown) => input,
+        handle: (input: unknown, caller: unknown) => {
+          seen.push(caller)
+          return input
+        },
+      })
+      return { dispose: () => undefined }
+    }))
+    host.bindSession({ sessionId, taskId })
+    await host.callExtension({ sessionId, taskId, extensionId, method: 'fake.whoami', input: { query: 'ok' }, enabled: true })
+    // The caller is derived from the binding Loom trusts, never from the payload.
+    expect(seen).toEqual([{ sessionId, taskId }])
+  })
+
   it('refuses dispatch when Loom keeps the extension disabled', async () => {
     const host = createHost()
     host.register(createFakeDefinition(context => {

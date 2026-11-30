@@ -24,6 +24,7 @@ const CATALOG_ERROR_DESCRIPTION: Readonly<Record<string, string>> = {
   workspace_in_use: 'the workspace is still referenced by a task attempt',
   invalid_workspace_label: 'the workspace display label is too long',
   invalid_task: 'the task fields are invalid',
+  invalid_extension: 'the extension id is invalid',
   workspace_changes: 'the workspace has uncommitted changes',
   workspace_cleanup_failed: 'the workspace cleanup did not finish',
   workspace_cleaned: 'the workspace has already been cleaned',
@@ -43,7 +44,7 @@ const CATALOG_ERROR_DESCRIPTION: Readonly<Record<string, string>> = {
  */
 export class CatalogError extends Error {
   constructor(
-    readonly code: 'missing_project' | 'missing_version' | 'invalid_version' | 'invalid_catalog' | 'missing_lock' | 'missing_task' | 'missing_workspace' | 'workspace_mismatch' | 'workspace_path_registered' | 'invalid_workspace_path' | 'workspace_busy' | 'workspace_task_running' | 'workspace_branch_failed' | 'workspace_parent_missing' | 'workspace_in_use' | 'workspace_incomplete' | 'invalid_workspace_label' | 'invalid_task' | 'workspace_changes' | 'workspace_cleanup_failed' | 'workspace_cleaned' | 'workspace_unpushed' | 'workspace_not_prepared' | 'execution_not_owned' | 'task_not_active' | 'project_has_versions' | 'version_has_tasks' | 'version_has_workspaces' | 'task_busy' | 'task_workspace_uncleaned',
+    readonly code: 'missing_project' | 'missing_version' | 'invalid_version' | 'invalid_catalog' | 'missing_lock' | 'missing_task' | 'missing_workspace' | 'workspace_mismatch' | 'workspace_path_registered' | 'invalid_workspace_path' | 'workspace_busy' | 'workspace_task_running' | 'workspace_branch_failed' | 'workspace_parent_missing' | 'workspace_in_use' | 'workspace_incomplete' | 'invalid_workspace_label' | 'invalid_task' | 'invalid_extension' | 'workspace_changes' | 'workspace_cleanup_failed' | 'workspace_cleaned' | 'workspace_unpushed' | 'workspace_not_prepared' | 'execution_not_owned' | 'task_not_active' | 'project_has_versions' | 'version_has_tasks' | 'version_has_workspaces' | 'task_busy' | 'task_workspace_uncleaned',
     /**
      * Optional concrete diagnostic naming the task, owner or step that blocked the operation.
      */
