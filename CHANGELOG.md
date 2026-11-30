@@ -8,6 +8,57 @@ Releases start at 0.1.8 in this repository.
 
 ## [Unreleased]
 
+### Changed
+
+- Cleaning a direct workspace no longer copies its `.loomtmp`: cleanup keeps
+  the files on disk, so the archive was a second full copy. A managed or linked
+  cleanup that destroys its root still archives, and the cleaned record is kept
+  while it owns that archive (an explicit delete-files action does not archive).
+- Scratch archives are fingerprinted before copying. An unchanged `.loomtmp`
+  reuses its existing archive instead of writing another full copy, and file
+  copies run in parallel instead of one sequential `fs.cp` pass.
+- The cleanup dialog shows archived-file progress (`done / total`) while a
+  scratch archive is being written.
+
+### Fixed
+
+- Archive directories that no catalog record references are reclaimed during
+  cleanup, so failed pre-0.3.6 attempts stop consuming hundreds of megabytes
+  that the UI can neither list nor restore.
+- A managed or linked cleanup removes the archived `.loomtmp` after the copy
+  succeeds. A non-empty scratch directory no longer makes a linked container
+  fail its final `rmdir` and report a partial cleanup.
+
+## [0.3.6] - 2026-11-29
+
+### Added
+
+- The task brief renders as GFM Markdown in the task workbench and the
+  New-task confirm step. Board cards and rows show its plain text, and the
+  checklist stays the acceptance section.
+
+### Changed
+
+- The panel reads the Host catalog when a Session starts or stops and then
+  every 4 s while a turn runs (10 s when idle) instead of every 1.2 s / 5 s.
+  Workflow runs are read only while a Session runs, and a hidden tab polls
+  nothing; both refresh as soon as the tab is visible again.
+
+### Fixed
+
+- Creating a workspace from the task panel or the version workspace form now
+  works on Windows: the client sends the parent directory and name, and the
+  Host joins them with its native separator instead of rejecting the mixed
+  `/` and `\` path.
+- Cleaning up or deleting a workspace whose `.loomtmp` contains files no longer
+  fails with `write_failed`; the scratch archive is persisted on the workspace
+  record, so the project page can list and restore it.
+- An expanded file or turn preview and the expanded bottom Diff fill the Loom
+  panel instead of the whole window, so the native DSH sidebar and conversation
+  frame stay visible.
+- Native tooltip, toast, overlay, toolbar and menu-icon tokens resolve to the
+  host's own light and dark values again instead of being inverted by Loom.
+
 ## [0.3.5] - 2026-11-15
 
 ### Added

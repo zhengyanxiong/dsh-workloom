@@ -6,6 +6,7 @@ import type { CreateTaskRequest, ProjectRecord, TaskRecord, TaskPriority, Versio
 import { COLORS } from '../../ui/tokens.ts'
 import { LoomWizardSteps } from '../forms/LoomWizardSteps.tsx'
 import { LoomSelect } from '../../ui/Select.tsx'
+import { LoomMarkdown } from '../../ui/LoomMarkdown.tsx'
 import type { LoomKey } from '../../shared/locales.ts'
 import { alert, card, field, fieldLabel, footer, footerSpacer, formStyle, hint, input, previewRow, stack, textarea } from '../forms/styles.ts'
 import { FailureNotice } from '../forms/FailureNotice.tsx'
@@ -211,7 +212,7 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
             <span style={{ color: COLORS.faint, fontFamily: 'ui-monospace, monospace' }}>{module.id}</span>
           </div>)}
         </div>
-        {request.description !== undefined && <div style={field}><span style={fieldLabel}>{t('task.description')}</span><span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{request.description}</span></div>}
+        {request.description !== undefined && <div style={field}><span style={fieldLabel}>{t('task.description')}</span><LoomMarkdown t={t} text={request.description} /></div>}
       </div>}
     </section>}
     {failure !== undefined && <FailureNotice failure={failure} t={t} />}

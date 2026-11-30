@@ -26,3 +26,15 @@ it('makes the destructive discard option explicit after a blocked cleanup', () =
   expect(html).toContain(en['cleanup.blocked'])
   expect(html).toContain('2 files changed')
 })
+it('shows scratch archive progress while cleanup copies scratch files', () => {
+  const archiving: WorkspaceRecord = {
+    ...workspace,
+    cleanup: {
+      status: 'cleaning',
+      archive: { done: 1234, total: 26746 },
+      repositories: [{ sourceId: brandString<'loom.source'>('web'), status: 'waiting', path: '/tmp/loom/workspace/web' }],
+    },
+  }
+  const html = renderToStaticMarkup(createElement(LoomCleanupDialog, { ...props, workspace: archiving, failure: undefined, discardAllowed: false }))
+  expect(html).toContain('Archiving scratch files · 1234 / 26746')
+})

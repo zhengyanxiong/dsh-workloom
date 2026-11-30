@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   CodeBlock, FileTypeIcon, IconChevronDownOutlineRegular, IconCloseOutlineRegular, IconFolderOpenRegular, IconFullscreenOutlineRegular, ImageLightbox, MarkdownDelegateProvider, MarkdownText, Menu, PathLabel, languageForPath, type MenuEntry,
-  type ImageLightboxLabels, type MarkdownLabels,
+  type ImageLightboxLabels,
 } from '../../ui/primitives.ts'
+import { useMarkdownLabels } from '../../ui/LoomMarkdown.tsx'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { SessionWorkspacePathApplication } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
@@ -300,13 +301,7 @@ export function LoomFilePreview({
       for (const url of urls) URL.revokeObjectURL(url)
     }
   }, [mode, kind, sessionId, fileReadPath, readBytes, fileText])
-  const markdownLabels = useMemo<MarkdownLabels>(() => ({
-    code: {
-      copyLabel: t('diff.copy'), copiedLabel: t('diff.copied'),
-      toolbarLabels: { codeLabel: t('diff.codeLabel'), wrapLabel: t('diff.wrap'), unwrapLabel: t('diff.unwrap') },
-    },
-    footnotes: t('diff.footnotes'),
-  }), [t])
+  const markdownLabels = useMarkdownLabels(t)
   const lightboxLabels = useMemo<ImageLightboxLabels>(() => ({ dialog: t('diff.imagePreview'), close: t('form.close') }), [t])
   const markdownPathImages = useMemo(() => ({
     resolve: (value: string): string | undefined => markdownImages.get(value),

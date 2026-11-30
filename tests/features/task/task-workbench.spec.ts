@@ -27,10 +27,10 @@ const task: TaskRecord = {
 }
 const snapshot: CatalogSnapshot = { projects: [project], versions: [version], locks: [lock], tasks: [task], workspaces: [workspace], temporarySessions: [], audit: [], executions: [] }
 
-function render(onBack?: () => void): string {
+function render(onBack?: () => void, record: TaskRecord = task): string {
   return renderToStaticMarkup(createElement(LoomTaskWorkbench, {
     t,
-    task,
+    task: record,
     project,
     version,
     snapshot,
@@ -53,6 +53,22 @@ it('renders one task brief with checklist items and keeps execution before accep
   expect(html).not.toContain(en['workbench.noAcceptance'])
   expect(html.indexOf(en['workbench.execution'])).toBeLessThan(html.indexOf(en['workbench.decision']))
   expect(html).toContain(en['workbench.decision'])
+})
+
+it('renders the task brief as Markdown instead of its raw source', () => {
+  const markdownTask: TaskRecord = {
+    ...task,
+    description: '## 目标\n\n**加粗** 与 `inline`\n\n1. 第一项\n2. 第二项\n\n- [x] **验收** 一项',
+  }
+  const html = render(undefined, markdownTask)
+  expect(html).toContain('<h2')
+  expect(html).toContain('<strong>加粗</strong>')
+  expect(html).toContain('<code')
+  expect(html).toContain('<ol')
+  expect(html).toContain('验收 一项')
+  expect(html).not.toContain('## 目标')
+  expect(html).not.toContain('**加粗**')
+  expect(html).not.toContain('**验收**')
 })
 
 it('renders the three numbered stages in reading order', () => {

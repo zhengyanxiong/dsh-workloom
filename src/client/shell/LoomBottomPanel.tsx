@@ -7,6 +7,7 @@ import { ACTOR_LABEL, AUDIT_LABEL } from '../ui/labels.ts'
 import { metaLine } from '../ui/styles.ts'
 import type { TokenUsageView } from '../shared/projection.ts'
 import type { LoomKey } from '../shared/locales.ts'
+import { LOOM_FULLSCREEN_SURFACE } from './preview-layout.ts'
 import classes from './LoomBottomPanel.module.css'
 
 type Translate = (key: LoomKey) => string
@@ -111,7 +112,7 @@ export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
             <span style={metaLine}>{t('ctx.usageNote')}</span>
           </div>)}
     </div>}
-    {diffFullscreen && pane === 'diff' && <section aria-label={t('diff.title')} className={classes.fullscreen}>
+    {diffFullscreen && pane === 'diff' && <section aria-label={t('diff.title')} className={classes.fullscreen} style={LOOM_FULLSCREEN_SURFACE}>
       <div className={classes.fullscreenHead}>
         <strong className={classes.fullscreenTitle}>{t('diff.title')}</strong>
         <span style={{ ...metaLine, marginLeft: 'auto' }}>{t('diff.files')}</span>

@@ -49,6 +49,26 @@ export interface WorkspacePrepareRuntime {
   ): void
 }
 
+/**
+ * Join the root of an auto-created workspace.
+ *
+ * A workspace name is one directory segment, never a path: separators and
+ * `..` are rejected so the root cannot escape the chosen parent. `join`
+ * normalizes the separators, so a parent typed with `/` also works on Windows.
+ * @param parentPath - absolute parent directory supplied by the caller.
+ * @param name - workspace directory name.
+ * @returns normalized absolute workspace root.
+ */
+function autoWorkspaceRoot(parentPath: string, name: string): string {
+  const segment = name.trim()
+  if (segment === '' || segment === '.' || segment === '..' || /[\\/:]|[\x00-\x1f]/u.test(segment)) {
+    throw new CatalogError('invalid_workspace_path', 'the workspace name must be one directory segment')
+  }
+  const root = join(parentPath, segment)
+  if (!isAbsolute(root) || normalize(root) !== root) throw new CatalogError('invalid_workspace_path')
+  return root
+}
+
 export async function prepareWorkspace(runtime: WorkspacePrepareRuntime, input: PrepareWorkspaceInput): Promise<WorkspaceRecord> {
     const requested = input.branches ?? {}
     for (const branch of Object.values(requested)) {
@@ -79,9 +99,6 @@ export async function prepareWorkspace(runtime: WorkspacePrepareRuntime, input: 
       if (lock.versionId !== version.id) throw new CatalogError('workspace_mismatch')
       const project = draft.projects.find(item => item.id === version.projectId)
       if (!project) throw new CatalogError('missing_project')
-      const targetIds = new Set(lock.repositories.map(repository => repository.sourceId))
-      const versionSources = project.config.sources.filter(source => targetIds.has(source.id))
-      if (versionSources.length === 0) throw new CatalogError('workspace_mismatch')
       const retry = input.workspaceId !== undefined
       let workspaceId: WorkspaceRecord['id']
       let root: string
@@ -102,9 +119,21 @@ export async function prepareWorkspace(runtime: WorkspacePrepareRuntime, input: 
         bindings = workspaceBindings(draft, existing)
         pending = preparation.repositories.filter(entry => entry.status !== 'done').map(entry => entry.sourceId)
       } else {
-        if (!isAbsolute(input.path) || normalize(input.path) !== input.path) throw new CatalogError('invalid_workspace_path')
-        if (draft.workspaces.some(item => item.cleaned !== true && (item.rootPath ?? item.path) === input.path)) throw new CatalogError('workspace_path_registered')
+        if (input.auto !== undefined && (input.path !== undefined || input.repositories !== undefined)) {
+          throw new CatalogError('invalid_workspace_path', 'an auto workspace takes only a parent directory and name')
+        }
+        const targetIds = new Set(lock.repositories.map(repository => repository.sourceId))
+        const versionSources = project.config.sources.filter(source => targetIds.has(source.id))
+        if (versionSources.length === 0 || versionSources.length !== targetIds.size) throw new CatalogError('workspace_mismatch')
         mode = input.mode ?? 'managed'
+        if (input.auto !== undefined) {
+          if (mode !== 'managed') throw new CatalogError('invalid_workspace_path', 'an auto workspace is always managed')
+          root = autoWorkspaceRoot(input.auto.parentPath, input.auto.name)
+        } else {
+          if (input.path === undefined || !isAbsolute(input.path) || normalize(input.path) !== input.path) throw new CatalogError('invalid_workspace_path')
+          root = input.path
+        }
+        if (draft.workspaces.some(item => item.cleaned !== true && (item.rootPath ?? item.path) === root)) throw new CatalogError('workspace_path_registered')
         if (mode === 'linked') {
           if (input.repositories === undefined || input.repositories.length !== versionSources.length) throw new CatalogError('invalid_workspace_path')
           bindings = versionSources.map(source => {
@@ -121,7 +150,7 @@ export async function prepareWorkspace(runtime: WorkspacePrepareRuntime, input: 
               ...(branch === undefined || branch === '' ? {} : { branch }),
             }
           })
-          const layout: WorkspaceLayout = { projectId: project.id, mode: 'linked', rootPath: input.path, rootOwner: 'loom', repositories: bindings }
+          const layout: WorkspaceLayout = { projectId: project.id, mode: 'linked', rootPath: root, rootOwner: 'loom', repositories: bindings }
           try { admitWorkspaceLayout(layout) } catch (error) {
             if (error instanceof WorkspaceLayoutError) throw new CatalogError('invalid_workspace_path')
             throw error
@@ -130,28 +159,29 @@ export async function prepareWorkspace(runtime: WorkspacePrepareRuntime, input: 
           if (input.repositories !== undefined && input.repositories.length !== versionSources.length) throw new CatalogError('workspace_mismatch')
           bindings = versionSources.map(source => {
             const requestedBinding = input.repositories?.find(binding => binding.sourceId === source.id)
-            const path = requestedBinding?.path ?? source.path
-            const branch = requested[source.id]
             const pinned = lock.repositories.find(repository => repository.sourceId === source.id)
+            const path = requestedBinding?.path ?? (input.auto === undefined
+              ? source.path
+              : autoWorkspaceRepositoryPath(String(pinned?.subProjectId ?? 'default'), source))
+            const branch = requested[source.id]
             return {
               sourceId: source.id,
               ...(pinned?.subProjectId === undefined ? {} : { subProjectId: pinned.subProjectId }),
               path,
-              targetPath: resolve(input.path, path),
+              targetPath: resolve(root, path),
               kind: 'worktree' as const,
               ...(branch === undefined || branch === '' ? {} : { branch }),
               ...(pinned === undefined ? {} : { commit: pinned.commit }),
             }
           })
-          if (input.repositories !== undefined) {
-            try { admitWorkspaceLayout({ projectId: project.id, mode: 'managed', rootPath: input.path, rootOwner: 'loom', repositories: bindings }) } catch (error) {
+          if (input.repositories !== undefined || input.auto !== undefined) {
+            try { admitWorkspaceLayout({ projectId: project.id, mode: 'managed', rootPath: root, rootOwner: 'loom', repositories: bindings }) } catch (error) {
               if (error instanceof WorkspaceLayoutError) throw new CatalogError('invalid_workspace_path')
               throw error
             }
           }
         }
         workspaceId = brandString<WorkspaceRecord['id']>(randomUUID())
-        root = input.path
         pending = bindings.map(binding => binding.sourceId)
       }
       if (input.requireBranches === true && mode === 'managed' && bindings.some(binding => binding.branch === undefined || binding.branch === '')) {

@@ -153,6 +153,15 @@ export interface PrepareWorkspaceRequest {
    * Explicit absolute root; the Host creates its own directory when omitted.
    */
   readonly path?: string
+  /**
+   * Host-owned root construction for a managed workspace: the Host joins
+   * `parentPath` and `name` with its native separator, so a browser never builds
+   * a filesystem path. Mutually exclusive with {@link path}.
+   */
+  readonly auto?: {
+    readonly parentPath: string
+    readonly name: string
+  }
   readonly versionId: string
   readonly lockId: string
   /**

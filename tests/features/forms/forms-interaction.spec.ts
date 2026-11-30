@@ -206,7 +206,16 @@ it('walks a new task from content through optional scope to preview before creat
     expect(target).toBeDefined()
     await act(async () => { target?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
   }
+  const setDescription = async (element: HTMLTextAreaElement | null, value: string) => {
+    expect(element).not.toBeNull()
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+    await act(async () => {
+      setter?.call(element, value)
+      element?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
   await setValue(container.querySelector<HTMLInputElement>(`input[aria-label="${en['task.name']}"]`), 'Ship')
+  await setDescription(container.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${en['task.description']}"]`), '**重点** 交付')
   expect(container.textContent).toContain(en['task.step.scope'])
   await click(en['form.next'])
   expect(container.textContent).toContain(en['task.priority'])
@@ -215,6 +224,8 @@ it('walks a new task from content through optional scope to preview before creat
   expect(container.textContent).toContain(en['form.skip'])
   await click(en['form.next'])
   expect(container.textContent).toContain(en['task.step.preview'])
+  expect(container.innerHTML).toContain('<strong>重点</strong>')
+  expect(container.textContent).not.toContain('**重点**')
   await click(en['form.create'])
   expect(created).toMatchObject({ title: 'Ship', versionId: 'v1' })
 })
