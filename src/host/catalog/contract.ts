@@ -12,6 +12,7 @@ import type { ExecutionOwner, ExecutionState, StopOutcome } from '../../domain/e
 import type { WorkspaceMode, WorkspaceRepositoryBinding } from '../../domain/workspace.ts'
 import type { WorkspaceRepositoryChanges } from '../../git/workspace.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskPriority, TaskRecord, TemporarySessionRecord, VersionRecord, WorkspaceArchiveProgress, WorkspaceArtifactRecord, WorkspaceRecord } from '../../api/records.ts'
+import type { WorkspacePlan } from '../../api/workspace-requests.ts'
 
 /**
  * A Session's advisory completion report; only a human transition confirms it.
@@ -89,6 +90,11 @@ export interface PrepareWorkspaceInput {
   readonly repositories?: readonly { readonly sourceId: Branded<'loom.source'>; readonly path: string; readonly targetPath: string }[]
   readonly workspaceId?: WorkspaceRecord['id']
   readonly requireBranches?: boolean
+  /**
+   * Explicitly accept a Lock that misses version repositories, after the user
+   * confirmed a partial workspace; omitted rejects such a Lock.
+   */
+  readonly allowIncomplete?: boolean
 }
 
 /**
@@ -147,6 +153,10 @@ export interface Catalog {
   updateTask(taskId: TaskRecord['id'], title: string, options?: CreateTaskOptions): Promise<TaskRecord>
   deleteTask(taskId: TaskRecord['id']): Promise<void>
   prepareWorkspace(input: PrepareWorkspaceInput): Promise<WorkspaceRecord>
+  /**
+   * Read the Locks a version workspace could use, their coverage and existing drift.
+   */
+  inspectWorkspacePlan(versionId: VersionRecord['id'], lockId?: string): Promise<WorkspacePlan>
   /**
    * Materialize repositories a version Lock gained after this managed workspace
    * was prepared, recording the new bindings only after every worktree exists.

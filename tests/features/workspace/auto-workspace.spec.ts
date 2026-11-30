@@ -14,8 +14,9 @@ const lock: Lock = {
 }
 
 it('asks the Host to join an auto workspace root instead of building it in the browser', () => {
-  const request = autoWorkspaceRequest(versionId, lock, {
+  const request = autoWorkspaceRequest(versionId, {
     parentPath: 'E:\\work', name: 'demo', branchPrefix: 'feature', branchName: 'x',
+    lockId: lock.id, sourceIds: lock.repositories.map(repository => repository.sourceId),
   })
   expect(request).toEqual({
     auto: { parentPath: 'E:\\work', name: 'demo' },
@@ -30,6 +31,24 @@ it('asks the Host to join an auto workspace root instead of building it in the b
 })
 
 it('derives one branch per repository from the workspace label', () => {
-  const request = autoWorkspaceRequest(versionId, lock, { parentPath: '/work', name: 'race-condition', branchPrefix: '' })
+  const request = autoWorkspaceRequest(versionId, {
+    parentPath: '/work', name: 'race-condition', branchPrefix: '', lockId: lock.id,
+    sourceIds: lock.repositories.map(repository => repository.sourceId),
+  })
   expect(request.branches).toEqual({ web: 'loom/race-condition', api: 'loom/race-condition' })
+})
+
+it('forwards the explicit partial-workspace acknowledgement', () => {
+  const request = autoWorkspaceRequest(versionId, {
+    parentPath: '/work', name: 'demo', lockId: lock.id, sourceIds: ['web'], allowIncomplete: true,
+  })
+  expect(request.allowIncomplete).toBe(true)
+  expect(request.branches).toEqual({ web: 'loom/demo' })
+})
+
+it('omits allowIncomplete for a complete Lock', () => {
+  const request = autoWorkspaceRequest(versionId, {
+    parentPath: '/work', name: 'demo', lockId: lock.id, sourceIds: ['web', 'api'],
+  })
+  expect(request).not.toHaveProperty('allowIncomplete')
 })

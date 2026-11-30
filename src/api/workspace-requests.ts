@@ -176,11 +176,100 @@ export interface PrepareWorkspaceRequest {
    * Refuse to create worktrees on a detached HEAD; V2 version creation sets this.
    */
   readonly requireBranches?: boolean
+  /**
+   * Create even though the Lock misses version repositories. Only an explicit
+   * user acknowledgement (the second confirmation of a partial workspace) sets
+   * this; otherwise such a Lock is rejected.
+   */
+  readonly allowIncomplete?: boolean
   readonly repositories?: readonly WorkspaceRepositoryInput[]
   /**
    * Retry a failed preparation: continues only the repositories that are not done.
    */
   readonly workspaceId?: string
+}
+/**
+ * Inspect the Lock a new workspace would use and the repositories it covers.
+ */
+export interface WorkspacePlanRequest {
+  /**
+   * Version whose workspace is being created.
+   */
+  readonly versionId: string
+  /**
+   * Lock chosen by the user; omitted means the version's latest Lock.
+   */
+  readonly lockId?: string
+}
+/**
+ * One repository a Lock pins, with the version ref it resolved from.
+ */
+export interface WorkspacePlanLockRepository {
+  readonly sourceId: string
+  readonly commit: string
+  /**
+   * Version ref this repository was resolved from; empty for a Lock-only source.
+   */
+  readonly ref: string
+}
+/**
+ * One candidate baseline Lock and how completely it covers the version.
+ */
+export interface WorkspacePlanLock {
+  readonly id: string
+  /**
+   * ISO 8601 generation time; absent on Locks persisted before the Host recorded it.
+   */
+  readonly createdAt?: string | undefined
+  readonly isLatest: boolean
+  readonly isSelected: boolean
+  readonly repositories: readonly WorkspacePlanLockRepository[]
+  /**
+   * `full` covers every version repository, `partial` misses at least one, and
+   * `extra` covers every version repository plus one the version no longer lists.
+   */
+  readonly coverage: 'full' | 'partial' | 'extra'
+}
+/**
+ * One existing workspace compared with its Lock and the directories on disk.
+ */
+export interface WorkspacePlanExistingWorkspace {
+  readonly workspaceId: string
+  readonly mode: 'managed' | 'direct'
+  readonly lockId: string
+  /**
+   * Lock repositories that the workspace record does not bind.
+   */
+  readonly missingInWorkspace: readonly string[]
+  /**
+   * Bound repository directories that no longer exist on disk.
+   */
+  readonly missingOnDisk: readonly string[]
+}
+/**
+ * Read-only creation plan: candidate Locks, missing repositories and existing drift.
+ */
+export interface WorkspacePlan {
+  readonly versionId: string
+  /**
+   * Lock the plan selected; absent only when the version has no Lock yet.
+   */
+  readonly selectedLockId?: string | undefined
+  readonly locks: readonly WorkspacePlanLock[]
+  /**
+   * Version repositories the selected Lock does not pin.
+   */
+  readonly missingInLock: readonly { readonly sourceId: string; readonly ref: string }[]
+  /**
+   * Selected Lock repositories the version does not list.
+   */
+  readonly extraInLock: readonly string[]
+  readonly existing: readonly WorkspacePlanExistingWorkspace[]
+  /**
+   * Suggested next action: create when coverage is full, pick another covering
+   * Lock, or generate a new Lock when none covers the version.
+   */
+  readonly recommendation: 'create' | 'choose-lock' | 'generate-lock'
 }
 /**
  * Record one prepared workspace whose directories already exist.

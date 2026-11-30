@@ -7,6 +7,7 @@ import type {
   AttachSessionRequest, CatalogSnapshot, CleanupWorkspaceRequest, CommitWorkspaceRequest, ExecutionRequest, ExecutionState, PrepareWorkspaceRequest, WorkspaceCommitResult,
   ReleaseExecutionRequest, StartAttemptRequest, TaskRecord, TransitionTaskRequest, WorkspaceRecord, RegisterWorkspaceRequest,
   RepositoryBranches, RepositoryBranchesRequest, InspectWorkspaceRequest, WorkspaceInspection, ReorderExecutionQueueRequest,
+  GenerateLockRequest, Lock, WorkspacePlan, WorkspacePlanRequest,
 } from 'dsh-workloom/types'
 import type { LoomKey } from '../../shared/locales.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -66,6 +67,10 @@ export interface ExecutionActions {
   reorderExecutionQueue(request: ReorderExecutionQueueRequest): Promise<RemoteResult<ExecutionState>>
   releaseExecution(request: ReleaseExecutionRequest): Promise<RemoteResult<ExecutionState>>
   takeoverExecution(request: ExecutionRequest): Promise<RemoteResult<ExecutionState>>
+  /** Read candidate Locks and their coverage before creating a workspace. */
+  inspectWorkspacePlan?(request: WorkspacePlanRequest): Promise<RemoteResult<WorkspacePlan>>
+  /** Generate a new Lock when the selected one misses version repositories. */
+  generateLock?(request: GenerateLockRequest): Promise<RemoteResult<Lock>>
   /** Re-read the catalog so an operation that returns before its record settles can be observed. */
   loadSnapshot(): Promise<RemoteResult<CatalogSnapshot>>
   onSession(sessionId: SessionId, draft?: string): void
@@ -457,9 +462,13 @@ function StartForm({ t, task, snapshot, versionId, agentPresets = [], actions }:
   function report(operation: string, code: string, message: string): void { setFailure({ operation, report: failureReport(code, message) }) }
   async function createWorkspace(input: WorkspaceCreationInput): Promise<WorkspaceCreateOutcome> {
     if (project === undefined) return { ok: false, error: { message: 'state.error' } }
-    if (lock === undefined) return { ok: false, error: { message: 'task.workspaceCreateLock' } }
+    // The creation form now sends the Lock it showed. A form with no Lock panel
+    // (older caller) still falls back to the latest Lock of the version.
+    const lockId = input.lockId ?? lock?.id
+    if (lockId === undefined) return { ok: false, error: { message: 'task.workspaceCreateLock' } }
+    const sourceIds = input.sourceIds ?? lock?.repositories.map(repository => String(repository.sourceId)) ?? []
     try {
-      const result = await actions.prepareWorkspace(autoWorkspaceRequest(versionId, lock, input))
+      const result = await actions.prepareWorkspace(autoWorkspaceRequest(versionId, { ...input, lockId, sourceIds }))
       if (!result.ok) return { ok: false, error: failureReport(result.error.code, result.error.message) }
       if (result.value.preparation?.status === 'failed') {
         const failed = result.value.preparation.repositories.filter(repository => repository.status === 'failed')
@@ -520,6 +529,11 @@ function StartForm({ t, task, snapshot, versionId, agentPresets = [], actions }:
         onCreated={workspace => { setCreatedWorkspace(workspace); actions.onChanged() }}
         defaultName={`task-${String(task.id).slice(0, 8)}`}
         sourceGroups={sourceGroups}
+        version={version}
+        project={project}
+        inspectWorkspacePlan={actions.inspectWorkspacePlan}
+        generateLock={actions.generateLock}
+        onLockGenerated={() => actions.onChanged()}
       />
     </div>
     {available.length <= 1 && <p style={{ ...hint, margin: 0 }}>{t('task.workspaceConcurrentHint')}</p>}
