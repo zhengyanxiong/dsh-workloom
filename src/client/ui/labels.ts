@@ -30,6 +30,7 @@ export const AUDIT_LABEL: Readonly<Record<AuditEvent, LoomKey>> = {
   'execution.takeover-requested': 'audit.execution.takeover-requested',
   'execution.takeover-stopped': 'audit.execution.takeover-stopped',
   'execution.takeover-blocked': 'audit.execution.takeover-blocked',
+  'extension.updated': 'audit.extension.updated',
 }
 
 /** Locale keys for durable audit actors. */

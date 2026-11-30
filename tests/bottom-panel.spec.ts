@@ -10,7 +10,7 @@ const props = {
   wrap: false, onToggleWrap: () => {},
   onToggle: () => {}, onPane: () => {},
 }
-it('offers a full-window Diff from the bottom Diff pane', () => {
+it('offers an expanded Diff from the bottom Diff pane', () => {
   const html = renderToStaticMarkup(createElement(LoomBottomPanel, props))
   expect(html).toContain(en['diff.fullscreen'])
   expect(html).toContain(en['diff.loading'])

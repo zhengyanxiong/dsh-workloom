@@ -6,7 +6,7 @@ import type { InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime, Sessi
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
 import type {
-  ProjectRecord, TaskRecord, VersionRecord, WorkspaceChangesRequest, WorkflowRunView,
+  ProjectRecord, TaskRecord, VersionRecord, WorkspaceChangesRequest,
 } from 'dsh-workloom/types'
 import type { LoomPreferences } from './features/settings/LoomSettings.tsx'
 import type { ExecutionActions } from './features/task/LoomExecution.tsx'
@@ -20,6 +20,7 @@ import { resolveLoomTheme } from './theme/selection.ts'
 import { useHostTheme } from './theme/useHostTheme.ts'
 import { useLoomPreferences } from './shell/useLoomPreferences.ts'
 import { useLoomCatalog } from './shell/useLoomCatalog.ts'
+import { useLoomWorkflowRuns } from './shell/useLoomWorkflowRuns.ts'
 import { useLoomSessionExecution } from './shell/useLoomSessionExecution.ts'
 import { useLoomDirectoryPicker } from './shell/useLoomDirectoryPicker.ts'
 import { useLoomWorkspaceActions } from './features/workspace/useLoomWorkspaceActions.ts'
@@ -39,6 +40,7 @@ import { useLoomAgentPresets } from './shell/useLoomAgentPresets.ts'
 import { useLoomDiffCount } from './shell/useLoomDiffCount.ts'
 import { useLoomSessionHold } from './shell/useLoomSessionHold.ts'
 import { useLoomPreviewSide } from './shell/useLoomPreviewSide.ts'
+import { previewAsideStyle } from './shell/preview-layout.ts'
 import { useLoomRoute } from './shell/useLoomRoute.ts'
 import { useLoomViewport } from './shell/useLoomViewport.ts'
 import shell from './shell/LoomShell.module.css'
@@ -79,8 +81,15 @@ export type LoomPanelProps = PropsRuntime<'main'> & InjectFace<LoomInjected> & P
  * @param props - locale, native catalog, session acquisition, catalog actions, and renderer seats.
  * @returns the whole Loom page.
  */
-export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, openResource, loadSnapshot, createProject, updateProject, deleteProject, createVersion, updateVersion, deleteVersion, createTask, updateTask, deleteTask, generateLock, prepareWorkspace, prepareWorkspaceSilent, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory, listDirectory, requestDraftInitialization, startAttempt, attachSession, registerTemporarySession, listAgentPresets, transitionTask, createSessionInWorkspace, openPath, openPathApplications, openPathWith, workspaceChanges, workspaceChangeCount, workspaceStatus, workflowRuns, restoreWorkspaceArtifact, readFile, readBytes, commitWorkspace, updateWorkspace, deleteWorkspace, cleanupWorkspace, cleanupWorkspaceSilent, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, forkSession, archivedSessionIds: readArchivedSessionIds, archiveSession, unarchiveSession, jobs, SessionProvider, renderSlot }: LoomPanelProps) {
+export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, openResource, loadSnapshot, createProject, updateProject, deleteProject, createVersion, updateVersion, deleteVersion, createTask, updateTask, deleteTask, generateLock, prepareWorkspace, prepareWorkspaceSilent, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory, listDirectory, requestDraftInitialization, startAttempt, attachSession, registerTemporarySession, listAgentPresets, listExtensions, setExtensionEnabled, transitionTask, createSessionInWorkspace, openPath, openPathApplications, openPathWith, workspaceChanges, workspaceChangeCount, workspaceStatus, workflowRuns, restoreWorkspaceArtifact, readFile, readBytes, commitWorkspace, updateWorkspace, deleteWorkspace, cleanupWorkspace, cleanupWorkspaceSilent, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, forkSession, archivedSessionIds: readArchivedSessionIds, archiveSession, unarchiveSession, jobs, SessionProvider, renderSlot }: LoomPanelProps) {
   const sessions = useSessions(state => state)
+  // Native Session status is immediate, so the Host-listed running set drives
+  // catalog refresh: a start or stop re-reads the catalog without a tick.
+  const runningKey = sessions.ids
+    .filter(id => sessions.byId[id]?.running === true)
+    .map(id => String(id))
+    .sort()
+    .join('\u0000')
   const [preferences, setPreferences] = useLoomPreferences()
   const { route, setRoute, view, setView } = useLoomRoute(preferences.view)
   const darkTheme = useHostTheme(preferences.theme)
@@ -111,7 +120,6 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
   const [version, setVersion] = useState<VersionRecord['id']>()
   const [task, setTask] = useState<TaskRecord>()
   const [selected, setSelected] = useState<SessionId>()
-  const [workflowRunViews, setWorkflowRunViews] = useState<readonly WorkflowRunView[]>([])
   const chrome = useLoomChromeState({ project, version, task })
   const { sidebarOpen, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed, paletteOpen, setPaletteOpen, search, setSearch, temporaryOpen, setTemporaryOpen } = chrome
   const { held, failure, available, setPendingDraft, retry: retrySession } = useLoomSessionHold(selected, retainSession, requestDraftInitialization)
@@ -119,7 +127,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
   const [pinnedProjects, setPinnedProjects] = useLoomPinnedProjects()
   const { directoryRequest, finishDirectory, chooseDirectory } = useLoomDirectoryPicker(pickDirectory)
   const agentPresets = useLoomAgentPresets(t, listAgentPresets)
-  const { catalog, snapshot, attempt, setAttempt, setCatalog } = useLoomCatalog(loadSnapshot)
+  const { catalog, snapshot, attempt, setAttempt } = useLoomCatalog(loadSnapshot, runningKey)
   const { preview, review, asideOpen, setAsideOpen, previewFullscreen, setPreviewFullscreen, bottomCollapsed, setBottomCollapsed, pane, setPane } = useLoomPreviewSide(preferences.contextOpen, task?.id)
   const [kbMode, setKbMode] = useState<'flat' | 'grouped'>(preferences.kanbanMode)
   const { filterProject, filterVersion, filterStatus, filterPriority, filterModule, kbSearch, setFilterProject, setFilterVersion, setFilterStatus, setFilterPriority, setFilterModule, setKbSearch } = useLoomBoardFilters()
@@ -216,39 +224,11 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
     sessionById: sessions.byId, projections: sessions.projectionsBySession,
   })
   const runSessionKey = runRows.map(row => String(row.id)).join('\u0000')
-  useEffect(() => {
-    if (runSessionKey === '') { setWorkflowRunViews([]); return }
-    let cancelled = false
-    const load = (): void => {
-      void workflowRuns({ sessionIds: runSessionKey.split('\u0000') })
-        .then(result => { if (!cancelled && result.ok) setWorkflowRunViews(result.value) })
-        .catch(() => { /* the next poll retries while the run graph stays mounted */ })
-    }
-    load()
-    const timer = setInterval(load, 2000)
-    return () => { cancelled = true; clearInterval(timer) }
-  }, [workflowRuns, runSessionKey])
+  const workflowRunViews = useLoomWorkflowRuns({ workflowRuns, sessionKey: runSessionKey, live: liveSnapshot })
   const runRowsWithWorkflows = runRows.map(row => ({
     ...row,
     workflowRuns: workflowRunViews.filter(run => run.sessionId === row.id),
   }))
-  // Poll faster while a bound Session is running: the Host catalog carries the
-  // execution owner, and a 5s poll would show that owner well after the turn
-  // starts. Native session status is immediate, so it drives the cadence.
-  useEffect(() => {
-    let cancelled = false
-    let timer = 0
-    const tick = (): void => {
-      if (!cancelled && document.visibilityState === 'visible') {
-        void loadSnapshot().then((result) => {
-          if (!cancelled && result.ok) setCatalog({ status: 'ready', snapshot: result.value })
-        }, () => undefined)
-      }
-      if (!cancelled) timer = window.setTimeout(tick, liveSnapshot ? 1200 : 5000)
-    }
-    timer = window.setTimeout(tick, liveSnapshot ? 1200 : 5000)
-    return () => { cancelled = true; window.clearTimeout(timer) }
-  }, [loadSnapshot, liveSnapshot])
   const runtimeTask = detailTask ?? boundRows.find(row => row.sessionId === runtimeSessionId)?.task
   const runtimeWorkspace = snapshot === undefined ? undefined : currentWorkspace(snapshot, runtimeTask)
   const workspaceDisplay = (() => {
@@ -496,6 +476,9 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
         onToggleArchivedSessions={sessionArchive.toggleArchived}
         onArchiveSession={sessionArchive.archive}
         onUnarchiveSession={sessionArchive.restore}
+        extensionCatalog={snapshot?.extensions}
+        listExtensions={listExtensions}
+        setExtensionEnabled={setExtensionEnabled}
         detailModules={detailModules}
         headerTitle={headerTitle}
         detailPriority={detailPriority}
@@ -552,7 +535,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
         togglePreviewWrap={togglePreviewWrap}
       />
       {asideOpen && !previewFullscreen && <LoomResizeHandle label={t('layout.resizeAside')} orientation="vertical" value={asideWidth} min={asideMin} max={asideMax} invert onChange={setAsideWidth} className={view === 'kanban' ? 'loom-aside-handle loom-aside-handle-kanban' : 'loom-aside-handle'} />}
-      {asideOpen && route !== 'home' && route !== 'project' && route !== 'board' && route !== 'settings' && <aside className={`${shell.aside} ${preview === undefined && review === undefined ? 'loom-aside' : 'loom-aside loom-aside-preview'}${view === 'kanban' ? ' loom-aside-kanban' : ''}`} data-loom-preview-fullscreen={previewFullscreen ? 'true' : undefined} style={previewFullscreen && (preview !== undefined || review !== undefined) ? { position: 'fixed', inset: 0, width: '100vw', maxWidth: 'none', zIndex: 90, borderLeft: 'none' } : { width: asideWidth }}>
+      {asideOpen && route !== 'home' && route !== 'project' && route !== 'board' && route !== 'settings' && <aside className={`${shell.aside} ${preview === undefined && review === undefined ? 'loom-aside' : 'loom-aside loom-aside-preview'}${view === 'kanban' ? ' loom-aside-kanban' : ''}`} data-loom-preview-fullscreen={previewFullscreen ? 'true' : undefined} style={previewAsideStyle(previewFullscreen && (preview !== undefined || review !== undefined), asideWidth)}>
         {review !== undefined
           ? <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', borderBottom: `0.5px solid ${COLORS.border}`, flex: 'none' }}>

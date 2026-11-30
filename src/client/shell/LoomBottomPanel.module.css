@@ -82,7 +82,9 @@
 .auditDetail { color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .auditActor { margin-left: auto; color: var(--color-muted); white-space: nowrap; }
 .usage { display: flex; flex-direction: column; gap: var(--space-1); }
-.fullscreen { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--color-surface); }
+/* Expanded Diff: positioning comes from LOOM_FULLSCREEN_SURFACE so it is
+   bounded by the Loom panel instead of the window. */
+.fullscreen { display: flex; flex-direction: column; background: var(--color-surface); }
 .fullscreenHead { display: flex; align-items: center; gap: var(--space-3); flex: none; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-line); }
 .fullscreenTitle { font-size: var(--text-h3-size); color: var(--color-ink); }
 .exitButton { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: transparent; color: var(--color-ink); font: inherit; font-size: var(--text-small-size); cursor: pointer; }

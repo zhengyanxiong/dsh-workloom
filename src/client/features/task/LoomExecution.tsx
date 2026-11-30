@@ -19,12 +19,12 @@ import { LoomCheckpointDialog, type LoomCheckpointFile } from '../dialogs/LoomCh
 import { LoomTakeoverDialog } from '../dialogs/LoomTakeoverDialog.tsx'
 import { LoomPreparationPanel } from './LoomPreparationPanel.tsx'
 import { LoomSelect } from '../../ui/Select.tsx'
-import { autoWorkspaceRepositoryPath } from '../../../domain/workspace.ts'
 import type { WorkspaceCreateOutcome, WorkspaceCreationInput } from '../workspace/WorkspaceChoice.tsx'
 import type { AgentPresetOption } from '../../../api/agent.ts'
 import { WorkspaceChoice } from '../workspace/WorkspaceChoice.tsx'
+import { autoWorkspaceRequest } from '../workspace/auto-workspace.ts'
 import { registerDirectoryWorkspace } from '../workspace/register-directory.ts'
-import { workspaceBranch, workspaceSourceGroups } from '../workspace/workspace-refs.ts'
+import { workspaceSourceGroups } from '../workspace/workspace-refs.ts'
 import type { LoadWorkspaceChanges } from '../preview/LoomDiff.tsx'
 
 type Translate = (key: LoomKey) => string
@@ -459,19 +459,7 @@ function StartForm({ t, task, snapshot, versionId, agentPresets = [], actions }:
     if (project === undefined) return { ok: false, error: { message: 'state.error' } }
     if (lock === undefined) return { ok: false, error: { message: 'task.workspaceCreateLock' } }
     try {
-      const parent = input.parentPath.replace(/\/+$/u, '')
-      const root = `${parent}/${input.name.trim()}`
-      const branch = workspaceBranch(input.branchPrefix, input.name, input.branchName)
-      const branches: Record<string, string> = {}
-      const repositories = lock.repositories.map(entry => {
-        const source = project.config.sources.find(candidate => candidate.id === entry.sourceId)
-        if (source === undefined) throw new Error(t('error.workspaceMismatch'))
-        const subProjectId = entry.subProjectId === undefined ? 'default' : String(entry.subProjectId)
-        const path = autoWorkspaceRepositoryPath(subProjectId, source)
-        branches[String(source.id)] = branch
-        return { sourceId: String(source.id), path, targetPath: `${root}/${path}` }
-      })
-      const result = await actions.prepareWorkspace({ path: root, versionId, lockId: lock.id, mode: 'managed', repositories, branches, requireBranches: true })
+      const result = await actions.prepareWorkspace(autoWorkspaceRequest(versionId, lock, input))
       if (!result.ok) return { ok: false, error: failureReport(result.error.code, result.error.message) }
       if (result.value.preparation?.status === 'failed') {
         const failed = result.value.preparation.repositories.filter(repository => repository.status === 'failed')

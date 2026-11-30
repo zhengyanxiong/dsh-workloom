@@ -147,13 +147,24 @@
   white-space: nowrap;
 }
 
+/* Task brief: renders authored Markdown, so only typography and the document
+   edges belong here — the blocks keep their own margins. */
 .description {
   margin: 0;
   color: var(--color-ink-2);
-  font-size: var(--text-body-size);
-  line-height: var(--text-body-lh);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.description > div {
+  color: inherit;
+}
+
+.description > div > :first-child {
+  margin-top: 0;
+}
+
+.description > div > :last-child {
+  margin-bottom: 0;
 }
 
 .muted {

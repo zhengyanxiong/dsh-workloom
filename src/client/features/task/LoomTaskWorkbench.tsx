@@ -1,16 +1,19 @@
 /** Task-centred document: brief, execution sessions and the human acceptance decision. */
 import type { ReactNode } from 'react'
-import { IconCheckOutlineRegular, IconChevronLeftOutlineRegular, Tag, type TagTone } from '../../ui/primitives.ts'
+import { IconCheckOutlineRegular, IconChevronLeftOutlineRegular, Tag, type TagTone, extractMarkdownPlainText } from '../../ui/primitives.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { AuditEntry, CatalogSnapshot, ProjectRecord, TaskRecord, VersionRecord } from 'dsh-workloom/types'
 import type { AgentPresetOption } from '../../../api/agent.ts'
 import { ACTOR_LABEL, AUDIT_LABEL } from '../../ui/labels.ts'
+import { LoomMarkdown } from '../../ui/LoomMarkdown.tsx'
 import { PRIORITY_META, STATUS_META } from '../../ui/status.ts'
 import type { LoomKey } from '../../shared/locales.ts'
 import type { LoadWorkspaceChanges } from '../preview/LoomDiff.tsx'
 import { ExecutionPanel, type ExecutionActions } from './LoomExecution.tsx'
 import { LoomOutcomePanel } from './LoomOutcomePanel.tsx'
 import { LoomExecutionQueue } from './LoomExecutionQueue.tsx'
+import { LoomExtensionsSection } from '../settings/LoomExtensionsSection.tsx'
+import type { LoomHostPort } from '../../../ports/loom-host.ts'
 import type { TaskAttemptRow } from '../../shared/projection.ts'
 import { absoluteTime, relativeTime } from '../../shared/time.ts'
 import classes from './LoomTaskWorkbench.module.css'
@@ -25,12 +28,19 @@ const STATUS_TONE: Readonly<Record<TaskRecord['status'], TagTone>> = {
   failed: 'danger',
 }
 
-/** Parse markdown checklist lines from the task description; nothing else is presented as acceptance. */
+/**
+ * Parse Markdown checklist lines from the task description; nothing else is
+ * presented as acceptance. Item text is projected to plain text because the
+ * checklist renders its own numbering and completion marks.
+ * @param description - authored task description.
+ * @returns the checklist items in source order.
+ */
 function acceptanceItems(description: string): readonly { readonly text: string; readonly done: boolean }[] {
   return description.split(/\r?\n/u).flatMap(line => {
     const match = /^\s*[-*]\s*\[([ xX])\]\s+(.+)$/u.exec(line)
     if (match === null) return []
-    const text = match[2]?.trim() ?? ''
+    const raw = match[2]?.trim() ?? ''
+    const text = extractMarkdownPlainText(raw, { mode: 'first-paragraph' }).trim()
     return text === '' ? [] : [{ text, done: match[1]?.toLowerCase() === 'x' }]
   })
 }
@@ -75,6 +85,9 @@ export interface LoomTaskWorkbenchProps {
   readonly version: VersionRecord | undefined
   readonly snapshot: CatalogSnapshot
   readonly audit: readonly AuditEntry[]
+  /** Registry listing for the task-scoped extension overrides. */
+  readonly listExtensions: LoomHostPort['listExtensions']
+  readonly setExtensionEnabled: LoomHostPort['setExtensionEnabled']
   readonly agentPresets?: readonly AgentPresetOption[] | undefined
   readonly actions: ExecutionActions
   readonly loadChanges: LoadWorkspaceChanges
@@ -96,7 +109,7 @@ export interface LoomTaskWorkbenchProps {
  * @returns the task document.
  */
 export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
-  const { t, task, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onBack } = props
+  const { t, task, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onBack, listExtensions, setExtensionEnabled } = props
   const status = STATUS_META[task.status]
   const priority = PRIORITY_META[task.priority ?? 'normal']
   const items = acceptanceItems(task.description ?? '')
@@ -143,7 +156,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
     <div className={classes.scroll}>
       <div className={classes.paper}>
         <Stage index="01" title={t('workbench.description')} hint={undefined}>
-          {body !== '' && <p className={classes.description}>{body}</p>}
+          {body !== '' && <LoomMarkdown t={t} text={body} className={classes.description} />}
           {items.length > 0 && <ul className={classes.items}>{items.map((item, index) => <li key={`${String(index)}-${item.text}`} className={`${classes.item} ${item.done ? classes.itemDone : ''}`}>
             <span className={classes.itemIndex} aria-hidden>{String(index + 1)}</span>
             <span className={classes.itemText}>{item.text}{item.done && <IconCheckOutlineRegular size={12} className={classes.itemCheck} />}</span>
@@ -175,6 +188,16 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
         </Stage>
         <Stage index="03" title={t('workbench.decision')} hint={undefined}>
           {outcomeCard}
+        </Stage>
+        <Stage index="04" title={t('workbench.extensions')} hint={t('workbench.extensionsHint')}>
+          <LoomExtensionsSection
+            t={t}
+            catalog={snapshot.extensions}
+            taskOverrides={task.extensions}
+            taskId={String(task.id)}
+            listExtensions={listExtensions}
+            setExtensionEnabled={setExtensionEnabled}
+          />
         </Stage>
       </div>
       {recent.length > 0 && <section className={classes.activity} aria-label={t('workbench.activity')}>

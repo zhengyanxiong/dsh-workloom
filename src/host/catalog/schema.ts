@@ -69,6 +69,9 @@ const taskOutcomeSchema = z.strictObject({
   confirmedBy: z.enum(['human', 'agent', 'system']).optional(),
   confirmationBasis: z.string().max(2000).optional(),
 })
+const extensionConfigSchema = z.strictObject({ enabled: z.boolean().optional() })
+/** Extension availability overrides, keyed by extension id. */
+const extensionMapSchema = z.record(z.string().min(1).max(120), extensionConfigSchema)
 const taskSchema = z.strictObject({
   id: id<'loom.task'>(),
   versionId: id<'loom.version'>(),
@@ -82,6 +85,7 @@ const taskSchema = z.strictObject({
   status: z.enum(['pending', 'running', 'review', 'completed', 'failed']),
   attempts: z.array(z.strictObject({ id: id<'loom.attempt'>(), lock: lockSchema, workspaceId: id<'loom.workspace'>(), sessionIds: z.array(id<'SessionId'>()), status })),
   outcome: taskOutcomeSchema.optional(),
+  extensions: extensionMapSchema.optional(),
 })
 const preparationRepositorySchema = z.strictObject({
   sourceId: id<'loom.source'>(),
@@ -104,12 +108,17 @@ const cleanupRepositorySchema = z.strictObject({
   error: z.string().max(1000).optional(),
   residual: z.string().max(4096).optional(),
 })
+const archiveProgressSchema = z.strictObject({
+  done: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+})
 const cleanupSchema = z.strictObject({
   status: z.enum(['waiting', 'cleaning', 'partial', 'cleaned']),
   startedAt: isoTimestamp.optional(),
   updatedAt: isoTimestamp.optional(),
   error: z.string().max(1000).optional(),
   residual: z.array(z.string().max(4096)).max(50).optional(),
+  archive: archiveProgressSchema.optional(),
   repositories: z.array(cleanupRepositorySchema).min(1),
 })
 const workspaceRepositorySchema = z.strictObject({
@@ -120,6 +129,14 @@ const workspaceRepositorySchema = z.strictObject({
   kind: z.enum(['worktree', 'direct', 'link']),
   branch: text.optional(),
   commit: z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u).optional(),
+})
+const workspaceArtifactSchema = z.strictObject({
+  id: text,
+  path: z.string().refine(catalogPath),
+  createdAt: isoTimestamp,
+  fingerprint: z.string().regex(/^[0-9a-f]{64}$/u).optional(),
+  files: z.number().int().nonnegative().optional(),
+  bytes: z.number().int().nonnegative().optional(),
 })
 const workspaceSchema = z.strictObject({
   id: id<'loom.workspace'>(),
@@ -135,6 +152,7 @@ const workspaceSchema = z.strictObject({
   rootPath: z.string().refine(catalogPath).optional(),
   rootOwner: z.enum(['loom', 'user']).optional(),
   repositories: z.array(workspaceRepositorySchema).min(1).optional(),
+  artifacts: z.array(workspaceArtifactSchema).optional(),
   skillLinks: z.array(z.string().refine(catalogPath)).optional(),
   preparation: preparationSchema.optional(),
   cleanup: cleanupSchema.optional(),
@@ -144,7 +162,7 @@ const temporarySessionSchema = z.strictObject({
   workspacePath: z.string().refine(value => isAbsolute(value) && normalize(value) === value),
   createdAt: z.number().int().nonnegative(),
 })
-const auditEvents = ['project.created', 'project.updated', 'project.deleted', 'version.created', 'version.updated', 'version.deleted', 'lock.generated', 'task.created', 'task.updated', 'task.deleted', 'task.transitioned', 'task.review-requested', 'task.failure-suggested', 'task.confirmation-accepted', 'task.confirmation-rejected', 'workspace.prepared', 'workspace.updated', 'workspace.cleaned', 'attempt.started', 'session.attached', 'execution.acquired', 'execution.queued', 'execution.released', 'execution.takeover-requested', 'execution.takeover-stopped', 'execution.takeover-blocked'] as const
+const auditEvents = ['project.created', 'project.updated', 'project.deleted', 'version.created', 'version.updated', 'version.deleted', 'lock.generated', 'task.created', 'task.updated', 'task.deleted', 'task.transitioned', 'task.review-requested', 'task.failure-suggested', 'task.confirmation-accepted', 'task.confirmation-rejected', 'workspace.prepared', 'workspace.updated', 'workspace.cleaned', 'attempt.started', 'session.attached', 'execution.acquired', 'execution.queued', 'execution.released', 'execution.takeover-requested', 'execution.takeover-stopped', 'execution.takeover-blocked', 'extension.updated'] as const
 const auditSchema = z.strictObject({
   id: text,
   at: z.number().int().nonnegative(),
@@ -172,6 +190,7 @@ export const schema = z.strictObject({
   temporarySessions: z.array(temporarySessionSchema).optional().transform(value => value ?? []),
   audit: z.array(auditSchema).max(500).optional().transform(value => value ?? []),
   executions: z.array(executionSchema).optional().transform(value => value ?? []),
+  extensions: extensionMapSchema.optional(),
 })
 export function distinct(values: readonly string[]): boolean { return new Set(values).size === values.length }
 /**

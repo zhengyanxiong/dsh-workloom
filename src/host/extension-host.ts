@@ -3,6 +3,7 @@ import type {
   ControlledApiDefinition,
   ExtensionCapability,
   LoomExtensionActivation,
+  LoomExtensionCaller,
   LoomExtensionContext,
   LoomExtensionDefinition,
   LoomExtensionHost,
@@ -47,7 +48,7 @@ interface Binding {
 
 interface ApiEntry {
   readonly extensionId: LoomExtensionId
-  readonly invoke: (input: unknown) => Promise<unknown>
+  readonly invoke: (input: unknown, caller: LoomExtensionCaller) => Promise<unknown>
 }
 
 interface ActivationRecord {
@@ -86,7 +87,7 @@ const toApiEntry = <Input, Output>(
   definition: ControlledApiDefinition<Input, Output>,
 ): ApiEntry => ({
   extensionId,
-  invoke: async input => definition.handle(definition.parse(input)),
+  invoke: async (input, caller) => definition.handle(definition.parse(input), caller),
 })
 
 /** Create an in-memory, DSH-independent Loom extension host. */
@@ -335,7 +336,7 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
          throw new ExtensionHostError('extension_unavailable', `API method is unavailable: ${input.method}`)
        }
       try {
-        const result = await entry.invoke(input.input)
+        const result = await entry.invoke(input.input, { sessionId: input.sessionId, taskId: binding.taskId })
         safeLog(logger, 'debug', { event: 'controlled_api_completed', sessionId: input.sessionId, taskId: binding.taskId, extensionId: input.extensionId, method: input.method })
         return result
       } catch (error) {

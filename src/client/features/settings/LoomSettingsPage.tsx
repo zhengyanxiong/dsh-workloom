@@ -7,12 +7,15 @@ import type { LoomKey } from '../../shared/locales.ts'
 import { resolveLoomTheme, type LoomThemeAttribute, type LoomThemePreference } from '../../theme/selection.ts'
 import { LoomButton } from '../../ui/Button.tsx'
 import { LoomUpdateSection } from './LoomUpdateSection.tsx'
+import { LoomExtensionsSection } from './LoomExtensionsSection.tsx'
+import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
+import type { LoomExtensionInfo, LoomExtensionTaskConfig, SetExtensionEnabledRequest } from 'dsh-workloom/types'
 import { LoomSegmented } from '../../ui/Segmented.tsx'
 import classes from './LoomSettingsPage.module.css'
 
 type Translate = (key: LoomKey) => string
 
-type SectionId = 'appearance' | 'interface' | 'workspace' | 'startup' | 'pinned' | 'about'
+type SectionId = 'appearance' | 'interface' | 'workspace' | 'extensions' | 'startup' | 'pinned' | 'about'
 
 const THEME_CARDS: readonly { readonly value: Exclude<LoomThemePreference, 'auto'>; readonly label: LoomKey; readonly hint: LoomKey }[] = [
   { value: 'paper', label: 'theme.paper', hint: 'theme.paperHint' },
@@ -29,6 +32,10 @@ export interface LoomSettingsPageProps {
   readonly onChange: (preferences: LoomPreferences) => void
   readonly onUnpin: (id: ProjectRecord['id']) => void
   readonly onBack: () => void
+  /** Catalog-wide extension availability; an absent entry keeps the registered default. */
+  readonly extensionCatalog: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
+  readonly listExtensions: () => Promise<RemoteResult<readonly LoomExtensionInfo[]>>
+  readonly setExtensionEnabled: (request: SetExtensionEnabledRequest) => Promise<RemoteResult<void>>
 }
 
 /** Map one theme card to the token sheet it previews. */
@@ -57,7 +64,7 @@ function ThemePreview({ theme }: { readonly theme: Exclude<LoomThemePreference, 
  * @param props - current preferences and change callbacks.
  * @returns the settings page.
  */
-export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, onBack }: LoomSettingsPageProps): JSX.Element {
+export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, onBack, extensionCatalog, listExtensions, setExtensionEnabled }: LoomSettingsPageProps): JSX.Element {
   const [active, setActive] = useState<SectionId>('appearance')
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
@@ -101,6 +108,7 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
     { id: 'appearance', label: 'settings.appearance' },
     { id: 'interface', label: 'settings.interfaceSection' },
     { id: 'workspace', label: 'settings.workspace' },
+    { id: 'extensions', label: 'settings.extensions' },
     { id: 'startup', label: 'settings.startup' },
     { id: 'pinned', label: 'settings.pinned' },
     { id: 'about', label: 'settings.about' },
@@ -228,6 +236,15 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
             } />
             <SettingRow label={t('settings.contextOpen')} control={<Switch checked={preferences.contextOpen} onChange={next => onChange({ ...preferences, contextOpen: next })} label={t('settings.contextOpen')} />} />
           </div>
+        </section>
+        <section id="loom-settings-extensions" className={classes.section} aria-label={t('settings.extensions')}>
+          <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.extensions')}</h2><span className={classes.sectionHint}>{t('settings.extensionsHint')}</span></div>
+          <LoomExtensionsSection
+            t={t}
+            catalog={extensionCatalog}
+            listExtensions={listExtensions}
+            setExtensionEnabled={setExtensionEnabled}
+          />
         </section>
         <section id="loom-settings-startup" className={classes.section} aria-label={t('settings.startup')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.startup')}</h2><span className={classes.sectionHint}>{t('settings.startupHint')}</span></div>

@@ -12,6 +12,7 @@ import type { Lock, Task, TaskOutcome, Workspace } from '../domain/task.ts'
 import type { WorkspaceMode, WorkspaceRepositoryBinding } from '../domain/workspace.ts'
 import type { AuditEntry } from '../domain/audit.ts'
 import type { ExecutionState } from '../domain/execution.ts'
+import type { LoomExtensionTaskConfig } from './extensions.ts'
 
 export interface ProjectRecord { id: Branded<'loom.project'>; config: ProjectConfig }
 /**
@@ -65,6 +66,11 @@ export interface TaskRecord extends Task {
    * suggestion never means the task is complete.
    */
   outcome?: TaskOutcome | undefined
+  /**
+   * Availability overrides for Loom extensions, keyed by extension id. An
+   * absent entry inherits the catalog setting, then the registered default.
+   */
+  extensions?: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
 }
 /**
  * Aggregate progress of one multi-repository workspace preparation.
@@ -128,6 +134,13 @@ export interface WorkspaceCleanupRepository {
   readonly residual?: string | undefined
 }
 /**
+ * Scratch-archive copy progress while a cleanup is `cleaning` the workspace.
+ */
+export interface WorkspaceArchiveProgress {
+  readonly done: number
+  readonly total: number
+}
+/**
  * Stepwise cleanup state of one workspace record.
  */
 export interface WorkspaceCleanup {
@@ -142,6 +155,10 @@ export interface WorkspaceCleanup {
    * Paths the last attempt could not remove.
    */
   readonly residual?: readonly string[] | undefined
+  /**
+   * Copy progress of the `.loomtmp` archive that runs before repositories are removed.
+   */
+  readonly archive?: WorkspaceArchiveProgress | undefined
   readonly repositories: readonly WorkspaceCleanupRepository[]
 }
 /** One archived `.loomtmp` snapshot retained under the project artifact root. */
@@ -149,6 +166,12 @@ export interface WorkspaceArtifactRecord {
   readonly id: string
   readonly path: string
   readonly createdAt: string
+  /** Identity of the archived tree; equal fingerprints never copy twice. */
+  readonly fingerprint?: string | undefined
+  /** Number of files in this snapshot. */
+  readonly files?: number | undefined
+  /** Total file bytes in this snapshot. */
+  readonly bytes?: number | undefined
 }
 
 /**
@@ -202,4 +225,18 @@ export interface TemporarySessionRecord {
 /**
  * Detached durable catalog snapshot.
  */
-export interface CatalogSnapshot { projects: ProjectRecord[]; versions: VersionRecord[]; locks: Lock[]; tasks: TaskRecord[]; workspaces: WorkspaceRecord[]; temporarySessions: TemporarySessionRecord[]; audit: AuditEntry[]; executions: ExecutionState[] }
+export interface CatalogSnapshot {
+  projects: ProjectRecord[]
+  versions: VersionRecord[]
+  locks: Lock[]
+  tasks: TaskRecord[]
+  workspaces: WorkspaceRecord[]
+  temporarySessions: TemporarySessionRecord[]
+  audit: AuditEntry[]
+  executions: ExecutionState[]
+  /**
+   * Catalog-wide extension availability, keyed by extension id; a task record
+   * may still override one entry.
+   */
+  extensions?: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
+}

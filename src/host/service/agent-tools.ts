@@ -6,7 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Catalog } from '../catalog.ts'
-import { registerLoomAgentTools, type LoomToolRegistrar } from '../tools.ts'
+import { registerLoomAgentTools, type LoomExtensionCall, type LoomToolRegistrar } from '../tools.ts'
 
 /**
  * Register Loom tools once a native tools registry exists.
@@ -14,16 +14,18 @@ import { registerLoomAgentTools, type LoomToolRegistrar } from '../tools.ts'
  * @param catalog - Catalog used by the tools.
  * @param refresh - Refresh the service snapshot after a tool mutation.
  * @param takeover - Agent-authorized workspace takeover callback.
+ * @param callExtension - Policy-checked extension dispatch for the calling Session.
  */
 export function registerAgentTools(
   ctx: Context,
   catalog: Catalog,
   refresh: () => void,
   takeover: (sessionId: string) => Promise<Record<string, unknown>>,
+  callExtension: LoomExtensionCall,
 ): void {
   const attach = (registry: LoomToolRegistrar): void => {
     ctx.effect(
-      () => registerLoomAgentTools(registry, catalog, refresh, takeover),
+      () => registerLoomAgentTools(registry, catalog, refresh, takeover, callExtension),
       'loom: register Agent tools',
     )
   }

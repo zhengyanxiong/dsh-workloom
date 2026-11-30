@@ -1,3 +1,4 @@
+import type {} from './remote-events.ts'
 import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { ApiTestingRun } from '../extensions/api-testing/contract.ts'
 
@@ -49,11 +50,22 @@ export interface LoomExtensionActivation {
   dispose(): void | Promise<void>
 }
 
+/**
+ * The Session a Loom extension call was dispatched for.
+ *
+ * Loom derives this from the trusted Session→Task binding, so an extension can
+ * key per-Session state without trusting anything the caller put in the payload.
+ */
+export interface LoomExtensionCaller {
+  readonly sessionId: LoomSessionId
+  readonly taskId: LoomTaskId
+}
+
 /** A validated, Loom-controlled API method exposed by an extension. */
 export interface ControlledApiDefinition<Input, Output> {
   readonly method: string
   readonly parse: (input: unknown) => Input
-  readonly handle: (input: Input) => Output | Promise<Output>
+  readonly handle: (input: Input, caller: LoomExtensionCaller) => Output | Promise<Output>
 }
 
 /** Registration surface provided to an activated extension. */
@@ -199,7 +211,10 @@ export const isLoomExtensionError = (value: unknown): value is LoomExtensionErro
 }
 
 /**
- * Owner request to invoke one registered extension method under Loom's availability decision.
+ * Owner request to invoke one registered extension method.
+ *
+ * Availability is Loom state resolved from the catalog, so the caller cannot
+ * claim it here.
  */
 export interface CallExtensionRequest {
   readonly sessionId: string
@@ -208,8 +223,17 @@ export interface CallExtensionRequest {
   readonly method: string
   /** JSON-encoded extension input; the extension's own parser validates it. */
   readonly input: string
-  /** Loom-side availability decision; omitted means the registered default applies. */
-  readonly enabled?: boolean | undefined
+}
+
+/**
+ * Availability change for one registered extension.
+ */
+export interface SetExtensionEnabledRequest {
+  readonly extensionId: string
+  /** `null` removes a task override so the catalog default applies again. */
+  readonly enabled: boolean | null
+  /** When present the entry applies to that task only; absent changes the catalog default. */
+  readonly taskId?: string | undefined
 }
 
 /**

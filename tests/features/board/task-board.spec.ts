@@ -81,6 +81,17 @@ it('marks only cards whose bound native Session is live', () => {
   expect(kanbanHtml(snapshot, { liveTaskIds: new Set() })).not.toContain('data-loom-running="true"')
 })
 
+it('shows the task brief on a card as plain text, without Markdown markup', () => {
+  const task: TaskRecord = {
+    id: brandString<TaskRecord['id']>('t1'), versionId: version.id, title: 'Checkout', status: 'running',
+    description: '## 目标\n\n**加粗** 重点', attempts: [],
+  }
+  const html = kanbanHtml(snapshotOf([task]))
+  expect(html).toContain('加粗 重点')
+  expect(html).not.toContain('**加粗**')
+  expect(html).not.toContain('## 目标')
+})
+
 it('shows the advisory WIP limit and warns when running work exceeds it', () => {
   const tasks: TaskRecord[] = [1, 2, 3, 4].map(index => ({
     id: brandString<TaskRecord['id']>(`t${String(index)}`),

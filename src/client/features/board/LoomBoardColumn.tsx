@@ -1,6 +1,6 @@
 /** Draggable board column and task card used by the kanban surface. */
-import { useRef, useState } from 'react'
-import { IconBranchOutlineRegular, IconClockOutlineRegular, IconPlusOutlineRegular } from '../../ui/primitives.ts'
+import { useMemo, useRef, useState } from 'react'
+import { extractMarkdownPlainText, IconBranchOutlineRegular, IconClockOutlineRegular, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { ProjectRecord, TaskRecord } from 'dsh-workloom/types'
 import type { BoardColumn } from './board.ts'
 import type { LoomKey } from '../../shared/locales.ts'
@@ -25,6 +25,9 @@ function Card({ t, task, projectName, versionName, sessionId, live, onSelect }: 
   const priority = PRIORITY_META[task.priority ?? 'normal']
   const [dragging, setDragging] = useState(false)
   const lastDragAt = useRef(0)
+  const description = useMemo(() => task.description === undefined || task.description === ''
+    ? ''
+    : extractMarkdownPlainText(task.description, { mode: 'first-paragraph' }), [task.description])
   return <button
     type="button"
     data-loom-hover="card"
@@ -46,7 +49,7 @@ function Card({ t, task, projectName, versionName, sessionId, live, onSelect }: 
       <span className={classes.priority} style={{ color: priority.color }}>{t(priority.key)}</span>
     </span>
     <span className={classes.cardTitle}>{task.title}</span>
-    {task.description !== undefined && task.description !== '' && <span className={classes.cardDescription}>{task.description}</span>}
+    {description !== '' && <span className={classes.cardDescription}>{description}</span>}
     <span className={classes.cardState}>
       <TaskStatusDot status={task.status} live={live} />
       <span className={classes.stateLabel}>{t(STATUS_META[task.status].key)}</span>

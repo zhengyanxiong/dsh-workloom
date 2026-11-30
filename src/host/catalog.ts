@@ -17,6 +17,7 @@ import { acquireExecution, beginTakeover, cancelExecution, finishTakeover, relea
 import { attachSession, forgetTemporarySession, registerTemporarySession, startAttempt, suggestTaskOutcome, transitionTask } from './catalog/task-lifecycle.ts'
 import { createProject, createVersion, deleteProject, deleteVersion, generateLock, updateProject, updateVersion } from './catalog/project-version-ops.ts'
 import { createTask, deleteTask, updateTask } from './catalog/task-crud.ts'
+import { setExtensionEnabled } from './catalog/extension-settings.ts'
 import type { Catalog } from './catalog/contract.ts'
 export type { Catalog, CreateTaskOptions, PrepareWorkspaceInput, RegisterPreparedWorkspaceInput, TaskConfirmation, TaskSuggestion, WorkspaceCommitRepository, WorkspaceCommitResult, WorkspaceStatusRepository } from './catalog/contract.ts'
 export { findSessionAttempt, findWorkspaceByPath } from './catalog/selectors.ts'
@@ -179,6 +180,11 @@ export async function createCatalog(file: string, resolveCommit: (repo: string, 
     recordAudit,
   }
 
+  const extensionSettings = {
+    transaction: <T,>(operation: (draft: CatalogSnapshot) => Promise<T> | T): Promise<T> => transaction(operation),
+    recordAudit,
+  }
+
   const api: Catalog = {
     prepareWorkspace: input => prepareWorkspace(workspacePrepare, input),
     extendWorkspace: (workspaceId, lockId) => extendWorkspace(workspacePrepare, workspaceId, lockId),
@@ -191,8 +197,8 @@ export async function createCatalog(file: string, resolveCommit: (repo: string, 
     workspaceDirty: workspaceId => workspaceDirty(state, workspaceId),
     updateWorkspace: (workspaceId, label) => updateWorkspace(workspaceWrite, workspaceId, label),
     recordWorkspaceArtifact: (workspaceId, artifact) => recordWorkspaceArtifact(workspaceRegister, workspaceId, artifact),
-    deleteWorkspace: (workspaceId, deleteFiles, confirmPath) => deleteWorkspace(workspaceLifecycle, workspaceId, deleteFiles, confirmPath),
-    cleanupWorkspace: (workspaceId, discardChanges) => cleanupWorkspace(workspaceLifecycle, workspaceId, discardChanges),
+    deleteWorkspace: (workspaceId, deleteFiles, confirmPath, hooks) => deleteWorkspace(workspaceLifecycle, workspaceId, deleteFiles, confirmPath, hooks),
+    cleanupWorkspace: (workspaceId, discardChanges, hooks) => cleanupWorkspace(workspaceLifecycle, workspaceId, discardChanges, hooks),
     registerPreparedWorkspace: input => registerPreparedWorkspace(workspaceRegister, input),
     startAttempt: (taskId, workspaceId, options) => startAttempt(taskLifecycle, taskId, workspaceId, options),
     attachSession: (taskId, sessionId) => attachSession(taskLifecycle, taskId, sessionId),
@@ -218,6 +224,8 @@ export async function createCatalog(file: string, resolveCommit: (repo: string, 
     createTask: (versionId, title, options) => createTask(taskCrud, versionId, title, options),
     updateTask: (taskId, title, options) => updateTask(taskCrud, taskId, title, options),
     deleteTask: taskId => deleteTask(taskCrud, taskId),
+    setExtensionEnabled: (extensionId, enabled, taskId) =>
+      setExtensionEnabled(extensionSettings, extensionId, enabled, taskId),
   }
   // Existing Locks predate the per-repository commit timestamp. Resolve it
   // lazily once at startup so the UI can show a real commit time without
