@@ -30,6 +30,12 @@ Workloom 复用 DSH 原生的会话、Diff、输入框、模型选择、审批�
 >
 > 图中标注了当前实现、目标架构和未来 Workflow Layer。`Capability Layer` 是当前扩展设计的重点；Workflow Layer 只作为后续流程编排的预留，不代表当前已经实现。
 
+## 平台与扩展 / Platform and extensions
+
+[打开四视图架构图（draw.io，可编辑）](assets/workloom-arch-layers.drawio)。Workloom 管理任务、Lock 和工作区；虚线框中的 `ouro-provider` 是可选扩展，Client 贡献会话页签，Host 注册受控方法。测试报告保存在 Ouroboros，带标记的 run 通过 `external_ref = loom:<taskId>` 与任务关联。隔离验证区展示测试夹具迁移后的设计。
+
+[Editable architecture diagram](assets/workloom-arch-layers.drawio): dashed boxes denote optional extensions. Workloom owns task state; Ouroboros owns runs and reports.
+
 ## 它能做什么
 
 - **多项目管理**：一个工作台管理多个项目，每个项目可以包含多个本地 Git 仓库和业务模块。
