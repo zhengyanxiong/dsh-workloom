@@ -39,7 +39,6 @@
     "src/api/**/*.ts",
     "src/domain/**/*.ts",
     "src/shared/**/*.ts",
-    "src/extensions/**/*.ts",
     "lib/typert.host.js",
     "lib/typert.host.d.ts",
     "lib/typert.remote-client.js",

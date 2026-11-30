@@ -6,7 +6,7 @@ import type {
   LoomExtensionContext,
   LoomExtensionDefinition,
   LoomExtensionId,
-} from '../../api/extensions.ts'
+} from 'dsh-workloom/extensions'
 import {
   type ApiTestingProvider,
   type ApiTestingRunId,

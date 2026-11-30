@@ -1,6 +1,5 @@
 import type {} from './remote-events.ts'
 import type { Branded } from '@deepseek-ai/dsh-brand'
-import type { ApiTestingRun } from '../extensions/api-testing/contract.ts'
 
 /** Stable identity for an installed Loom extension. */
 export type LoomExtensionId = Branded<'loom.extension.id'>
@@ -10,27 +9,6 @@ export type LoomTaskId = Branded<'loom.task.id'>
 
 /** Stable identity for a DSH session bound to a Loom task. */
 export type LoomSessionId = Branded<'loom.session.id'>
-
-/** Input for the owner-only real-runtime extension smoke endpoint. */
-export interface ExtensionSmokeRequest {
-  readonly sessionId: string
-  readonly taskId: string
-  readonly caseName: string
-  readonly profile: {
-    readonly enabled: boolean
-    readonly config: {
-      readonly provider: 'fake'
-      readonly autoComplete?: boolean | undefined
-    }
-  }
-}
-
-/** Result returned by the owner-only real-runtime extension smoke endpoint. */
-export interface ExtensionSmokeResult {
-  readonly create: ApiTestingRun
-  readonly get: ApiTestingRun
-  readonly bindingReleased: boolean
-}
 
 /** Profile-owned extension settings, including provider configuration. */
 export interface LoomExtensionProfileConfig<ProviderConfig> {

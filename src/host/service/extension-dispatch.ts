@@ -6,7 +6,7 @@
  * availability policy by choosing a different entry point.
  */
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
-import type { LoomExtensionHost, LoomExtensionId, LoomSessionId, LoomTaskId } from '../../api/extensions.ts'
+import type { LoomExtensionHost, LoomExtensionId, LoomExtensionTaskConfig, LoomSessionId, LoomTaskId } from '../../api/extensions.ts'
 
 /**
  * Session→Task facts the dispatcher reads from the catalog.
@@ -19,9 +19,16 @@ export interface ExtensionBindingLookup {
   findSessionTask(sessionId: Branded<'SessionId'>): { readonly taskId: string } | undefined
 }
 
+type ExtensionOverrides = Readonly<Record<string, LoomExtensionTaskConfig>>
+
 /** Host-side dependencies one dispatcher instance uses. */
 export interface ExtensionDispatchDependencies {
   readonly extensionHost: LoomExtensionHost
+  /** Read current catalog overrides only after verifying the Session binding. */
+  readonly policySnapshot: () => {
+    readonly tasks: readonly { readonly id: string; readonly extensions?: ExtensionOverrides | undefined }[]
+    readonly extensions?: ExtensionOverrides | undefined
+  }
   readonly bindings: ExtensionBindingLookup
   /** Session ids that already hold a live host binding. */
   readonly liveBindings: ReadonlyMap<string, () => void>
@@ -34,7 +41,6 @@ export interface ExtensionDispatchRequest {
   readonly extensionId: string
   readonly method: string
   readonly input: unknown
-  readonly enabled?: boolean | undefined
 }
 
 /** One call authorized only by the Session's own trusted binding. */
@@ -43,7 +49,6 @@ export interface ExtensionSessionDispatchRequest {
   readonly extensionId: string
   readonly method: string
   readonly input: unknown
-  readonly enabled?: boolean | undefined
 }
 
 /** A catalog-trusted Session must still be bound; an unbound one is not authorized. */
@@ -71,6 +76,10 @@ async function dispatchBound(
   taskId: string,
   request: ExtensionSessionDispatchRequest,
 ): Promise<unknown> {
+  const snapshot = deps.policySnapshot()
+  const task = snapshot.tasks.find(entry => entry.id === taskId)
+  if (task === undefined) throw new ExtensionDispatchError()
+  const enabled = task.extensions?.[request.extensionId]?.enabled ?? snapshot.extensions?.[request.extensionId]?.enabled
   // A catalog-trusted Session that is not live yet has no host binding; bind it for this call only.
   const transientBinding = deps.liveBindings.has(sessionId)
     ? undefined
@@ -85,7 +94,7 @@ async function dispatchBound(
       extensionId: brandString<LoomExtensionId>(request.extensionId),
       method: request.method,
       input: request.input,
-      enabled: request.enabled,
+      enabled,
     })
   } finally {
     transientBinding?.()

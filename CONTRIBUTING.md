@@ -45,8 +45,9 @@ changes. It builds and stages a separate profile, starts DSH on port 3090,
 checks authentication, renders Workloom in headless Chrome when a Chromium
 binary is available, and opens/closes the New menu. It never touches the
 developer's 3080 or 3099 instances. Set `CHROME_PATH` when Chromium is not at
-the default cache path; set `SMOKE_TEMPLATE_HOME` when the verify profile does
-not live in `../.verify-dsh/home`.
+the default cache path. Use `SMOKE_PORT` and `SMOKE_CDP_PORT` for free ports,
+and `SMOKE_HOME` for the parent directory of per-run profiles and logs. No
+existing profile is used as a template.
 
 ## Generated artifacts
 

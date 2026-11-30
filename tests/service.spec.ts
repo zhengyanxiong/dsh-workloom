@@ -11,6 +11,7 @@ import { join, resolve, sep } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import Schema from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-typert-protocol'
+import * as fixture from './fixtures/api-testing/plugin.ts'
 import Loom from '../src/index.ts'
 import { createCatalog } from '../src/host/catalog.ts'
 
@@ -46,45 +47,30 @@ it('executes the api-testing extension through the real Host gateway', async () 
   const task = await call('createTask', { request: { versionId: version.id, title: 'Extension smoke' } }) as { id: string }
   const workspace = await call('prepareWorkspace', { request: { path: join(dir, 'ws'), versionId: version.id, lockId: lock.id, branches: { web: 'loom/v1/web-test0001' } } }) as { id: string }
   await call('startAttempt', { request: { taskId: task.id, workspaceId: workspace.id } })
-  await expect(call('extensionSmoke', { request: {
-    sessionId: 'untrusted-session', taskId: task.id, caseName: 'untrusted',
-    profile: { enabled: true, config: { provider: 'fake' } },
-  } })).rejects.toThrow('extension_binding_required')
-  await call('attachSession', { request: { taskId: task.id, sessionId: 'runtime-session-queued' } })
-  await call('attachSession', { request: { taskId: task.id, sessionId: 'runtime-session-passed' } })
+  const extension = ctx.plugin(fixture)
+  await extension
+  const request = { sessionId: 'runtime-session', taskId: task.id, extensionId: 'api-testing', method: 'api-testing.create-run', input: JSON.stringify({ caseName: 'runtime' }) }
+  await expect(call('callExtension', { request })).rejects.toThrow('extension_binding_required')
+  await call('attachSession', { request: { taskId: task.id, sessionId: request.sessionId } })
   const guest = new Peer(ctx, { principal: { kind: 'loomGuest' } })
   ctx.remoteAccess.registerPolicy('loomGuest', {
-    bindings: () => [{ resource: { kind: 'global' }, role: { name: 'test', resource: 'global', actions: ['loom/extensionSmoke'] } }],
+    bindings: () => [{ resource: { kind: 'global' }, role: { name: 'test', resource: 'global', actions: ['loom/callExtension'] } }],
   })
   try {
-    await expect(ctx.typertGateway.invoke({ namespace: 'loom', method: 'extensionSmoke', peer: guest, args: { request: {
-      sessionId: 'runtime-session-queued', taskId: task.id, caseName: 'guest',
-      profile: { enabled: true, config: { provider: 'fake' } },
-    } } })).rejects.toThrow('owner_required')
+    await expect(ctx.typertGateway.invoke({ namespace: 'loom', method: 'callExtension', peer: guest, args: { request } })).rejects.toThrow('owner_required')
   } finally {
     await guest.dispose()
   }
-  await call('snapshot')
-  const bindingSnapshot = await call('snapshot') as { tasks: { id: string; attempts: { sessionIds: string[]; workspaceId: string }[] }[] }
-  expect(bindingSnapshot.tasks).toEqual(expect.arrayContaining([expect.objectContaining({ id: task.id, attempts: expect.arrayContaining([expect.objectContaining({ sessionIds: expect.arrayContaining(['runtime-session-queued']) })]) })]))
-  const queued = await call('extensionSmoke', {
-    request: {
-      sessionId: 'runtime-session-queued',
-       taskId: task.id,
-      caseName: 'runtime-queued',
-      profile: { enabled: true, config: { provider: 'fake', autoComplete: false } },
-    },
-  }) as { create: { status: string }; get: { status: string }; bindingReleased: boolean }
-  expect(queued).toMatchObject({ create: { status: 'queued' }, get: { status: 'queued' }, bindingReleased: true })
-  const passed = await call('extensionSmoke', {
-    request: {
-      sessionId: 'runtime-session-passed',
-      taskId: task.id,
-      caseName: 'runtime-passed',
-      profile: { enabled: true, config: { provider: 'fake', autoComplete: true } },
-    },
-  }) as { create: { status: string }; get: { status: string }; bindingReleased: boolean }
-  expect(passed).toMatchObject({ create: { status: 'passed' }, get: { status: 'passed' }, bindingReleased: true })
+  await expect(call('callExtension', { request })).rejects.toThrow('extension_disabled')
+  await call('setExtensionEnabled', { request: { taskId: task.id, extensionId: request.extensionId, enabled: true } })
+  const created = await call('callExtension', { request })
+  if (typeof created !== 'object' || created === null || !('value' in created) || typeof created.value !== 'string') throw new Error('missing payload')
+  const run: unknown = JSON.parse(created.value)
+  if (typeof run !== 'object' || run === null || !('runId' in run) || typeof run.runId !== 'string') throw new Error('missing run ID')
+  expect(run).toMatchObject({ status: 'queued', caseName: 'runtime' })
+  expect(await call('callExtension', { request: { ...request, method: 'api-testing.get-run', input: JSON.stringify({ runId: run.runId }) } })).toEqual(created)
+  await extension.dispose()
+  expect(await call('extensions')).toEqual([])
 })
 it('creates durable catalog records through the real gateway', async () => {
   const { call } = await setup()

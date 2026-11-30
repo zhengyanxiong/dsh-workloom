@@ -36,7 +36,7 @@ await cp(join(import.meta.dirname, '..', 'locale'), join(target, 'locale'), { re
 await cp(join(import.meta.dirname, '..', 'icon.svg'), join(target, 'icon.svg'))
 await cp(join(import.meta.dirname, '..', 'cordis.patch.yml'), join(target, 'cordis.patch.yml'))
 await cp(join(import.meta.dirname, '..', 'src', 'types.ts'), join(target, 'src', 'types.ts'))
-const publicDirectories = ['api', 'domain', 'shared', 'extensions']
+const publicDirectories = ['api', 'domain', 'shared']
 for (const directory of publicDirectories) {
   const source = join(import.meta.dirname, '..', 'src', directory)
   await cp(source, join(target, 'src', directory), { recursive: true }).catch(error => {

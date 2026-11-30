@@ -84,28 +84,13 @@ dsh plugin --profile web add file:/path/to/dsh-workloom-0.3.6.tgz
 
 ## Capability Layer runtime smoke
 
-Workloom 的 `api-testing` Extension 默认关闭；它只会在 Task policy 显式启用后暴露受控的
-`create-run` / `get-run` API。fake provider 不访问网络：`autoComplete: false` 返回
-`queued`，`autoComplete: true` 返回 `passed`。诊断 Remote 还要求 Session 已在 Loom
-catalog 中通过 Task attempt 建立 trusted binding。
+`pnpm run smoke` 在全新隔离 Profile 中独立加载 `tests/fixtures/api-testing/plugin.ts`。
+生产包不包含模拟 Provider 或专用诊断 Remote。fixture 通过 `registerExtension` 注册，
+脚本通过 `loom/extensions` 发现它，在任务上启用后用 `loom/callExtension` 创建、读取假 run，
+并验证错误绑定和禁用策略。非 Owner 拒绝和插件卸载由真实 Gateway 集成测试覆盖。
 
-在开发 checkout 中运行完整验证（使用隔离 Loom Profile 和端口 `3090`）：
-
-```bash
-pnpm run typecheck
-pnpm test
-pnpm run build
-pnpm run smoke
-```
-
-`pnpm run smoke` 会启动独立 Profile，用真实 Loom Remote 创建 Project、Version、Lock、
-Task、Workspace 和 Attempt，并用 `attachSession` 关联两个测试 Session ID，不预置 catalog。
-脚本调用 `loom/extensionSmoke`，断言 `create/get` 状态、run ID 一致性、Task mismatch 拒绝，
-并从 Host 日志验证两次激活、注销和 Session 解绑。日志写入 `.smoke-3090.log`；脚本结束时
-会停止隔离 Host。不要把诊断 Remote 当作业务 API 使用。
-
-当前 Web Runtime 只签发 Owner Peer。`extensionSmoke` 对非 Owner 返回 `owner_required` 的
-行为由 Host Gateway 集成测试覆盖，不算作 `3090` HTTP 验证；HTTP `401` 仅代表未认证。
+`SMOKE_PORT` 可指定空闲端口；已占用的端口会导致验证退出，不会停止现有服务。
+`SMOKE_HOME` 指定临时目录的父目录，每次生成独立子目录和 `host.log`，不复用已有 Profile。
 
 `loom/extensions` 是只读观察入口，同样要求 Owner：返回每个已注册扩展的 `extensionId`、
 `defaultEnabled`、是否已激活，以及激活后持有的受控方法与能力。注册只存在于 Host 进程内，
@@ -117,15 +102,14 @@ Task、Workspace 和 Attempt，并用 `attachSession` 关联两个测试 Session
 不转发 `config`，Loom 使用注册时保存的那份，调用方因此无法改写连接目标。
 
 `loom/callExtension` 是 Owner 派发入口：校验 Session→Task 可信绑定，按 Loom 的可用性决策解析
-策略，再调用受控方法。它不接收 `config`，只接受可选 `enabled`。扩展载荷用 JSON 字符串跨线传输
+策略，再调用受控方法。它不接收 `config`，也不接受调用方指定的 `enabled`。扩展载荷用 JSON 字符串跨线传输
 （`input` 与返回值 `value`），因为受控方法的输入类型由扩展自己定义；解析失败返回
 `extension_input_invalid`，扩展宿主拒绝时返回 `extension_call_failed`。catalog 认可但尚未在
 进程内运行的 Session 没有宿主绑定，该入口只在此次调用期间临时绑定并在结束时释放。
 
-这条 smoke 验证的是 Loom Extension 接线和受控 API 生命周期，不是真实外部 API 服务：当前
-`api-testing` 由 `apiTestingExtension` 加载 `createFakeApiTestingProvider()`，provider 只在
-Host 进程内运行且不访问网络。真实 provider、凭据和外部 API 请求不属于当前实现。
+真实 provider、凭据和外部 API 请求不属于这项隔离 smoke 验证。
 
+## 基本使用步骤
 
 1. **新建项目**：填写项目名，添加一个或多个本地 Git 仓库；仓库使用绝对路径，工作区相对目录不能重叠。
 2. **新建版本**：为每个仓库填写分支、标签或 commit。Workloom 不会自动 fetch，ref 必须已经在本地存在。

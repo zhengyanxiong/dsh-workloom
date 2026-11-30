@@ -1,7 +1,7 @@
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { expect, it } from 'vitest'
 import { createLoomExtensionHost } from '../../../src/host/extension-host.ts'
-import { apiTestingExtension } from '../../../src/extensions/api-testing/definition.ts'
+import { apiTestingExtension } from '../../fixtures/api-testing/definition.ts'
 import type { LoomExtensionId, LoomSessionId, LoomTaskId } from '../../../src/api/extensions.ts'
 
 const extensionId = brandString<LoomExtensionId>('api-testing')

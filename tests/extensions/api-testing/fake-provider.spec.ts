@@ -1,13 +1,13 @@
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { expect, expectTypeOf, it } from 'vitest'
-import { createFakeApiTestingProvider } from '../../../src/extensions/api-testing/fake-provider.ts'
+import { createFakeApiTestingProvider } from '../../fixtures/api-testing/fake-provider.ts'
 import {
   ApiTestingProviderError,
   type ApiTestingProvider,
   type ApiTestingRun,
   type ApiTestingRunId,
   type CreateApiTestingRunInput,
-} from '../../../src/extensions/api-testing/contract.ts'
+} from '../../fixtures/api-testing/contract.ts'
 
 const runId = brandString<ApiTestingRunId>('run-1')
 

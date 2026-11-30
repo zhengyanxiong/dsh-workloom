@@ -17,10 +17,9 @@ import { ExecutionOwnership } from './service/execution-runtime.ts'
 import { registerAgentTools } from './service/agent-tools.ts'
 import { RemoteOperations } from './service/remote-operations.ts'
 import '../api/remote-events.ts'
-import { ExtensionOperations } from './service/extension-operations.ts'
 import { createLoomExtensionHost, ExtensionHostError } from './extension-host.ts'
 import { dispatchExtension, dispatchExtensionForSession, ExtensionDispatchError, type ExtensionDispatchDependencies } from './service/extension-dispatch.ts'
-import type { CallExtensionRequest, CallExtensionResult, ExtensionSmokeRequest, ExtensionSmokeResult, LoomExtensionDefinition, LoomExtensionHost, LoomExtensionInfo, LoomSessionId, LoomTaskId, SetExtensionEnabledRequest } from '../api/extensions.ts'
+import type { CallExtensionRequest, CallExtensionResult, LoomExtensionDefinition, LoomExtensionHost, LoomExtensionInfo, LoomSessionId, LoomTaskId, SetExtensionEnabledRequest } from '../api/extensions.ts'
 export type { ContextConfig, Config } from './service/config.ts'
 import type {
   AttachSessionRequest, CatalogSnapshot, CreateTaskRequest, CreateVersionRequest, GenerateLockRequest,
@@ -84,7 +83,6 @@ export default class LoomService extends TypertRemoteService {
   private readonly operations: RemoteOperations
   private readonly workflowMonitor = new WorkflowMonitor()
   private readonly extensionHost: LoomExtensionHost
-  private readonly extensionOperations: ExtensionOperations
   private readonly extensionSessionBindings = new Map<string, () => void>()
 
   constructor(ctx: Context, config: Config) {
@@ -116,7 +114,6 @@ export default class LoomService extends TypertRemoteService {
         error: event => this.ctx.logger.error(`loom.extension ${JSON.stringify(event)}`),
       },
     })
-    this.extensionOperations = new ExtensionOperations(this.extensionHost, this.versionContext)
     mkdirSync(dirname(admitted.catalogFile), { recursive: true })
     mkdirSync(this.workspacesDir, { recursive: true })
     this.catalog = createCatalog(admitted.catalogFile, resolveCommit, resolveCommitTime)
@@ -241,7 +238,7 @@ export default class LoomService extends TypertRemoteService {
       () => this.refreshSnapshot(catalog),
       sessionId => this.execution.takeoverForAgent(sessionId),
       async request => {
-        const value = await dispatchExtensionForSession(this.extensionDispatch, request)
+        const value = await dispatchExtensionForSession(this.extensionDispatch(catalog), request)
         this.ctx.emit('loom/extension-called', request.sessionId, request.extensionId, request.method)
         return value
       },
@@ -249,8 +246,11 @@ export default class LoomService extends TypertRemoteService {
   }
 
   /** Host, catalog bindings and live bindings in the shape the dispatcher expects. */
-  private get extensionDispatch(): ExtensionDispatchDependencies {
-    return { extensionHost: this.extensionHost, bindings: this.versionContext, liveBindings: this.extensionSessionBindings }
+  private extensionDispatch(catalog: Catalog): ExtensionDispatchDependencies {
+    return {
+      extensionHost: this.extensionHost, bindings: this.versionContext, liveBindings: this.extensionSessionBindings,
+      policySnapshot: () => catalog.snapshot(),
+    }
   }
 
   private run<T>(operation: (catalog: Catalog) => T | Promise<T>): Promise<T> {
@@ -285,13 +285,6 @@ export default class LoomService extends TypertRemoteService {
     return this.extensionHost.register(definition)
   }
 
-  @Remote
-  async extensionSmoke(request: ExtensionSmokeRequest): Promise<ExtensionSmokeResult> {
-    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
-    if (this.closed) throw serviceError('loom_disposed')
-    return this.extensionOperations.extensionSmoke(request)
-  }
-
   /**
    * List every registered Loom extension and the contributions it currently holds.
    *
@@ -323,15 +316,8 @@ export default class LoomService extends TypertRemoteService {
         throw serviceError('extension_input_invalid')
       }
     })()
-    // Availability is Loom state, never a caller claim: a task entry wins over
-    // the catalog entry, and both win over the registered default.
-    const snapshot = (await this.catalog).snapshot()
-    const taskEntry = snapshot.tasks.find(task => task.id === request.taskId)
-    const taskEnabled = taskEntry?.extensions?.[request.extensionId]?.enabled
-    const catalogEnabled = snapshot.extensions?.[request.extensionId]?.enabled
-    const enabled = taskEnabled ?? catalogEnabled
     try {
-      const value = await dispatchExtension(this.extensionDispatch, { ...request, input, enabled })
+      const value = await dispatchExtension(this.extensionDispatch(await this.catalog), { ...request, input })
       this.ctx.emit('loom/extension-called', request.sessionId, request.extensionId, request.method)
       return { value: JSON.stringify(value ?? null) }
     } catch (error) {

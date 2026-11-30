@@ -10,6 +10,14 @@ const block = (source: string, name: string): string => {
   return source.slice(start, source.indexOf('}))', start))
 }
 
+it('publishes generic extension dispatch without fixture-specific APIs', () => {
+  for (const name of ['typert.host.js', 'typert.remote-client.js', 'typert.remote-client.d.ts']) {
+    const source = artifact(name)
+    expect(source).toContain('callExtension')
+    expect(source).not.toMatch(/extensionSmoke|ExtensionSmoke|ApiTestingRun/u)
+  }
+})
+
 it('keeps per-task Agent preset fields in the generated Typert schemas', () => {
   for (const name of ['typert.host.js', 'typert.remote-client.js']) {
     const source = artifact(name)

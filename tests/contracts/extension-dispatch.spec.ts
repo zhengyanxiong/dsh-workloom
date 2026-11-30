@@ -71,7 +71,8 @@ function fixture(options: { readonly live?: boolean } = {}): Fixture {
   }
   const liveBindings = new Map<string, () => void>()
   if (options.live !== false) liveBindings.set(sessionId, host.bindSession({ sessionId, taskId }))
-  return { host, deps: { extensionHost: host, bindings, liveBindings } }
+  const policySnapshot = () => ({ tasks: [{ id: taskId }], extensions: { [extensionId]: { enabled: true } } })
+  return { host, deps: { extensionHost: host, bindings, liveBindings, policySnapshot } }
 }
 
 /** Capture the rejection instead of matching a message, so the code itself is asserted. */
@@ -93,8 +94,8 @@ function expectCode(error: unknown, code: string): void {
   throw new Error(`unexpected failure: ${String(error)}`)
 }
 
-const call = { sessionId, extensionId, method: echoApi.method, input: { query: 'ok' }, enabled: true }
-const sessionCall = { sessionId, extensionId, method: echoApi.method, input: { query: 'ok' }, enabled: true }
+const call = { sessionId, extensionId, method: echoApi.method, input: { query: 'ok' } }
+const sessionCall = call
 
 describe('extension dispatch', () => {
   it('invokes the registered method for the trusted Session and Task pair', async () => {
@@ -125,9 +126,38 @@ describe('extension dispatch', () => {
 
   it('does not let the Session-scoped path bypass the availability policy', async () => {
     const { deps } = fixture()
-    const error = await rejectionOf(dispatchExtensionForSession(deps, { ...sessionCall, enabled: undefined }))
+    const request = { ...sessionCall, enabled: true }
+    const error = await rejectionOf(dispatchExtensionForSession({ ...deps, policySnapshot: () => ({ tasks: [{ id: taskId }] }) }, request))
     expect(error).toBeInstanceOf(ExtensionHostError)
     expectCode(error, 'extension_disabled')
+  })
+
+  it.each(['Remote', 'Agent'] as const)('%s resolves current task, catalog, then registered default', async entry => {
+    const { deps } = fixture()
+    const policy = (enabled: boolean) => ({ [extensionId]: { enabled } })
+    let taskEnabled: boolean | undefined
+    let globalEnabled: boolean | undefined
+    const dispatch = {
+      ...deps,
+      policySnapshot: () => ({
+        tasks: [{ id: taskId, extensions: taskEnabled === undefined ? {} : policy(taskEnabled) }],
+        extensions: globalEnabled === undefined ? {} : policy(globalEnabled),
+      }),
+    }
+    const request = { sessionId, extensionId, method: echoApi.method, input: { query: 'ok' } }
+    const invoke = () => entry === 'Remote'
+      ? dispatchExtension(dispatch, { ...request, taskId })
+      : dispatchExtensionForSession(dispatch, request)
+    await expect(invoke()).rejects.toMatchObject({ code: 'extension_disabled' })
+    globalEnabled = true
+    await expect(invoke()).resolves.toEqual({ ok: true })
+    taskEnabled = false
+    await expect(invoke()).rejects.toMatchObject({ code: 'extension_disabled' })
+    globalEnabled = false
+    taskEnabled = true
+    await expect(invoke()).resolves.toEqual({ ok: true })
+    taskEnabled = undefined
+    await expect(invoke()).rejects.toMatchObject({ code: 'extension_disabled' })
   })
 
   it('keeps the extension code and message for the caller', async () => {
