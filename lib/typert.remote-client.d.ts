@@ -4,7 +4,7 @@ import type {
   TypertRemoteInfo,
   TypertRemoteMethod,
 } from '@deepseek-ai/dsh-typert-protocol'
-import type { AttachSessionRequest, CatalogSnapshot, CleanupWorkspaceRequest, CommitWorkspaceRequest, CreateTaskRequest, CreateVersionRequest, DeleteProjectRequest, DeleteTaskRequest, DeleteVersionRequest, DeleteWorkspaceRequest, ExecutionRequest, ExecutionState, ForgetTemporarySessionRequest, GenerateLockRequest, InspectWorkspaceRequest, Lock, PrepareWorkspaceRequest, ProjectConfig, ProjectRecord, RegisterTemporarySessionRequest, RegisterWorkspaceRequest, ReleaseExecutionRequest, ReorderExecutionQueueRequest, RepositoryBranchesRequest, StartAttemptRequest, TaskRecord, TemporarySessionRecord, TransitionTaskRequest, UpdateProjectRequest, UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest, VersionRecord, WorkspaceChangesRequest, WorkspaceCommitResult, WorkspaceInspection, WorkspaceRecord, WorkspaceRepositoryChangesRecord, WorkspaceStatusResult, WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest } from 'dsh-workloom/types'
+import type { AttachSessionRequest, CatalogSnapshot, CleanupWorkspaceRequest, CommitWorkspaceRequest, CreateTaskRequest, CreateVersionRequest, DeleteProjectRequest, DeleteTaskRequest, DeleteVersionRequest, DeleteWorkspaceRequest, ExecutionRequest, ExecutionState, ForgetTemporarySessionRequest, GenerateLockRequest, InspectWorkspaceRequest, Lock, PrepareWorkspaceRequest, ProjectConfig, ProjectRecord, RegisterTemporarySessionRequest, RegisterWorkspaceRequest, ReleaseExecutionRequest, ReorderExecutionQueueRequest, RepositoryBranchesRequest, StartAttemptRequest, TaskRecord, TemporarySessionRecord, TransitionTaskRequest, UpdateProjectRequest, UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest, VersionRecord, WorkspaceChangesRequest, WorkspaceCommitResult, WorkspaceInspection, WorkspaceRecord, WorkspaceRepositoryChangesRecord, WorkspaceStatusResult, WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlan, WorkspacePlanRequest } from 'dsh-workloom/types'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface TypertRemoteNamespace$6c6f6f6d {
@@ -23,6 +23,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     forgetTemporarySession: (request: ForgetTemporarySessionRequest) => Promise<RemoteResult<void>>
     generateLock: (request: GenerateLockRequest) => Promise<RemoteResult<Lock>>
     inspectWorkspace: (request: InspectWorkspaceRequest) => Promise<RemoteResult<WorkspaceInspection>>
+    inspectWorkspacePlan: (request: WorkspacePlanRequest) => Promise<RemoteResult<WorkspacePlan>>
     prepareWorkspace: (request: PrepareWorkspaceRequest) => Promise<RemoteResult<WorkspaceRecord>>
     registerTemporarySession: (request: RegisterTemporarySessionRequest) => Promise<RemoteResult<TemporarySessionRecord>>
     registerWorkspace: (request: RegisterWorkspaceRequest) => Promise<RemoteResult<WorkspaceRecord>>
@@ -59,6 +60,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'loom/forgetTemporarySession': (request: ForgetTemporarySessionRequest) => Promise<RemoteResult<void>>
     'loom/generateLock': (request: GenerateLockRequest) => Promise<RemoteResult<Lock>>
     'loom/inspectWorkspace': (request: InspectWorkspaceRequest) => Promise<RemoteResult<WorkspaceInspection>>
+    'loom/inspectWorkspacePlan': (request: WorkspacePlanRequest) => Promise<RemoteResult<WorkspacePlan>>
     'loom/prepareWorkspace': (request: PrepareWorkspaceRequest) => Promise<RemoteResult<WorkspaceRecord>>
     'loom/registerTemporarySession': (request: RegisterTemporarySessionRequest) => Promise<RemoteResult<TemporarySessionRecord>>
     'loom/registerWorkspace': (request: RegisterWorkspaceRequest) => Promise<RemoteResult<WorkspaceRecord>>
@@ -100,6 +102,7 @@ export declare const TYPERT_REMOTE: TypertRemoteInfo<{
   readonly 'loom/forgetTemporarySession': TypertRemoteMethod<{ readonly 'request': ForgetTemporarySessionRequest }, void>
   readonly 'loom/generateLock': TypertRemoteMethod<{ readonly 'request': GenerateLockRequest }, Lock>
   readonly 'loom/inspectWorkspace': TypertRemoteMethod<{ readonly 'request': InspectWorkspaceRequest }, WorkspaceInspection>
+  readonly 'loom/inspectWorkspacePlan': TypertRemoteMethod<{ readonly 'request': WorkspacePlanRequest }, WorkspacePlan>
   readonly 'loom/prepareWorkspace': TypertRemoteMethod<{ readonly 'request': PrepareWorkspaceRequest }, WorkspaceRecord>
   readonly 'loom/registerTemporarySession': TypertRemoteMethod<{ readonly 'request': RegisterTemporarySessionRequest }, TemporarySessionRecord>
   readonly 'loom/registerWorkspace': TypertRemoteMethod<{ readonly 'request': RegisterWorkspaceRequest }, WorkspaceRecord>

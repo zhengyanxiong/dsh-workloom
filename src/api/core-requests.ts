@@ -14,6 +14,21 @@ export interface AutoVersionWorkspaceInput {
   readonly parentPath: string
   readonly name: string
   readonly branchPrefix?: string | undefined
+  /**
+   * Explicit baseline for a workspace added to an existing version; omitted
+   * lets the Host use the version's latest Lock.
+   */
+  readonly lockId?: string | undefined
+  /**
+   * Repository source ids pinned by the selected Lock; the Host derives one
+   * branch per entry. Omitted lets the Host read them from the Lock.
+   */
+  readonly sourceIds?: readonly string[] | undefined
+  /**
+   * Create with only the selected Lock's repositories after the user
+   * explicitly accepted that the workspace will miss version repositories.
+   */
+  readonly allowIncomplete?: boolean | undefined
 }
 /**
  * One existing repository directory mapped into a linked version workspace.

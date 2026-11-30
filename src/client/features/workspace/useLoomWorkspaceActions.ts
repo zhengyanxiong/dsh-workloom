@@ -57,6 +57,20 @@ export interface LoomWorkspaceActions {
   readonly removeVersionWorkspace: (workspaceId: string, deleteFiles?: boolean, confirmPath?: string) => Promise<RemoteResult<void>>
 }
 
+/** Fields accepted when a form creates one auto workspace. */
+export interface AutoWorkspaceDraft {
+  readonly parentPath: string
+  readonly name: string
+  readonly branchPrefix?: string | undefined
+  readonly branchName?: string | undefined
+  /** Baseline Lock shown by the creation form; omitted uses the latest Lock. */
+  readonly lockId?: string | undefined
+  /** Repository ids pinned by that Lock; omitted reads them from the Lock. */
+  readonly sourceIds?: readonly string[] | undefined
+  /** The user confirmed a partial workspace. */
+  readonly allowIncomplete?: boolean | undefined
+}
+
 /** Adapter surface required by the shared reuse workflow. */
 interface ReusePorts {
   readonly cleanupWorkspace: LoomHostPort['cleanupWorkspace']
@@ -84,12 +98,28 @@ export function useLoomWorkspaceActions(input: LoomWorkspaceActionsInput): LoomW
   }
   const prepareAutoWorkspace = async (
     version: VersionRecord,
-    workspace: { readonly parentPath: string; readonly name: string; readonly branchPrefix?: string | undefined; readonly branchName?: string | undefined },
+    workspace: AutoWorkspaceDraft,
   ): Promise<RemoteResult<WorkspaceRecord>> => {
     if (snapshot === undefined) throw new Error(t('state.error'))
-    const lock = snapshot.locks.filter(candidate => candidate.versionId === version.id).at(-1)
-    if (lock === undefined) throw new Error(t('lock.generateFirst'))
-    const result = await (prepareWorkspaceSilent ?? prepareWorkspace)(autoWorkspaceRequest(version.id, lock, workspace))
+    // The creation form sends the Lock it displayed; a caller without one keeps
+    // using the latest Lock so older flows and version creation still work.
+    const latest = snapshot.locks.filter(candidate => candidate.versionId === version.id).at(-1)
+    const lockId = workspace.lockId ?? latest?.id
+    if (lockId === undefined) throw new Error(t('lock.generateFirst'))
+    // Only fall back to the latest Lock when the form did not choose one; a
+    // stale explicit id must reach the Host as workspace_lock_unknown instead
+    // of silently switching the baseline here.
+    const lock = workspace.lockId === undefined ? latest : snapshot.locks.find(candidate => candidate.id === lockId)
+    const sourceIds = workspace.sourceIds ?? lock?.repositories.map(repository => String(repository.sourceId)) ?? []
+    const result = await (prepareWorkspaceSilent ?? prepareWorkspace)(autoWorkspaceRequest(version.id, {
+      parentPath: workspace.parentPath,
+      name: workspace.name,
+      ...(workspace.branchPrefix === undefined ? {} : { branchPrefix: workspace.branchPrefix }),
+      ...(workspace.branchName === undefined ? {} : { branchName: workspace.branchName }),
+      lockId,
+      sourceIds,
+      ...(workspace.allowIncomplete === true ? { allowIncomplete: true } : {}),
+    }))
     if (!result.ok) return result
     if (result.value.preparation?.status === 'failed') {
       const failed = result.value.preparation.repositories.filter(repository => repository.status === 'failed')

@@ -12,6 +12,8 @@ const CATALOG_ERROR_DESCRIPTION: Readonly<Record<string, string>> = {
   invalid_version: 'the version record is invalid',
   invalid_catalog: 'the Loom catalog is corrupt or inconsistent',
   missing_lock: 'the requested Lock does not exist',
+  workspace_lock_unknown: 'the selected Lock does not belong to this version',
+  workspace_lock_incomplete: 'the selected Lock misses repositories this version pins',
   missing_task: 'the requested task does not exist',
   missing_workspace: 'the requested workspace does not exist',
   workspace_mismatch: 'the workspace does not belong to this version or Lock',
@@ -43,7 +45,7 @@ const CATALOG_ERROR_DESCRIPTION: Readonly<Record<string, string>> = {
  */
 export class CatalogError extends Error {
   constructor(
-    readonly code: 'missing_project' | 'missing_version' | 'invalid_version' | 'invalid_catalog' | 'missing_lock' | 'missing_task' | 'missing_workspace' | 'workspace_mismatch' | 'workspace_path_registered' | 'invalid_workspace_path' | 'workspace_busy' | 'workspace_task_running' | 'workspace_branch_failed' | 'workspace_parent_missing' | 'workspace_in_use' | 'workspace_incomplete' | 'invalid_workspace_label' | 'invalid_task' | 'workspace_changes' | 'workspace_cleanup_failed' | 'workspace_cleaned' | 'workspace_unpushed' | 'workspace_not_prepared' | 'execution_not_owned' | 'task_not_active' | 'project_has_versions' | 'version_has_tasks' | 'version_has_workspaces' | 'task_busy' | 'task_workspace_uncleaned',
+    readonly code: 'missing_project' | 'missing_version' | 'invalid_version' | 'invalid_catalog' | 'missing_lock' | 'workspace_lock_unknown' | 'workspace_lock_incomplete' | 'missing_task' | 'missing_workspace' | 'workspace_mismatch' | 'workspace_path_registered' | 'invalid_workspace_path' | 'workspace_busy' | 'workspace_task_running' | 'workspace_branch_failed' | 'workspace_parent_missing' | 'workspace_in_use' | 'workspace_incomplete' | 'invalid_workspace_label' | 'invalid_task' | 'workspace_changes' | 'workspace_cleanup_failed' | 'workspace_cleaned' | 'workspace_unpushed' | 'workspace_not_prepared' | 'execution_not_owned' | 'task_not_active' | 'project_has_versions' | 'version_has_tasks' | 'version_has_workspaces' | 'task_busy' | 'task_workspace_uncleaned',
     /**
      * Optional concrete diagnostic naming the task, owner or step that blocked the operation.
      */

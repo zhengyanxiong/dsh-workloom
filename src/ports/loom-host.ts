@@ -20,7 +20,7 @@ import type {
   TransitionTaskRequest, UpdateProjectRequest, UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest,
   VersionRecord, WorkspaceChangesRequest, WorkspaceCommitResult, WorkspaceInspection, WorkspaceRecord,
   WorkspaceRepositoryChangesRecord, WorkspaceStatusResult, InspectWorkspaceRequest, DeleteWorkspaceRequest,
-  WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest,
+  WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlan, WorkspacePlanRequest,
 } from '../api/index.ts'
 import type { AgentPresetOption } from '../api/agent.ts'
 import type { LoomJobsFace } from './loom-jobs.ts'
@@ -62,6 +62,8 @@ export interface LoomHostPort {
   deleteTask(request: DeleteTaskRequest): Promise<RemoteResult<void>>
   generateLock(request: GenerateLockRequest): Promise<RemoteResult<Lock>>
   prepareWorkspace(request: PrepareWorkspaceRequest): Promise<RemoteResult<WorkspaceRecord>>
+  /** Read candidate Locks, their repository coverage and existing workspace drift. */
+  inspectWorkspacePlan(request: WorkspacePlanRequest): Promise<RemoteResult<WorkspacePlan>>
   /**
    * Preparation used for inline add-workspace failures; must not emit a toast.
    */

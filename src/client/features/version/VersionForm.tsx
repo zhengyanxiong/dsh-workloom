@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, IconChevronLeftOutlineRegular, IconFolderOpenRegular, IconInfoOutlineRegular, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { CreateVersionRequest, ProjectRecord, SourceConfig, VersionRecord, VersionWorkspaceInput, WorkspaceRecord, UpdateVersionRequest, RepositoryBranches, RepositoryBranchesRequest } from 'dsh-workloom/types'
+import type { CreateVersionRequest, GenerateLockRequest, Lock, ProjectRecord, SourceConfig, VersionRecord, VersionWorkspaceInput, WorkspacePlan, WorkspacePlanRequest, WorkspaceRecord, UpdateVersionRequest, RepositoryBranches, RepositoryBranchesRequest } from 'dsh-workloom/types'
 import { autoWorkspaceRepositoryPath } from '../../../domain/workspace.ts'
 import { VERSION_DESCRIPTION_MAX_CHARS } from '../../../shared/version-context.ts'
 import { COLORS } from '../../ui/tokens.ts'
@@ -15,6 +15,7 @@ import { versionRequest, workspaceDraftInput, type WorkspaceDraft } from '../for
 import { Translate } from '../forms/types.ts'
 import { BranchPicker } from '../forms/fields.tsx'
 import { ReuseWorkspacePicker, type ReuseWorkspaceOption } from './ReuseWorkspacePicker.tsx'
+import { WorkspaceLockPanel, type WorkspaceLockSelection } from '../workspace/WorkspaceLockPanel.tsx'
 
 interface VersionFormProps {
   t: Translate
@@ -41,6 +42,10 @@ interface VersionFormProps {
   cleanupWorkspace?: (workspaceId: string) => Promise<RemoteResult<void>>
   otherWorkspaces?: readonly { readonly id: string; readonly label?: string | undefined; readonly rootPath?: string | undefined; readonly path: string; readonly mode?: string | undefined; readonly versionId: string; readonly versionName: string }[] | undefined
   onWorkspaceAdded?: () => void
+  /** Read candidate Locks and their coverage when adding a workspace to a saved version. */
+  readonly inspectWorkspacePlan?: ((request: WorkspacePlanRequest) => Promise<RemoteResult<WorkspacePlan>>) | undefined
+  /** Generate a new Lock from the add-workspace form. */
+  readonly generateLock?: ((request: GenerateLockRequest) => Promise<RemoteResult<Lock>>) | undefined
   version?: VersionRecord
   onCreated(version: VersionRecord): void
   open?: boolean
@@ -61,7 +66,7 @@ const VERSION_STEPS: readonly { readonly key: VersionStep; readonly label: LoomK
 ]
 
 /** One workspace draft created together with a version. */
-export function VersionForm({ t, project, listBranches, pickDirectory, boundWorkspaces, otherWorkspaces, reuseCandidates, reuseUnavailable, reuseWorkspace, createReusingWorkspace, create, update, version, onCreated, addWorkspace, renameWorkspace, deleteWorkspace, cleanupWorkspace, onWorkspaceAdded, open: controlledOpen, onOpenChange, onBusyChange, onStepChange }: VersionFormProps) {
+export function VersionForm({ t, project, listBranches, pickDirectory, boundWorkspaces, otherWorkspaces, reuseCandidates, reuseUnavailable, reuseWorkspace, createReusingWorkspace, inspectWorkspacePlan, generateLock, create, update, version, onCreated, addWorkspace, renameWorkspace, deleteWorkspace, cleanupWorkspace, onWorkspaceAdded, open: controlledOpen, onOpenChange, onBusyChange, onStepChange }: VersionFormProps) {
   const editing = version !== undefined
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
@@ -89,6 +94,7 @@ export function VersionForm({ t, project, listBranches, pickDirectory, boundWork
   const [workspaceSourceId, setWorkspaceSourceId] = useState('')
   const [reuseWorkspaceId, setReuseWorkspaceId] = useState('')
   const [reuseFailure, setReuseFailure] = useState<string>()
+  const [lockSelection, setLockSelection] = useState<WorkspaceLockSelection>()
   const [pendingWorkspaceCleanup, setPendingWorkspaceCleanup] = useState<string>()
   const workspaceErrorRef = useRef<HTMLParagraphElement>(null)
   if (!open) return editing ? null : <Button variant="outline" icon={<IconPlusOutlineRegular />} onClick={() => setOpen(true)}>{t('version.new')}</Button>
@@ -108,6 +114,10 @@ export function VersionForm({ t, project, listBranches, pickDirectory, boundWork
   const eligibleReuseCandidates = (reuseCandidates ?? []).filter(candidate => candidate.sourceIds === undefined
     || selectedSources.every(source => candidate.sourceIds!.includes(source.id)))
   const workspaces = workspaceInput === undefined ? [] : [workspaceInput]
+  // Adding a workspace to a saved version shows the Lock it will use; the
+  // initial version wizard has no Lock yet because saving creates one.
+  const lockPanelActive = version !== undefined && inspectWorkspacePlan !== undefined && generateLock !== undefined
+  const lockBlocked = lockPanelActive && (lockSelection === undefined || (!lockSelection.complete && !lockSelection.allowIncomplete))
   const request = versionRequest(project, name, refs, description, workspaces, selectedSubProjects)
   const stepIndex = VERSION_STEPS.findIndex(candidate => candidate.key === step)
   const nameReady = name.trim() !== '' && !descriptionTooLong
@@ -174,7 +184,12 @@ export function VersionForm({ t, project, listBranches, pickDirectory, boundWork
     if (addWorkspace === undefined || workspaceInput === undefined) return
     setAddingWorkspace(true); setWorkspaceFailure(undefined)
     try {
-      const result = await addWorkspace(workspaceInput)
+      // The selected Lock travels with the add request; the Host re-checks that
+      // it covers every repository this version pins.
+      const input = lockSelection !== undefined && workspaceInput.mode === 'auto'
+        ? { ...workspaceInput, lockId: lockSelection.lockId, sourceIds: lockSelection.sourceIds, allowIncomplete: lockSelection.allowIncomplete }
+        : workspaceInput
+      const result = await addWorkspace(input)
       if (!result.ok) { setWorkspaceFailure(result.error.message); return }
       setShowAddWorkspace(false); onWorkspaceAdded?.()
     } catch (error) {
@@ -341,9 +356,9 @@ export function VersionForm({ t, project, listBranches, pickDirectory, boundWork
               {workspaceFailure !== workspaceFailureLabel && <code style={{ ...mono, color: COLORS.faint, overflowWrap: 'anywhere' }}>{workspaceFailure}</code>}
             </div>}
             <div style={{ display: 'flex', gap: 4, padding: 3, background: COLORS.panel2, border: `0.5px solid ${COLORS.border}`, borderRadius: 7, marginBottom: 2 }}>
-              <Button type="button" variant={workspaceSourceMode === 'new' ? 'primary' : 'ghost'} style={{ flex: 1 }} onClick={() => setWorkspaceSourceMode('new')}>{t('version.workspaceNew')}</Button>
-              <Button type="button" variant={workspaceSourceMode === 'copy' ? 'primary' : 'ghost'} style={{ flex: 1 }} disabled={(otherWorkspaces ?? []).length === 0} onClick={() => setWorkspaceSourceMode('copy')}>{t('version.workspaceFromVersion')}</Button>
-              <Button type="button" variant={workspaceSourceMode === 'reuse' ? 'primary' : 'ghost'} style={{ flex: 1 }} disabled={reuseWorkspace === undefined || (reuseCandidates ?? []).length === 0} onClick={() => { setWorkspaceSourceMode('reuse'); setReuseFailure(undefined) }}>{t('version.workspaceReuse')}</Button>
+              <Button type="button" variant={workspaceSourceMode === 'new' ? 'primary' : 'ghost'} style={{ flex: 1 }} onClick={() => { setWorkspaceSourceMode('new'); setLockSelection(undefined) }}>{t('version.workspaceNew')}</Button>
+              <Button type="button" variant={workspaceSourceMode === 'copy' ? 'primary' : 'ghost'} style={{ flex: 1 }} disabled={(otherWorkspaces ?? []).length === 0} onClick={() => { setWorkspaceSourceMode('copy'); setLockSelection(undefined) }}>{t('version.workspaceFromVersion')}</Button>
+              <Button type="button" variant={workspaceSourceMode === 'reuse' ? 'primary' : 'ghost'} style={{ flex: 1 }} disabled={reuseWorkspace === undefined || (reuseCandidates ?? []).length === 0} onClick={() => { setWorkspaceSourceMode('reuse'); setReuseFailure(undefined); setLockSelection(undefined) }}>{t('version.workspaceReuse')}</Button>
             </div>
             {workspaceSourceMode === 'reuse' && (reuseCandidates ?? []).length === 0 && <p style={hint}>{t('version.workspaceReuseEmpty')}</p>}
             {workspaceSourceMode === 'copy' && <label style={field}><span style={fieldLabel}>{t('version.workspaceSource')}</span>
@@ -359,6 +374,16 @@ export function VersionForm({ t, project, listBranches, pickDirectory, boundWork
             {workspaceSourceMode === 'reuse'
               ? <ReuseWorkspacePicker t={t} options={reuseCandidates ?? []} value={reuseWorkspaceId} onChange={value => { setReuseWorkspaceId(value); setReuseFailure(undefined) }} failure={reuseFailure} />
               : <>
+            {version !== undefined && inspectWorkspacePlan !== undefined && generateLock !== undefined && <WorkspaceLockPanel
+              key={workspaceSourceMode}
+              t={t}
+              version={version}
+              project={project}
+              inspect={inspectWorkspacePlan}
+              generateLock={generateLock}
+              onSelectionChange={setLockSelection}
+              onLockGenerated={() => onWorkspaceAdded?.()}
+            />}
             <label style={field}><span style={fieldLabel}>{t('version.workspaceParentPath')}</span>
               <div style={{ display: 'flex', gap: 6 }}>
                 <input aria-label={t('version.workspaceParentPath')} placeholder="/home/me/work" value={workspace.parentPath} onChange={event => setWorkspace(current => ({ ...current, parentPath: event.target.value }))} style={{ ...input, flex: 1 }} />
@@ -380,13 +405,13 @@ export function VersionForm({ t, project, listBranches, pickDirectory, boundWork
             {workspaceInput === undefined && <p role="alert" style={branchError}><IconInfoOutlineRegular size={13} />{t('version.workspaceInvalid')}</p>}
             </>}
             <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-              <Button type="button" variant="ghost" onClick={() => { setShowAddWorkspace(false); setWorkspaceFailure(undefined); setReuseFailure(undefined) }}>{t('form.cancel')}</Button>
+              <Button type="button" variant="ghost" onClick={() => { setShowAddWorkspace(false); setWorkspaceFailure(undefined); setReuseFailure(undefined); setLockSelection(undefined) }}>{t('form.cancel')}</Button>
               {workspaceSourceMode === 'reuse'
                 ? <Button type="button" variant="primary" disabled={addingWorkspace || reuseWorkspaceId === ''} onClick={() => { void submitReuse() }}>{addingWorkspace ? t('form.submitPending') : t('version.workspaceReuseAction')}</Button>
-                : <Button type="button" variant="primary" disabled={addingWorkspace || workspaceInput === undefined} onClick={() => { void submitWorkspace() }}>{addingWorkspace ? t('form.submitPending') : t('version.workspaceAdd')}</Button>}
+                : <Button type="button" variant="primary" disabled={addingWorkspace || workspaceInput === undefined || lockBlocked} onClick={() => { void submitWorkspace() }}>{addingWorkspace ? t('form.submitPending') : t('version.workspaceAdd')}</Button>}
             </div>
           </div>
-        : <Button type="button" variant="outline" icon={<IconPlusOutlineRegular />} style={{ alignSelf: 'flex-start' }} onClick={() => { setShowAddWorkspace(true); setWorkspaceFailure(undefined) }}>{t('version.workspaceAdd')}</Button>)}
+        : <Button type="button" variant="outline" icon={<IconPlusOutlineRegular />} style={{ alignSelf: 'flex-start' }} onClick={() => { setShowAddWorkspace(true); setWorkspaceFailure(undefined); setLockSelection(undefined); setWorkspaceSourceMode('new') }}>{t('version.workspaceAdd')}</Button>)}
     </section>}
     {(editing || step === 'refs') && <section style={stack}>
       {!editing && <div style={sectionHeading}><h3 style={sectionHeadingTitle}>{t('version.references')}</h3><span style={hint}>{t('version.allRequired')}</span></div>}

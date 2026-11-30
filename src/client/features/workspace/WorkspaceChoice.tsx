@@ -1,6 +1,9 @@
 /** Choose one ready workspace or create an independent one in the same control. */
 import { useState, type CSSProperties } from 'react'
-import type { WorkspaceRecord } from 'dsh-workloom/types'
+import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
+import type {
+  GenerateLockRequest, Lock, ProjectRecord, VersionRecord, WorkspacePlan, WorkspacePlanRequest, WorkspaceRecord,
+} from 'dsh-workloom/types'
 import type { LoomKey } from '../../shared/locales.ts'
 import { Button } from '../../ui/primitives.ts'
 import { COLORS } from '../../ui/tokens.ts'
@@ -8,6 +11,7 @@ import { failureReport, type FailureReport } from '../../ui/failure.ts'
 import { workspaceBranch, workspaceBranchSegment } from './workspace-refs.ts'
 import { LoomSelect } from '../../ui/Select.tsx'
 import { LoomSegmented } from '../../ui/Segmented.tsx'
+import { WorkspaceLockPanel, type WorkspaceLockSelection } from './WorkspaceLockPanel.tsx'
 
 type Translate = (key: LoomKey) => string
 
@@ -26,6 +30,12 @@ export interface WorkspaceCreationInput {
   readonly branchPrefix: string
   /** Optional user-entered branch segment; absent uses the workspace label. */
   readonly branchName?: string | undefined
+  /** Baseline Lock the form showed; omitted falls back to the latest Lock. */
+  readonly lockId?: string | undefined
+  /** Repository ids pinned by that Lock; one branch is created per entry. */
+  readonly sourceIds?: readonly string[] | undefined
+  /** The user explicitly accepted a workspace missing some version repositories. */
+  readonly allowIncomplete?: boolean | undefined
 }
 
 /** Result of creating one workspace from the choice control. */
@@ -50,6 +60,15 @@ export interface WorkspaceChoiceProps {
   readonly sourceRefs?: readonly { readonly name: string; readonly ref: string }[] | undefined
   /** Sub-project groups covered by the new worktree. */
   readonly sourceGroups?: readonly { readonly subProject: string; readonly refs: readonly { readonly name: string; readonly ref: string }[] }[] | undefined
+  /** Version owning the workspace; with the next fields it enables Lock selection. */
+  readonly version?: VersionRecord | undefined
+  readonly project?: ProjectRecord | undefined
+  /** Read candidate Locks and their coverage before creating a workspace. */
+  readonly inspectWorkspacePlan?: ((request: WorkspacePlanRequest) => Promise<RemoteResult<WorkspacePlan>>) | undefined
+  /** Generate a new Lock from the creation form when the selected one is incomplete. */
+  readonly generateLock?: ((request: GenerateLockRequest) => Promise<RemoteResult<Lock>>) | undefined
+  /** Refresh the catalog after the form generated a Lock. */
+  readonly onLockGenerated?: (() => void) | undefined
 }
 
 const stack: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6 }
@@ -67,7 +86,7 @@ const monoText: CSSProperties = { minWidth: 0, overflow: 'hidden', textOverflow:
  * @param props - options, selection, creation callback and locale.
  * @returns the picker.
  */
-export function WorkspaceChoice({ t, ariaLabel, workspaces, value, onChange, create, useDirectory, pickDirectory, onCreated, defaultName, sourceRefs, sourceGroups }: WorkspaceChoiceProps): JSX.Element {
+export function WorkspaceChoice({ t, ariaLabel, workspaces, value, onChange, create, useDirectory, pickDirectory, onCreated, defaultName, sourceRefs, sourceGroups, version, project, inspectWorkspacePlan, generateLock, onLockGenerated }: WorkspaceChoiceProps): JSX.Element {
   const [created, setCreated] = useState<readonly WorkspaceRecord[]>([])
   const options = [...workspaces, ...created.filter(workspace => !workspaces.some(candidate => candidate.id === workspace.id))]
   // No explicit mode until the user picks one, so a version whose workspace
@@ -82,6 +101,7 @@ export function WorkspaceChoice({ t, ariaLabel, workspaces, value, onChange, cre
   const [branchName, setBranchName] = useState('')
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<FailureReport>()
+  const [lockSelection, setLockSelection] = useState<WorkspaceLockSelection>()
   const refs = sourceRefs?.map(source => `${source.name}@${source.ref}`).join(t('task.workspaceBaseRefSeparator')) ?? ''
   const defaultBranchName = workspaceBranchSegment(name === '' ? 'workspace' : name)
   const branchLabel = t('task.workspaceNewBranch').replace('{branch}', workspaceBranch(branchPrefix, name === '' ? 'workspace' : name, branchName))
@@ -89,6 +109,10 @@ export function WorkspaceChoice({ t, ariaLabel, workspaces, value, onChange, cre
     ? t('task.workspaceBaseHintLock').replace('{prefix}', branchPrefix === '' ? 'loom' : branchPrefix).replace('{name}', name === '' ? '…' : name)
     : t('task.workspaceBaseHint').replace('{refs}', refs).replace('{prefix}', branchPrefix === '' ? 'loom' : branchPrefix).replace('{name}', name === '' ? '…' : name)
   const selected = options.find(workspace => workspace.id === value)
+  // Lock selection is mandatory whenever the caller can inspect the version, so
+  // an incomplete Lock cannot be submitted without the panel's confirmation.
+  const lockPanel = version !== undefined && project !== undefined && inspectWorkspacePlan !== undefined && generateLock !== undefined
+  const lockBlocked = lockPanel && (lockSelection === undefined || (!lockSelection.complete && !lockSelection.allowIncomplete))
   const modes = [
     ...(options.length > 0 ? [{ value: 'existing' as const, label: t('task.workspaceChoiceExisting') }] : []),
     ...(useDirectory === undefined ? [] : [{ value: 'directory' as const, label: t('task.workspaceChoiceDirectory') }]),
@@ -121,7 +145,17 @@ export function WorkspaceChoice({ t, ariaLabel, workspaces, value, onChange, cre
     if (create === undefined) return
     setBusy(true); setFailure(undefined)
     try {
-      const outcome = await create({ parentPath, name, branchPrefix, ...(branchName.trim() === '' ? {} : { branchName }) })
+      const outcome = await create({
+        parentPath,
+        name,
+        branchPrefix,
+        ...(branchName.trim() === '' ? {} : { branchName }),
+        ...(lockSelection === undefined ? {} : {
+          lockId: lockSelection.lockId,
+          sourceIds: lockSelection.sourceIds,
+          allowIncomplete: lockSelection.allowIncomplete,
+        }),
+      })
       if (!outcome.ok) { setFailure(outcome.error); return }
       setCreated(current => [...current, outcome.workspace])
       onCreated?.(outcome.workspace)
@@ -170,7 +204,16 @@ export function WorkspaceChoice({ t, ariaLabel, workspaces, value, onChange, cre
         : <div style={createBox}>
           {options.length === 0 && <p role="alert" style={alert}>{t('task.workspaceRequired')}</p>}
           <p style={hint}>{t('task.workspaceCreateHint')}</p>
-          {sourceGroups !== undefined && sourceGroups.length > 0
+          {lockPanel && <WorkspaceLockPanel
+            t={t}
+            version={version}
+            project={project}
+            inspect={inspectWorkspacePlan}
+            generateLock={generateLock}
+            onSelectionChange={setLockSelection}
+            onLockGenerated={onLockGenerated}
+          />}
+          {!lockPanel && sourceGroups !== undefined && sourceGroups.length > 0
             ? <div style={refBox}>
                 <p style={{ ...hint, margin: 0 }}>{t('task.workspaceBaseHintGroups')}</p>
                 <ul style={refList}>{sourceGroups.map(group => <li key={group.subProject}>
@@ -198,7 +241,7 @@ export function WorkspaceChoice({ t, ariaLabel, workspaces, value, onChange, cre
           <p style={{ ...hint, margin: 0 }}>{branchLabel}</p>
           {failure !== undefined && <p role="alert" style={alert}>{t(failure.message)}{failure.detail === undefined ? '' : ` · ${failure.detail}`}</p>}
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button type="button" variant="primary" disabled={busy || parentPath.trim() === '' || name.trim() === ''} onClick={() => { void submit() }}>
+            <Button type="button" variant="primary" disabled={busy || lockBlocked || parentPath.trim() === '' || name.trim() === ''} onClick={() => { void submit() }}>
               {busy ? t('task.workspaceCreating') : t('task.workspaceCreateSubmit')}
             </Button>
             {options.length > 0 && <Button type="button" variant="ghost" disabled={busy} onClick={() => setModeChoice('existing')}>{t('form.cancel')}</Button>}
