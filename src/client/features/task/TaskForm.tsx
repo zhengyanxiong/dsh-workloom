@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Button, IconChevronLeftOutlineRegular, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { AgentPresetOption } from '../../../api/agent.ts'
-import type { CreateTaskRequest, ProjectRecord, TaskRecord, TaskPriority, VersionRecord, UpdateTaskRequest } from 'dsh-workloom/types'
+import type { CreateTaskRequest, GenerateLockRequest, Lock, ProjectRecord, TaskRecord, TaskPriority, VersionRecord, UpdateTaskRequest, WorkspacePlan, WorkspacePlanRequest } from 'dsh-workloom/types'
 import { COLORS } from '../../ui/tokens.ts'
 import { LoomWizardSteps } from '../forms/LoomWizardSteps.tsx'
 import { LoomSelect } from '../../ui/Select.tsx'
@@ -28,6 +28,10 @@ interface TaskFormProps {
   versionWorkspaces?: readonly { readonly id: string; readonly label: string; readonly status: LoomKey }[] | undefined
   /** Re-read the catalog when the workspace list looks stale. */
   onRefresh?: (() => void) | undefined
+  /** Read candidate Locks and their coverage when creating a workspace here. */
+  readonly inspectWorkspacePlan?: ((request: WorkspacePlanRequest) => Promise<RemoteResult<WorkspacePlan>>) | undefined
+  /** Generate a new Lock from the creation form. */
+  readonly generateLock?: ((request: GenerateLockRequest) => Promise<RemoteResult<Lock>>) | undefined
   /** Create an independent workspace from the task form. */
   createWorkspace?: ((input: WorkspaceCreationInput) => Promise<WorkspaceCreateOutcome>) | undefined
   /** Register an existing directory as a direct workspace. */
@@ -56,7 +60,7 @@ const TASK_STEPS: readonly { readonly key: TaskStep; readonly label: LoomKey }[]
 const PRIORITY_LABEL: Readonly<Record<TaskPriority, LoomKey>> = { low: 'task.priority.low', normal: 'task.priority.normal', high: 'task.priority.high' }
 
 /** Create or edit one task under the selected version. */
-export function TaskForm({ t, version, project, workspaces, versionWorkspaces, onRefresh, createWorkspace, useWorkspaceDirectory, pickDirectory, agentPresets = [], create, update, task, onCreated, open: controlledOpen, onOpenChange, onBusyChange }: TaskFormProps) {
+export function TaskForm({ t, version, project, workspaces, versionWorkspaces, onRefresh, inspectWorkspacePlan, generateLock, createWorkspace, useWorkspaceDirectory, pickDirectory, agentPresets = [], create, update, task, onCreated, open: controlledOpen, onOpenChange, onBusyChange }: TaskFormProps) {
   const editing = task !== undefined
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
@@ -161,6 +165,11 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
           onCreated={workspace => { setCreatedWorkspace(workspace); setWorkspaceId(workspace.id) }}
           defaultName={`task-${version.name}`}
           sourceGroups={workspaceSourceGroups(version, project)}
+          version={version}
+          project={project}
+          inspectWorkspacePlan={inspectWorkspacePlan}
+          generateLock={generateLock}
+          onLockGenerated={() => onRefresh?.()}
         />
         {workspaceOptions.length === 0 && (versionWorkspaces === undefined || versionWorkspaces.length === 0
           ? <p style={hint}>{t('task.workspaceNoneBound', { version: version.name })}</p>

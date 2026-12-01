@@ -95,8 +95,9 @@ export async function prepareWorkspace(runtime: WorkspacePrepareRuntime, input: 
     const work: PreparationWork = await runtime.transaction(async draft => {
       const version = versionIn(draft, input.versionId)
       const lock = draft.locks.find(item => item.id === input.lockId)
-      if (!lock) throw new CatalogError('missing_lock')
-      if (lock.versionId !== version.id) throw new CatalogError('workspace_mismatch')
+      // A Lock from another version (or a deleted one) is a stale selection, not
+      // a permission problem: the dialog must offer the Locks of this version.
+      if (!lock || lock.versionId !== version.id) throw new CatalogError('workspace_lock_unknown')
       const project = draft.projects.find(item => item.id === version.projectId)
       if (!project) throw new CatalogError('missing_project')
       const retry = input.workspaceId !== undefined
@@ -125,6 +126,13 @@ export async function prepareWorkspace(runtime: WorkspacePrepareRuntime, input: 
         const targetIds = new Set(lock.repositories.map(repository => repository.sourceId))
         const versionSources = project.config.sources.filter(source => targetIds.has(source.id))
         if (versionSources.length === 0 || versionSources.length !== targetIds.size) throw new CatalogError('workspace_mismatch')
+        // The authoritative coverage check: a workspace must not silently miss a
+        // repository the version pins. Only the explicit second confirmation of a
+        // partial workspace may create it, and then it keeps exactly the Lock set.
+        const missing = version.sources.filter(source => !targetIds.has(source.sourceId))
+        if (missing.length > 0 && input.allowIncomplete !== true) {
+          throw new CatalogError('workspace_lock_incomplete', missing.map(source => String(source.sourceId)).join(', '))
+        }
         mode = input.mode ?? 'managed'
         if (input.auto !== undefined) {
           if (mode !== 'managed') throw new CatalogError('invalid_workspace_path', 'an auto workspace is always managed')

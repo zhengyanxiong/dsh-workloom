@@ -13,6 +13,8 @@ import { ensureWorkspaceBranches, ensureWorkspaceSkillLinks, updateWorkspace } f
 import { cleanupWorkspace, deleteWorkspace } from './catalog/workspace-lifecycle.ts'
 import { recordWorkspaceArtifact, registerPreparedWorkspace } from './catalog/workspace-register.ts'
 import { extendWorkspace, prepareWorkspace } from './catalog/workspace-prepare.ts'
+import { inspectWorkspacePlan } from './catalog/workspace-plan.ts'
+import { pathExists } from './catalog/workspace-prep.ts'
 import { acquireExecution, beginTakeover, cancelExecution, finishTakeover, releaseExecution, releaseSession, reorderExecutionQueue } from './catalog/execution-queue.ts'
 import { attachSession, forgetTemporarySession, registerTemporarySession, startAttempt, suggestTaskOutcome, transitionTask } from './catalog/task-lifecycle.ts'
 import { createProject, createVersion, deleteProject, deleteVersion, generateLock, updateProject, updateVersion } from './catalog/project-version-ops.ts'
@@ -187,6 +189,7 @@ export async function createCatalog(file: string, resolveCommit: (repo: string, 
 
   const api: Catalog = {
     prepareWorkspace: input => prepareWorkspace(workspacePrepare, input),
+    inspectWorkspacePlan: (versionId, lockId) => inspectWorkspacePlan({ snapshot: () => state, pathExists }, versionId, lockId),
     extendWorkspace: (workspaceId, lockId) => extendWorkspace(workspacePrepare, workspaceId, lockId),
     ensureWorkspaceBranches: workspaceId => ensureWorkspaceBranches(workspaceWrite, workspaceId),
     ensureWorkspaceSkillLinks: workspaceId => ensureWorkspaceSkillLinks(workspaceWrite, workspaceId),

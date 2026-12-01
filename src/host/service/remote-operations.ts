@@ -18,6 +18,7 @@ import type {
   DeleteTaskRequest, RegisterTemporarySessionRequest, ForgetTemporarySessionRequest, RepositoryBranchesRequest,
   InspectWorkspaceRequest, WorkspaceInspection, CommitWorkspaceRequest, WorkspaceCommitResult,
   UpdateWorkspaceRequest, DeleteWorkspaceRequest, ReorderExecutionQueueRequest, RestoreWorkspaceArtifactRequest,
+  WorkspacePlan, WorkspacePlanRequest,
 } from '../../types.ts'
 import type { Lock } from '../../domain/task.ts'
 import type {
@@ -31,7 +32,7 @@ import { inspectWorkspace, sameRepositoryMappings } from './inspection.ts'
 import { prepareVersionWorkspace } from './version-workspace.ts'
 import {
   attemptRequest, cleanupWorkspaceRequest, commitWorkspaceRequest, deleteProjectRequest, deleteTaskRequest, deleteVersionRequest,
-  executionRequest, forgetTemporarySessionRequest, inspectWorkspaceRequest, lockRequest, registerWorkspaceRequest,
+  executionRequest, forgetTemporarySessionRequest, inspectWorkspaceRequest, lockRequest, registerWorkspaceRequest, workspacePlanRequest,
   releaseExecutionRequest, reorderExecutionQueueRequest, repositoryBranchesRequest, restoreArtifactRequest, sessionRequest, taskRequest,
   temporarySessionRequest, transitionRequest, updateProjectRequest, updateTaskRequest, updateVersionRequest,
   updateWorkspaceRequest, deleteWorkspaceRequest, versionRequest, workspaceChangesRequest, workspaceRequest,
@@ -176,6 +177,14 @@ export class RemoteOperations {
     })
   }
 
+  /** Read the Locks a version workspace could use, their coverage and existing drift. @param request - version and optional chosen Lock. @returns the read-only plan. */
+  inspectWorkspacePlan(run: RunCatalog, request: WorkspacePlanRequest): Promise<WorkspacePlan> {
+    return run(catalog => {
+      const parsed = workspacePlanRequest.parse(request)
+      return catalog.inspectWorkspacePlan(brandString<VersionRecord['id']>(parsed.versionId), parsed.lockId)
+    })
+  }
+
   /** Materialize a workspace from a version Lock and record it. @param request - owning baseline and either an explicit root or an auto parent/name. @returns persisted workspace. */
   prepareWorkspace(run: RunCatalog, request: PrepareWorkspaceRequest): Promise<WorkspaceRecord> {
     return run(async catalog => {
@@ -201,6 +210,7 @@ export class RemoteOperations {
         }),
         ...(parsed.workspaceId === undefined ? {} : { workspaceId: brandString<WorkspaceRecord['id']>(parsed.workspaceId) }),
         ...(parsed.requireBranches === undefined ? {} : { requireBranches: parsed.requireBranches }),
+        ...(parsed.allowIncomplete === undefined ? {} : { allowIncomplete: parsed.allowIncomplete }),
       })
       if (workspace.preparation?.status !== 'failed') await this.ensureWorkspaceTemp(catalog.snapshot(), workspace)
       return workspace

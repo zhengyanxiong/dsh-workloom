@@ -22,6 +22,9 @@ Releases start at 0.1.8 in this repository.
 
 ### Fixed
 
+- The Session header's "Task details" button now opens the task workbench from
+  the Sessions tab instead of only closing the session panel and returning to
+  the session list.
 - Archive directories that no catalog record references are reclaimed during
   cleanup, so failed pre-0.3.6 attempts stop consuming hundreds of megabytes
   that the UI can neither list nor restore.

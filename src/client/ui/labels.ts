@@ -71,6 +71,8 @@ export const ERROR_LABEL: Readonly<Record<string, LoomKey>> = {
   branch_checked_out: 'error.branchCheckedOut',
   invalid_ref: 'error.invalidRef',
   missing_lock: 'error.lockMissing',
+  workspace_lock_unknown: 'error.workspaceLockUnknown',
+  workspace_lock_incomplete: 'error.workspaceLockIncomplete',
   workspace_busy: 'error.workspaceBusy',
   workspace_task_running: 'error.workspaceTaskRunning',
   workspace_branch_failed: 'error.workspaceBranchFailed',

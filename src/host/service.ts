@@ -27,7 +27,7 @@ import type {
   VersionRecord, WorkspaceRecord, ExecutionRequest, ReleaseExecutionRequest, UpdateProjectRequest, UpdateVersionRequest, UpdateTaskRequest,
   DeleteProjectRequest, DeleteVersionRequest, DeleteTaskRequest, RegisterTemporarySessionRequest, ForgetTemporarySessionRequest,
 InspectWorkspaceRequest, WorkspaceInspection, CommitWorkspaceRequest, WorkspaceCommitResult, UpdateWorkspaceRequest, DeleteWorkspaceRequest, ReorderExecutionQueueRequest, RepositoryBranchesRequest, WorkspaceRepositoryChangesRecord,
-  WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest,
+  WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlanRequest, WorkspacePlan,
 } from '../types.ts'
 import type { Lock } from '../domain/task.ts'
 import { ExecutionError, type ExecutionState } from '../domain/execution.ts'
@@ -377,6 +377,9 @@ export default class LoomService extends TypertRemoteService {
 
   @Remote
   updateTask(request: UpdateTaskRequest): Promise<TaskRecord> { return this.operations.updateTask(operation => this.run(operation), request) }
+
+  @Remote
+  inspectWorkspacePlan(request: WorkspacePlanRequest): Promise<WorkspacePlan> { return this.operations.inspectWorkspacePlan(operation => this.run(operation), request) }
 
   @Remote
   prepareWorkspace(request: PrepareWorkspaceRequest): Promise<WorkspaceRecord> { return this.operations.prepareWorkspace(operation => this.run(operation), request) }

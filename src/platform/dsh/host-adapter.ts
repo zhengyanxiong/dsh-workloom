@@ -18,7 +18,7 @@ import type {
   ReorderExecutionQueueRequest, RepositoryBranchesRequest, StartAttemptRequest, TransitionTaskRequest, UpdateProjectRequest,
   UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest, WorkspaceChangesRequest, WorkspaceStatusResult,
   DeleteWorkspaceRequest, WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest,
-  LoomExtensionInfo, SetExtensionEnabledRequest,
+  LoomExtensionInfo, SetExtensionEnabledRequest, WorkspacePlan, WorkspacePlanRequest,
 } from '../../api/index.ts'
 import type { LoomHostPort, LoomSessionArchiveOutcome } from '../../ports/loom-host.ts'
 import type { LoomJobsFace } from '../../ports/loom-jobs.ts'
@@ -62,6 +62,7 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     deleteTask: (request: DeleteTaskRequest) => notified(ui.remote.loom.deleteTask(request), 'notice.taskDeleted'),
     generateLock: (request: GenerateLockRequest) => notified(ui.remote.loom.generateLock(request), 'notice.lockGenerated'),
     prepareWorkspace: (request: PrepareWorkspaceRequest) => notified(ui.remote.loom.prepareWorkspace(request)),
+    inspectWorkspacePlan: (request: WorkspacePlanRequest): Promise<RemoteResult<WorkspacePlan>> => ui.remote.loom.inspectWorkspacePlan(request),
     prepareWorkspaceSilent: (request: PrepareWorkspaceRequest) => ui.remote.loom.prepareWorkspace(request),
     registerWorkspace: (request: RegisterWorkspaceRequest) => notified(ui.remote.loom.registerWorkspace(request)),
     repositoryBranches: (request: RepositoryBranchesRequest) => ui.remote.loom.repositoryBranches(request),

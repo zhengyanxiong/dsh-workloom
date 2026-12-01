@@ -56,3 +56,28 @@ it('keeps the Host-owned auto workspace request in the generated RPC schemas', (
   const request = { auto: { parentPath: 'E:\\work', name: 'demo' }, versionId: 'v1', lockId: 'lock1' }
   expect(parse.parse({ request })).toEqual({ request })
 })
+
+it('keeps the workspace plan and partial acknowledgement in the generated RPC schemas', () => {
+  for (const name of ['typert.host.js', 'typert.remote-client.js']) {
+    const source = artifact(name)
+    for (const schema of ['inspectWorkspacePlan_parameter_0$schema', 'inspectWorkspacePlan_parameter_0_strict$schema']) {
+      const text = block(source, schema)
+      expect(text, `${name}: ${schema}`).toContain("'versionId'")
+      expect(text, `${name}: ${schema}`).toContain("'lockId'")
+    }
+    const planStart = source.indexOf('const dsh_workloom_loom_inspectWorkspacePlan_result$schema = ')
+    expect(planStart, name).toBeGreaterThan(-1)
+    const plan = source.slice(planStart, source.indexOf('let dsh_workloom_loom_inspectWorkspace_parameter_0$schema$value', planStart))
+    for (const field of ['locks', 'coverage', 'missingInLock', 'extraInLock', 'existing', 'recommendation']) {
+      expect(plan, `${name}: ${field}`).toContain(`'${field}'`)
+    }
+    for (const schema of ['prepareWorkspace_parameter_0$schema', 'prepareWorkspace_parameter_0_strict$schema']) {
+      expect(block(source, schema), `${name}: allowIncomplete`).toContain("'allowIncomplete'")
+    }
+  }
+  const select = remoteClient.methods['loom/inspectWorkspacePlan'].input({ strict: true }).create()
+  expect(select.parse({ request: { versionId: 'v1', lockId: 'lock1' } })).toEqual({ request: { versionId: 'v1', lockId: 'lock1' } })
+  const prepare = remoteClient.methods['loom/prepareWorkspace'].input({ strict: true }).create()
+  const partial = { auto: { parentPath: '/work', name: 'demo' }, versionId: 'v1', lockId: 'lock1', allowIncomplete: true }
+  expect(prepare.parse({ request: partial })).toEqual({ request: partial })
+})
