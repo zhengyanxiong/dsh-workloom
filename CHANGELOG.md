@@ -8,8 +8,24 @@ Releases start at 0.1.8 in this repository.
 
 ## [Unreleased]
 
+### Added
+
+- Optional extensions: a business capability ships as a separate bundle that
+  declares methods, registers views and is enabled per task or per catalog. The
+  task setting wins over the global switch, and a disabled or unbound extension
+  renders an explicit placeholder. Hosts call it through
+  `dsh-workloom/extensions`; Agent Sessions reach the same boundary through the
+  `loom_call_extension` tool.
+- Extension-provided views render inside the task workbench, so a bundle can
+  add its own page (a Tests tab, for example) without changing Workloom.
+
 ### Changed
 
+- README documents the platform with a four-view diagram and keeps the
+  extension contract in its own section instead of the feature list.
+- Generated Typert artifacts (`lib/typert.*`) are no longer committed;
+  `pnpm run generate` writes them from a Harness protocol checkout, and CI runs
+  that step before typechecking.
 - Cleaning a direct workspace no longer copies its `.loomtmp`: cleanup keeps
   the files on disk, so the archive was a second full copy. A managed or linked
   cleanup that destroys its root still archives, and the cleaned record is kept
@@ -19,6 +35,11 @@ Releases start at 0.1.8 in this repository.
   copies run in parallel instead of one sequential `fs.cp` pass.
 - The cleanup dialog shows archived-file progress (`done / total`) while a
   scratch archive is being written.
+
+### Removed
+
+- The superseded `assets/architecture.html` and `assets/architecture.svg`;
+  `assets/workloom-arch-layers.drawio` and its PNG describe the platform now.
 
 ### Fixed
 
