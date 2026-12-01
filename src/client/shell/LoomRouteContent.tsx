@@ -1,4 +1,6 @@
-/** Route content for the Loom workbench shell. */
+/**
+ * Route content for the Loom workbench shell.
+ */
 import type { CSSProperties, Dispatch, SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -24,7 +26,9 @@ import shell from './LoomShell.module.css'
 
 type Setter<T> = Dispatch<SetStateAction<T>>
 
-/** Inputs for the route content. */
+/**
+ * Inputs for the route content.
+ */
 export interface LoomRouteContentProps {
   readonly t: LoomPanelProps['t']
   readonly agentPresets: readonly AgentPresetOption[]
@@ -188,7 +192,7 @@ export function LoomRouteContent(props: LoomRouteContentProps): JSX.Element {
               lock={shortCommit(detailTask?.attempts.at(-1)?.lock)}
               lockTime={(() => { const lock = detailTask?.attempts.at(-1)?.lock; return lock === undefined ? undefined : formatTimestamp(lock.repositories[0]?.committedAt ?? lock.createdAt) })()}
               taskStatus={detailTask?.status}
-              onDetails={detailTask === undefined ? undefined : () => setSelected(undefined)}
+              onDetails={detailTask === undefined ? undefined : () => selectTask(detailTask)}
               onClose={() => setSelected(undefined)}
             />}
             {selected !== undefined
