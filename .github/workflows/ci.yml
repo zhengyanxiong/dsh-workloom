@@ -23,6 +23,18 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check out the Typert protocol sources
+        uses: actions/checkout@v4
+        with:
+          repository: deepseek-ai/deepseek-harness
+          # release(dsh): 0.2.1-rc.2; keep in step with devDependencies.
+          ref: d1b9c0406783051f53587719372489aa0a9d76ac
+          path: .harness
+          sparse-checkout: packages/typert/protocol
+      - name: Generate Typert artifacts
+        run: pnpm run generate
+        env:
+          DSH_HARNESS: ${{ github.workspace }}/.harness
       - run: pnpm run typecheck
       - run: pnpm test
       - run: pnpm run build

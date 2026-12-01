@@ -14,27 +14,22 @@ Workloom 复用 DSH 原生的会话、Diff、输入框、模型选择、审批�
 
 | 总览 / Overview | 看板 / Kanban |
 | --- | --- |
-| <img src="https://raw.githubusercontent.com/zhengyanxiong/dsh-workloom/main/assets/screenshots/overview.png" width="100%" alt="Workloom overview: projects, tasks and sessions"> | <img src="https://raw.githubusercontent.com/zhengyanxiong/dsh-workloom/main/assets/screenshots/kanban.png" width="100%" alt="Workloom kanban board with multi-project tasks"> |
+| <img src="assets/screenshots/overview.png" width="100%" alt="Workloom overview: projects, tasks and sessions"> | <img src="assets/screenshots/kanban.png" width="100%" alt="Workloom kanban board with multi-project tasks"> |
 | **任务工作台 / Task workbench** | **主题与设置 / Themes & Settings** |
-| <img src="https://raw.githubusercontent.com/zhengyanxiong/dsh-workloom/main/assets/screenshots/task-session.png" width="100%" alt="A native Agent session opened from a Workloom task with Lock and version context"> | <img src="https://raw.githubusercontent.com/zhengyanxiong/dsh-workloom/main/assets/screenshots/settings.png" width="100%" alt="Workloom appearance themes and workspace preferences"> |
+| <img src="assets/screenshots/task-session.png" width="100%" alt="A native Agent session opened from a Workloom task with Lock and version context"> | <img src="assets/screenshots/settings.png" width="100%" alt="Workloom appearance themes and workspace preferences"> |
 
 > 截图使用演示项目 “Nimbus Storefront” 和 “Orbit Console”；Screenshots use the demo projects “Nimbus Storefront” and “Orbit Console”.
->
-> ## 目标架构 / Target Architecture
->
-> Workloom 的目标是把 DSH 原生运行时、项目任务和可插拔开发能力织成一个统一工作台。DSH Profile 负责加载独立 bundle，Loom Host 负责注册、授权和管理扩展；新增的 API Testing、开发流程 Agent 和未来 MCP 能力都先进入 Capability Layer，再按 Task policy 投影到 Prompt、Tool、Projection、API 和 UI。
->
-> <a href="assets/architecture.html"><img src="assets/architecture.svg" width="100%" alt="Workloom target architecture: DSH bundles load into Cordis, Loom orchestrates capabilities, and Task policies connect extensions to Sessions and Agents"></a>
->
-> [打开完整 HTML 架构图 / Open the full HTML diagram](assets/architecture.html)
->
-> 图中标注了当前实现、目标架构和未来 Workflow Layer。`Capability Layer` 是当前扩展设计的重点；Workflow Layer 只作为后续流程编排的预留，不代表当前已经实现。
+
 
 ## 平台与扩展 / Platform and extensions
 
-[打开四视图架构图（draw.io，可编辑）](assets/workloom-arch-layers.drawio)。Workloom 管理任务、Lock 和工作区；虚线框中的 `ouro-provider` 是可选扩展，Client 贡献会话页签，Host 注册受控方法。测试报告保存在 Ouroboros，带标记的 run 通过 `external_ref = loom:<taskId>` 与任务关联。隔离验证区展示测试夹具迁移后的设计。
+[![Workloom 平台与扩展：业务、应用、数据、技术四视图](assets/workloom-arch-layers.png)](assets/workloom-arch-layers.drawio)
 
-[Editable architecture diagram](assets/workloom-arch-layers.drawio): dashed boxes denote optional extensions. Workloom owns task state; Ouroboros owns runs and reports.
+> 可编辑源文件：[assets/workloom-arch-layers.drawio](assets/workloom-arch-layers.drawio)。虚线框是可选举扩展，虚线箭头表示插件注册或视图贡献，实线箭头是业务步骤、加载和运行时调用。
+
+Workloom 管理任务、Lock 和工作区；虚线框中的 `ouro-provider` 是可选扩展，Client 贡献会话页签，Host 注册受控方法。测试报告保存在 Ouroboros，带标记的 run 通过 `external_ref = loom:<taskId>` 与任务关联。隔离验证区展示测试夹具迁移后的设计。
+
+扩展只依赖公开契约 `dsh-workloom/extensions`，接入方式和 Ouroboros 参考实现的状态见下文「扩展接入」。
 
 ## 它能做什么
 
@@ -42,6 +37,7 @@ Workloom 复用 DSH 原生的会话、Diff、输入框、模型选择、审批�
 - **版本与 Lock**：版本记录每个仓库的分支、标签或提交；生成 Lock 时固定到精确 commit，之后所有任务都基于同一份不可变基线。
 - **任务与工作区**：项目拥有可复用的工作区池；任务可以从 Lock 新建 managed / direct / linked 工作区，也可以复用池中已有目录，并支持跨版本显式接管。
 - **原生 Agent 会话**：在任务工作区内启动 DSH 原生会话，继续使用原生工具、审批、模型选择和上下文压缩。
+- **可选扩展**：业务能力以独立 bundle 接入，不需要改 Workloom；是否启用按任务决定（任务 > 全局 > 默认），禁用或未绑定时给出明确占位，扩展数据仍归扩展自己。
 - **会话归档**：任务会话可以归档并默认从 Loom 列表收起；归档运行中的会话前会确认停止它的工作，之后可随时还原。
 - **审批提醒**：Loom 会话在等待审批时，标签页标题带计数徽标并发送系统通知；点击通知直接回到该会话。
 - **版本工作区复用**：新建/编辑版本时可直接复用其它版本已完成的直接工作区（目录不复制）；开始执行前会校验并补齐工作区所需的仓库映射。
@@ -143,6 +139,34 @@ dsh plugin --profile web add file:/path/to/dsh-workloom-0.3.6.tgz
 - Terminal、测试面板尚未接入原生或外部数据源。
 - 当前为早期预览版本，接口和数据格式仍可能变化；升级前请备份 `$DSH_HOME/loom`。
 
+## 扩展接入
+
+Workloom 不内置业务扩展。扩展是一个独立的 DSH bundle，只依赖公开契约 `dsh-workloom/extensions`，不需要改 Workloom 源码。
+
+| 环节 | 入口 | 说明 |
+| --- | --- | --- |
+| 注册 | `ctx.loom.registerExtension(definition)` | 在 bundle 的 `activate` 里注册，返回的 disposer 交给 `ctx.effect` |
+| 定义 | `id`、`defaultEnabled`、`profileConfig`、`validateProfileConfig`、`activate` | `profileConfig` 在注册时校验一次，之后调用方不能改写 |
+| 受控方法 | `context.registerControlledApi({ method, parse, handle })` | `handle(input, caller)` 拿得到可信的 `{ sessionId, taskId }` |
+| 能力声明 | `context.registerCapability({ kind, ... })` | `kind` 可以是 `api`、`ui`、`tool`、`service`、`projection`、`event`，供 `loom/extensions` 观察 |
+| 可用性 | 任务覆盖 > 全局覆盖 > `defaultEnabled` | 调用方不能传 `enabled`，也不能传 `config` |
+| 分发 | `loom/callExtension` / Agent 工具 `loom_call_extension` | 先校验 Session→Task 绑定，再按调用时策略解析；未绑定、禁用、入参错误各有错误码 |
+| 视图 | Client 注册 `conversation.view` | 任务会话多一个页签；禁用或未绑定显示占位面板 |
+
+- 数据留在扩展侧：Loom 只保存任务、Lock、工作区这些自己的状态，以及指向扩展数据的引用（`external_ref = loom:<taskId>`）。
+- 注册只发生在 Host 进程内，不写 catalog；扩展卸载时注册的方法和能力随之释放。
+- Agent 侧只有 `loom_call_extension` 一个入口，参数是 `extensionId`、`method`、`input`，返回值按 JSON 传输。
+
+### Ouroboros 集成
+
+![任务会话里的「测试」页签：左侧是本任务的执行记录，右侧是 run 概览与逐条断言](assets/screenshots/tests-tab.png)
+
+`ouro-provider`（独立仓库）是这套契约的参考实现：Client 贡献「测试」页签，Host 把任务上的受控调用转发给 Ouroboros，run 和报告仍保存在 Ouroboros，通过 `external_ref = loom:<taskId>` 与任务关联。它验证了一条完整的可选扩展路径：bundle 注册、profile 配置校验、任务级可用性、Session→Task 绑定、Agent 工具分发和客户端视图贡献。
+
+这个实现**目前尚未开源**，接口稳定后再对外发布；在此之前只用于本仓库的内部联调与验收，不提供公开的安装和配置步骤。发布时会连同 bundle 列表、profile patch 和凭据环境变量一起说明。
+
+隔离验证不依赖它：`pnpm run smoke` 用 `tests/fixtures` 里的最小扩展覆盖注册、绑定和禁用策略，见上文「Capability Layer runtime smoke」。
+
 ## 开发
 
 ```bash
@@ -153,7 +177,7 @@ pnpm run build       # tsdown 打包到 lib/
 node scripts/stage.mjs <DSH 源码检出目录>   # 把本地产物装进一个 DSH 检出
 ```
 
-TypeScript 源码在 `src/`，构建产物在 `lib/`，不要手工编辑 `lib/`。其中 `lib/typert.*` 由 Host FaceModel 生成并随仓库提交（生成器需要 DSH 源码检出才能分析工作区，见 [CONTRIBUTING](CONTRIBUTING.md#generated-artifacts)）。
+TypeScript 源码在 `src/`，构建产物在 `lib/`，两者都不手工编辑；`lib/` 已在 `.gitignore` 里，不进版本库。`lib/typert.*` 由 Host FaceModel 生成，需要一份包含 `packages/typert/protocol` 的 Harness 检出（用 `DSH_HARNESS` 指定，默认找同级的 `../deepseek-harness`）；发布前先 `pnpm run generate` 再 `pnpm run build`，见 [CONTRIBUTING](CONTRIBUTING.md#generated-artifacts)。
 
 ## 贡献
 
@@ -173,6 +197,7 @@ Highlights:
 - A version pins refs per repository; a Lock resolves them to exact commits.
 - A project owns a reusable workspace pool; tasks create managed, direct or linked workspaces or reuse an existing one, with explicit cross-version takeover.
 - Native DSH Sessions run inside a task workspace with the usual tools and approvals; linked workspaces run with full file access because their links target real repositories outside the container.
+- Optional extensions: business capabilities plug in as separate bundles without changing Workloom; availability is decided per Task (task override > profile override > default), disabled or unbound states explain themselves, and extension data stays with the extension.
 - Task Sessions can be archived out of every Loom list; archiving a running Session asks before stopping its work, and restore is one click.
 - Sessions waiting for an approval badge the tab title and raise a system notification; clicking it opens the blocked Session.
 - A new or edited version can reuse a finished direct workspace from another version without copying directories, and round start verifies or extends the workspace repository mappings.
@@ -180,6 +205,12 @@ Highlights:
 - Workspace ownership allows one Agent at a time, with waiting, takeover and release.
 - Durable audit history and native token usage reporting.
 - Projects, versions and tasks remain editable after creation.
+
+### Extensions
+
+Workloom loads extensions through the public `dsh-workloom/extensions` contract: a bundle registers an id, a default availability, a validated profile configuration and controlled APIs, declares the capabilities it provides, and may contribute a client view. Loom resolves availability per Task (task override > profile override > `defaultEnabled`), checks the Session→Task binding on every call, and exposes one Agent tool, `loom_call_extension`. Extension data stays with the extension, and Loom only keeps the reference (`external_ref = loom:<taskId>`).
+
+The Ouroboros integration shown in the four-view diagram is an internal reference implementation and is not published yet; its installation and configuration notes will ship with the release. Optional extensions are drawn with dashed boxes.
 
 Requirements: DSH `>=0.2.1-rc.2 <0.3.0`, Node.js `>=22.19`.
 
