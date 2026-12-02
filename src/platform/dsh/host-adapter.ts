@@ -18,7 +18,7 @@ import type {
   ReorderExecutionQueueRequest, RepositoryBranchesRequest, StartAttemptRequest, TransitionTaskRequest, UpdateProjectRequest,
   UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest, WorkspaceChangesRequest, WorkspaceStatusResult,
   DeleteWorkspaceRequest, WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest,
-  WorkspacePlan, WorkspacePlanRequest,
+  LoomExtensionInfo, SetExtensionEnabledRequest, WorkspacePlan, WorkspacePlanRequest,
 } from '../../api/index.ts'
 import type { LoomHostPort, LoomSessionArchiveOutcome } from '../../ports/loom-host.ts'
 import type { LoomJobsFace } from '../../ports/loom-jobs.ts'
@@ -83,6 +83,8 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     attachSession: (request: AttachSessionRequest) => notified(ui.remote.loom.attachSession(request)),
     registerTemporarySession: (request: RegisterTemporarySessionRequest) => notified(ui.remote.loom.registerTemporarySession(request)),
     listAgentPresets: () => ui.remote.agentPresets.list(),
+    listExtensions: (): Promise<RemoteResult<readonly LoomExtensionInfo[]>> => ui.remote.loom.extensions(),
+    setExtensionEnabled: (request: SetExtensionEnabledRequest) => notified(ui.remote.loom.setExtensionEnabled(request)),
     transitionTask: (request: TransitionTaskRequest) => notified(ui.remote.loom.transitionTask(request), 'notice.taskMoved'),
     workspaceChanges: (request: WorkspaceChangesRequest) => ui.remote.loom.workspaceChanges(request),
     workflowRuns: (request: WorkflowRunsRequest): Promise<RemoteResult<readonly WorkflowRunView[]>> => ui.remote.loom.workflowRuns(request),

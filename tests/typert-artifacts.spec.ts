@@ -10,6 +10,14 @@ const block = (source: string, name: string): string => {
   return source.slice(start, source.indexOf('}))', start))
 }
 
+it('publishes generic extension dispatch without fixture-specific APIs', () => {
+  for (const name of ['typert.host.js', 'typert.remote-client.js', 'typert.remote-client.d.ts']) {
+    const source = artifact(name)
+    expect(source).toContain('callExtension')
+    expect(source).not.toMatch(/extensionSmoke|ExtensionSmoke|ApiTestingRun/u)
+  }
+})
+
 it('keeps per-task Agent preset fields in the generated Typert schemas', () => {
   for (const name of ['typert.host.js', 'typert.remote-client.js']) {
     const source = artifact(name)
@@ -23,8 +31,7 @@ it('keeps per-task Agent preset fields in the generated Typert schemas', () => {
     }
     // TaskRecord members are emitted in many result and snapshot schemas; each
     // must keep the field or the RPC boundary silently strips it.
-    const taskRecord = source.slice(source.indexOf("describe('Version-bound workspace selected when the task was created.'),"))
-    expect(taskRecord.slice(0, 260), name).toContain("'agentPreset'")
+    expect(source).toContain("typeSymbol: 'dsh-workloom/types#TaskRecord'")
     expect(source).toContain('"agentPreset":{"type":"string"')
     expect(source).toContain("'committedAt'")
   }

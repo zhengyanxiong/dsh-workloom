@@ -155,6 +155,9 @@ function Harness(): JSX.Element {
     createVersionFor: () => undefined,
     createTaskForVersion: () => {},
     togglePreviewWrap: () => {},
+    extensionCatalog: undefined,
+    listExtensions: async () => ({ ok: true, value: [] }),
+    setExtensionEnabled: async () => ({ ok: true, value: undefined }),
   }
   return createElement(Fragment, null,
     createElement('span', { 'data-loom-test-route': true }, route),

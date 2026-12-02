@@ -4,9 +4,10 @@
 import type { CSSProperties, Dispatch, SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { AuditEntry, CatalogSnapshot, ProjectRecord, TaskPriority, TaskRecord, VersionRecord } from 'dsh-workloom/types'
+import type { AuditEntry, CatalogSnapshot, LoomExtensionTaskConfig, ProjectRecord, TaskPriority, TaskRecord, VersionRecord } from 'dsh-workloom/types'
 import type { AgentPresetOption } from '../../api/agent.ts'
 import type { LoomPanelProps } from '../LoomPanel.tsx'
+import type { LoomHostPort } from '../../ports/loom-host.ts'
 import type { LoomRoute } from './router.ts'
 import type { ShellFilter, TaskAttemptRow } from '../shared/projection.ts'
 import type { ExecutionActions } from '../features/task/LoomExecution.tsx'
@@ -108,6 +109,10 @@ export interface LoomRouteContentProps {
   readonly onToggleArchivedSessions?: (() => void) | undefined
   readonly onArchiveSession?: ((sessionId: string) => void) | undefined
   readonly onUnarchiveSession?: ((sessionId: string) => void) | undefined
+  /** Catalog-wide extension availability; an absent entry keeps the registered default. */
+  readonly extensionCatalog: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
+  readonly listExtensions: LoomHostPort['listExtensions']
+  readonly setExtensionEnabled: LoomHostPort['setExtensionEnabled']
 }
 
 /**
@@ -116,7 +121,7 @@ export interface LoomRouteContentProps {
  * @returns the route content.
  */
 export function LoomRouteContent(props: LoomRouteContentProps): JSX.Element {
-  const { t, agentPresets, route, view, snapshot, preferences, setPreferences, activeCount, pinnedProjects, updatePreferences, displayProject, displayVersion, displayVersionProject, detailTask, detailAttemptRows, detailModules, headerTitle, detailPriority, selected, available, failure, held, executionSession, liveTaskIds, filter, filterProject, filterVersion, filterStatus, filterPriority, filterModule, kbSearch, kbMode, currentProject, currentVersion, auditRows, execution, loadTaskChanges, generateLock, workspaceStatus, openPath, restoreWorkspaceArtifact, versionContext, SessionProvider, renderSlot, setProject, setVersion, setTask, setSelected, setExecutionSession, setPinnedProjects, setFilterProject, setFilterVersion, setFilterStatus, setFilterPriority, setFilterModule, setKbSearch, setKbMode, setAttempt, setCreate, selectTask, selectSession, openAttemptSession, openCreate, openEdit, navigate, moveTask, createVersionFor, createTaskForVersion, togglePreviewWrap, showArchivedSessions, archivedSessionIds, archiveBlockedIds, archiveBusySessionId, onToggleArchivedSessions, onArchiveSession, onUnarchiveSession } = props
+  const { t, agentPresets, route, view, snapshot, preferences, setPreferences, activeCount, pinnedProjects, updatePreferences, displayProject, displayVersion, displayVersionProject, detailTask, detailAttemptRows, detailModules, headerTitle, detailPriority, selected, available, failure, held, executionSession, liveTaskIds, filter, filterProject, filterVersion, filterStatus, filterPriority, filterModule, kbSearch, kbMode, currentProject, currentVersion, auditRows, execution, loadTaskChanges, generateLock, workspaceStatus, openPath, restoreWorkspaceArtifact, versionContext, SessionProvider, renderSlot, setProject, setVersion, setTask, setSelected, setExecutionSession, setPinnedProjects, setFilterProject, setFilterVersion, setFilterStatus, setFilterPriority, setFilterModule, setKbSearch, setKbMode, setAttempt, setCreate, selectTask, selectSession, openAttemptSession, openCreate, openEdit, navigate, moveTask, createVersionFor, createTaskForVersion, togglePreviewWrap, showArchivedSessions, archivedSessionIds, archiveBlockedIds, archiveBusySessionId, onToggleArchivedSessions, onArchiveSession, onUnarchiveSession, extensionCatalog, listExtensions, setExtensionEnabled } = props
   const note: CSSProperties = { padding: 12, borderRadius: 8, color: 'var(--loom-text)', background: 'var(--loom-surface-2)', lineHeight: 1.6, margin: 0 }
   return <>
       {route === 'home'
@@ -141,6 +146,9 @@ export function LoomRouteContent(props: LoomRouteContentProps): JSX.Element {
             onChange={updatePreferences}
             onUnpin={id => setPinnedProjects(current => current.filter(candidate => candidate !== id))}
             onBack={() => navigate('board')}
+            extensionCatalog={extensionCatalog}
+            listExtensions={listExtensions}
+            setExtensionEnabled={setExtensionEnabled}
           />
         : route === 'session' && selected === undefined
         ? <main className={shell.center}><div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -209,6 +217,8 @@ export function LoomRouteContent(props: LoomRouteContentProps): JSX.Element {
                     version={displayVersion}
                     snapshot={snapshot}
                     audit={auditRows}
+                    listExtensions={listExtensions}
+                    setExtensionEnabled={setExtensionEnabled}
                     agentPresets={agentPresets}
                     actions={execution}
                     loadChanges={loadTaskChanges}

@@ -21,6 +21,7 @@ import type {
   VersionRecord, WorkspaceChangesRequest, WorkspaceCommitResult, WorkspaceInspection, WorkspaceRecord,
   WorkspaceRepositoryChangesRecord, WorkspaceStatusResult, InspectWorkspaceRequest, DeleteWorkspaceRequest,
   WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlan, WorkspacePlanRequest,
+  LoomExtensionInfo, SetExtensionEnabledRequest,
 } from '../api/index.ts'
 import type { AgentPresetOption } from '../api/agent.ts'
 import type { LoomJobsFace } from './loom-jobs.ts'
@@ -72,6 +73,10 @@ export interface LoomHostPort {
   attachSession(request: AttachSessionRequest): Promise<RemoteResult<TaskRecord>>
   registerTemporarySession(request: RegisterTemporarySessionRequest): Promise<RemoteResult<TemporarySessionRecord>>
   listAgentPresets(): Promise<RemoteResult<{ presets: readonly AgentPresetOption[] }>>
+  /** Every registered Loom extension and the contributions it currently holds. */
+  listExtensions(): Promise<RemoteResult<readonly LoomExtensionInfo[]>>
+  /** Record extension availability for the catalog, or for one task. */
+  setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<RemoteResult<void>>
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
   registerWorkspace(request: RegisterWorkspaceRequest): Promise<RemoteResult<WorkspaceRecord>>
   repositoryBranches(request: RepositoryBranchesRequest): Promise<RemoteResult<RepositoryBranches>>

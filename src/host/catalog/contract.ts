@@ -152,6 +152,11 @@ export interface Catalog {
   createTask(versionId: VersionRecord['id'], title: string, options?: CreateTaskOptions): Promise<TaskRecord>
   updateTask(taskId: TaskRecord['id'], title: string, options?: CreateTaskOptions): Promise<TaskRecord>
   deleteTask(taskId: TaskRecord['id']): Promise<void>
+  /**
+   * Record extension availability for the whole catalog, or for one task when
+   * `taskId` is given; a task entry always wins over the catalog entry.
+   */
+  setExtensionEnabled(extensionId: string, enabled: boolean | null, taskId?: TaskRecord['id']): Promise<void>
   prepareWorkspace(input: PrepareWorkspaceInput): Promise<WorkspaceRecord>
   /**
    * Read the Locks a version workspace could use, their coverage and existing drift.

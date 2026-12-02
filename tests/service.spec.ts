@@ -11,12 +11,14 @@ import { join, resolve, sep } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import Schema from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-typert-protocol'
+import * as fixture from './fixtures/api-testing/plugin.ts'
 import Loom from '../src/index.ts'
 import { createCatalog } from '../src/host/catalog.ts'
 
 declare module '@deepseek-ai/dsh-typert-protocol' { interface PrincipalMap { loomGuest: { kind: 'loomGuest' } } }
 const contexts: Context[] = []
 const dirs: string[] = []
+const linkDirectory = (target: string, path: string) => symlink(target, path, process.platform === 'win32' ? 'junction' : 'dir')
 afterEach(async () => {
   for (const ctx of contexts.splice(0)) await ctx.fiber.dispose()
   for (const dir of dirs.splice(0)) { if (!resolve(dir).startsWith(join(tmpdir(), 'loom-service-'))) throw Error('unsafe cleanup'); await rm(dir, { recursive: true, force: true }) }
@@ -30,6 +32,46 @@ async function setup() {
   const call = (method: string, args: Record<string, unknown> = {}) => ctx.typertGateway.invoke({ namespace: 'loom', method, args, peer })
   return { ctx, call, fiber, dir }
 }
+it('executes the api-testing extension through the real Host gateway', async () => {
+  const { ctx, call, dir } = await setup()
+  const repo = join(dir, 'repo'); await mkdir(repo)
+  const exec = promisify(execFile)
+  await exec('git', ['init', '--quiet', repo])
+  await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
+  await writeFile(join(repo, 'file'), 'content')
+  await exec('git', ['-C', repo, 'add', 'file'])
+  await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
+  const project = await call('createProject', { request: { name: 'Extension smoke', sources: [{ id: 'web', repo, path: 'web' }], modules: [] } }) as { id: string }
+  const version = await call('createVersion', { request: { projectId: project.id, name: 'v', sources: [{ sourceId: 'web', ref: 'HEAD' }] } }) as { id: string }
+  const lock = await call('generateLock', { request: { versionId: version.id } }) as { id: string }
+  const task = await call('createTask', { request: { versionId: version.id, title: 'Extension smoke' } }) as { id: string }
+  const workspace = await call('prepareWorkspace', { request: { path: join(dir, 'ws'), versionId: version.id, lockId: lock.id, branches: { web: 'loom/v1/web-test0001' } } }) as { id: string }
+  await call('startAttempt', { request: { taskId: task.id, workspaceId: workspace.id } })
+  const extension = ctx.plugin(fixture)
+  await extension
+  const request = { sessionId: 'runtime-session', taskId: task.id, extensionId: 'api-testing', method: 'api-testing.create-run', input: JSON.stringify({ caseName: 'runtime' }) }
+  await expect(call('callExtension', { request })).rejects.toThrow('extension_binding_required')
+  await call('attachSession', { request: { taskId: task.id, sessionId: request.sessionId } })
+  const guest = new Peer(ctx, { principal: { kind: 'loomGuest' } })
+  ctx.remoteAccess.registerPolicy('loomGuest', {
+    bindings: () => [{ resource: { kind: 'global' }, role: { name: 'test', resource: 'global', actions: ['loom/callExtension'] } }],
+  })
+  try {
+    await expect(ctx.typertGateway.invoke({ namespace: 'loom', method: 'callExtension', peer: guest, args: { request } })).rejects.toThrow('owner_required')
+  } finally {
+    await guest.dispose()
+  }
+  await expect(call('callExtension', { request })).rejects.toThrow('extension_disabled')
+  await call('setExtensionEnabled', { request: { taskId: task.id, extensionId: request.extensionId, enabled: true } })
+  const created = await call('callExtension', { request })
+  if (typeof created !== 'object' || created === null || !('value' in created) || typeof created.value !== 'string') throw new Error('missing payload')
+  const run: unknown = JSON.parse(created.value)
+  if (typeof run !== 'object' || run === null || !('runId' in run) || typeof run.runId !== 'string') throw new Error('missing run ID')
+  expect(run).toMatchObject({ status: 'queued', caseName: 'runtime' })
+  expect(await call('callExtension', { request: { ...request, method: 'api-testing.get-run', input: JSON.stringify({ runId: run.runId }) } })).toEqual(created)
+  await extension.dispose()
+  expect(await call('extensions')).toEqual([])
+})
 it('creates durable catalog records through the real gateway', async () => {
   const { call } = await setup()
   const project = await call('createProject', { request: { name: 'Shop', sources: [{ id: 'web', repo: '/local/web', path: 'web' }], modules: [] } }) as { id: string }
@@ -67,6 +109,7 @@ it('resolves exact Git commits through the Lock endpoint', async () => {
   const repo = join(dir, 'repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -89,6 +132,7 @@ it('materializes a workspace from a Lock through the gateway', async () => {
   const repo = join(dir, 'repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -185,6 +229,7 @@ it('inspects an existing Git workspace, lists branches and registers it without 
   const repo = join(dir, 'repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -219,6 +264,7 @@ it('creates its own isolated workspace when the request omits a path', async () 
   const repo = join(dir, 'repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -262,6 +308,7 @@ it('runs a task round through a prepared workspace, Session association, review 
   const repo = join(dir, 'repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -285,6 +332,7 @@ it('exposes execution acquisition, blocked handoff and release through the gatew
   const repo = join(dir, 'repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -310,6 +358,7 @@ it('claims a free workspace as soon as its bound Session starts running', async 
   const repo = join(dir, 'repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -356,6 +405,7 @@ it('marks linked sessions with full access and gives the Agent the repository ma
   const exec = promisify(execFile)
   const repo = join(dir, 'repo'); await mkdir(repo)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -379,6 +429,7 @@ it('persists version descriptions and mutation timestamps through the gateway', 
   const repo = join(dir, 'repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -419,6 +470,7 @@ async function runningRound(call: (method: string, args?: Record<string, unknown
   const repo = join(dir, 'gate-repo'); await mkdir(repo)
   const exec = promisify(execFile)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -521,6 +573,7 @@ it('creates a version Lock and an auto workspace in one save', async () => {
   const makeRepo = async (name: string, file: string): Promise<string> => {
     const repo = join(dir, name); await mkdir(repo)
     await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
     await writeFile(join(repo, file), name)
     await exec('git', ['-C', repo, 'add', file])
     await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -566,6 +619,7 @@ it('binds existing git directories as a linked version workspace and rejects det
   const makeRepo = async (name: string): Promise<string> => {
     const repo = join(dir, name); await mkdir(repo)
     await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
     await writeFile(join(repo, 'file.txt'), name)
     await exec('git', ['-C', repo, 'add', 'file.txt'])
     await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -611,6 +665,7 @@ it('rolls back a version created with an invalid workspace name', async () => {
   const exec = promisify(execFile)
   const repo = join(dir, 'repo'); await mkdir(repo)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file.txt'), 'x')
   await exec('git', ['-C', repo, 'add', 'file.txt'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -630,6 +685,7 @@ it('rejects a version when its workspace preparation fails and removes the parti
   const exec = promisify(execFile)
   const repo = join(dir, 'repo'); await mkdir(repo)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file.txt'), 'x')
   await exec('git', ['-C', repo, 'add', 'file.txt'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -650,6 +706,7 @@ it('rejects a missing workspace parent before writing any catalog record', async
   const exec = promisify(execFile)
   const repo = join(dir, 'repo'); await mkdir(repo)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file.txt'), 'x')
   await exec('git', ['-C', repo, 'add', 'file.txt'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -671,6 +728,7 @@ it('reads status for a legacy direct workspace whose Lock predates a repository'
   const beta = join(dir, 'beta'); await mkdir(beta)
   for (const repo of [alpha, beta]) {
     await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
     await writeFile(join(repo, 'file.txt'), `${repo}\n`)
     await exec('git', ['-C', repo, 'add', 'file.txt'])
     await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -682,8 +740,8 @@ it('reads status for a legacy direct workspace whose Lock predates a repository'
   await call('updateVersion', { request: { versionId: version.id, name: 'v', sources: [{ sourceId: 'alpha', ref: 'HEAD' }, { sourceId: 'beta', ref: 'HEAD' }] } })
   await call('generateLock', { request: { versionId: version.id } })
   const root = join(dir, 'direct'); await mkdir(root)
-  await symlink(alpha, join(root, 'alpha'))
-  await symlink(beta, join(root, 'beta'))
+  await linkDirectory(alpha, join(root, 'alpha'))
+  await linkDirectory(beta, join(root, 'beta'))
   const workspace = await call('registerWorkspace', { request: {
     path: root, versionId: version.id, lockId: oldLock.id, mode: 'direct',
     repositories: [
@@ -700,6 +758,7 @@ it('reads workspace status when the Git diff exceeds the default child-process b
   const exec = promisify(execFile)
   const repo = join(dir, 'big'); await mkdir(repo)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'big.txt'), 'one line\n')
   await exec('git', ['-C', repo, 'add', 'big.txt'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -888,6 +947,7 @@ it('extends a managed workspace with a repository the version gained before it s
     const repo = join(dir, name)
     await mkdir(repo)
     await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
     await writeFile(join(repo, 'file'), `${name}\n`)
     await exec('git', ['-C', repo, 'add', 'file'])
     await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -918,6 +978,7 @@ it('refuses a direct workspace that cannot map every repository and reports a la
     const repo = join(dir, name)
     await mkdir(repo)
     await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
     await writeFile(join(repo, 'file'), `${name}\n`)
     await exec('git', ['-C', repo, 'add', 'file'])
     await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -947,6 +1008,7 @@ it('retires a direct workspace and re-registers its directories for another vers
   const exec = promisify(execFile)
   const repo = join(dir, 'repo'); await mkdir(repo)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content\n')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])
@@ -976,6 +1038,7 @@ it('re-binds a cleaned direct workspace to another version without a clean check
   const exec = promisify(execFile)
   const repo = join(dir, 'repo'); await mkdir(repo)
   await exec('git', ['init', '--quiet', repo])
+     await exec('git', ['-C', repo, 'config', 'core.autocrlf', 'false'])
   await writeFile(join(repo, 'file'), 'content\n')
   await exec('git', ['-C', repo, 'add', 'file'])
   await exec('git', ['-C', repo, '-c', 'user.name=Loom Test', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'])

@@ -32,6 +32,8 @@ export type AuditEvent =
   | 'execution.takeover-requested'
   | 'execution.takeover-stopped'
   | 'execution.takeover-blocked'
+  /** An extension's availability changed for the catalog or for one task. */
+  | 'extension.updated'
 
 /** One committed business event; detail is a short human-readable summary. */
 export interface AuditEntry {

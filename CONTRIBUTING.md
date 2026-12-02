@@ -45,17 +45,22 @@ changes. It builds and stages a separate profile, starts DSH on port 3090,
 checks authentication, renders Workloom in headless Chrome when a Chromium
 binary is available, and opens/closes the New menu. It never touches the
 developer's 3080 or 3099 instances. Set `CHROME_PATH` when Chromium is not at
-the default cache path; set `SMOKE_TEMPLATE_HOME` when the verify profile does
-not live in `../.verify-dsh/home`.
+the default cache path. Use `SMOKE_PORT` and `SMOKE_CDP_PORT` for free ports,
+and `SMOKE_HOME` for the parent directory of per-run profiles and logs. No
+existing profile is used as a template.
 
 ## Generated artifacts
 
-`lib/typert.host.*` and `lib/typert.remote-client.*` are generated from the
-plugin's Host FaceModel and are checked in, because the generator needs a
-DeepSeek Harness source checkout to analyze the workspace. Run
-`pnpm run generate` from inside that monorepo after changing Host Remote
-methods, then commit the regenerated files. Everything else under `lib/` is
-build output and is ignored.
+`lib/` is not committed: it holds only build output. `pnpm run build` writes the
+Host and Client bundles. `lib/typert.host.*` and `lib/typert.remote-client.*`
+come from the plugin's Host FaceModel, produced by
+`@deepseek-ai/dsh-typert-generator` (a dev dependency) from the protocol sources
+in a DeepSeek Harness checkout. Point `DSH_HARNESS` at a checkout whose
+`packages/typert/protocol` matches the protocol version in `devDependencies` —
+the sibling `../deepseek-harness` is used by default — and run
+`pnpm run generate`. Regenerate before packing, because `package.json` exports
+those modules. CI does the same with the pinned checkout in
+`.github/workflows/ci.yml`.
 
 ## Code style
 
