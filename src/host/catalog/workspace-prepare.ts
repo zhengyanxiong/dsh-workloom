@@ -170,7 +170,9 @@ export async function prepareWorkspace(runtime: WorkspacePrepareRuntime, input: 
             const pinned = lock.repositories.find(repository => repository.sourceId === source.id)
             const path = requestedBinding?.path ?? (input.auto === undefined
               ? source.path
-              : autoWorkspaceRepositoryPath(String(pinned?.subProjectId ?? 'default'), source))
+              : (pinned?.subProjectId === undefined || pinned.subProjectId === 'default' 
+                  ? source.path 
+                  : autoWorkspaceRepositoryPath(String(pinned.subProjectId), source)))
             const branch = requested[source.id]
             return {
               sourceId: source.id,
@@ -375,7 +377,9 @@ export async function extendWorkspace(
   const branch = existing.find(binding => binding.branch !== undefined && binding.branch !== '')?.branch
   const additions: WorkspaceRepositoryBinding[] = missing.map(source => {
     const pinned = lock.repositories.find(repository => repository.sourceId === source.id)!
-    const path = autoWorkspaceRepositoryPath(String(pinned.subProjectId ?? 'default'), source)
+    const path = (pinned.subProjectId === undefined || pinned.subProjectId === 'default' 
+      ? source.path 
+      : autoWorkspaceRepositoryPath(String(pinned.subProjectId), source))
     return {
       sourceId: source.id,
       ...(pinned.subProjectId === undefined ? {} : { subProjectId: pinned.subProjectId }),

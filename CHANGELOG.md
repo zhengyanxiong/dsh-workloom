@@ -43,6 +43,7 @@ Releases start at 0.1.8 in this repository.
 
 ### Fixed
 
+- Automatic workspace repository directories no longer have extra subproject prefixes when they shouldn't be. The fix ensures that repositories are placed at the root level when `subProjectId` is 'default' or undefined, and only uses subproject directories when there's an actual subproject involved.
 - The Session header's "Task details" button now opens the task workbench from
   the Sessions tab instead of only closing the session panel and returning to
   the session list.
