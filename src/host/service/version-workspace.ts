@@ -43,8 +43,10 @@ export async function prepareVersionWorkspace(
     const branches: Record<string, string> = {}
     const repositories = sources.map(source => {
       const pinned = lock.repositories.find(repository => repository.sourceId === source.id)
-      const subProjectId = pinned?.subProjectId === undefined ? 'default' : String(pinned.subProjectId)
-      const path = autoWorkspaceRepositoryPath(subProjectId, source)
+      const subProjectId = pinned?.subProjectId
+      const path = (subProjectId === undefined || subProjectId === 'default' 
+        ? source.path 
+        : autoWorkspaceRepositoryPath(String(subProjectId), source))
       branches[source.id] = branch
       return { sourceId: source.id, path, targetPath: join(root, path) }
     })
@@ -70,8 +72,14 @@ export async function prepareVersionWorkspace(
     if (current.current === undefined) throw serviceError('detached_head', mapping.targetPath)
     branches[source.id] = current.current
     const pinned = lock.repositories.find(repository => repository.sourceId === source.id)
-    const subProjectId = pinned?.subProjectId === undefined ? 'default' : String(pinned.subProjectId)
-    repositories.push({ sourceId: source.id, path: autoWorkspaceRepositoryPath(subProjectId, source), targetPath: mapping.targetPath })
+    const subProjectId = pinned?.subProjectId
+    repositories.push({ 
+      sourceId: source.id, 
+      path: (subProjectId === undefined || subProjectId === 'default' 
+        ? source.path 
+        : autoWorkspaceRepositoryPath(String(subProjectId), source)), 
+      targetPath: mapping.targetPath 
+    })
   }
   return catalog.registerPreparedWorkspace({
     path: input.rootPath,
