@@ -88,6 +88,10 @@ the entries below will be released together.
 
 ### Fixed
 
+- The built-in dev-flow preset now supplies the required `tool-fs-search` and
+  `tool-todo` composition fields, so a real Agent Session can mount it.
+- A flow task keeps its `running` status when `loom_request_review` records a
+  stage gate; only non-flow tasks use the legacy running→review transition.
 - The Session header's "Task details" button now opens the task workbench from
   the Sessions tab instead of only closing the session panel and returning to
   the session list.

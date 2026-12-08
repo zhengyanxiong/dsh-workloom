@@ -12,6 +12,9 @@ describe('built-in dev-flow preset', () => {
     expect(preset).toContain("resolve('dsh-workloom/package.json')")
     // Built-in stages register from Host code, not from a preset plugin row.
     expect(preset).not.toContain('@loom/ext-requirement')
+    // Required composition choices in the current DSH tool schemas.
+    expect(preset).toContain('sampleOverCapGlobResults: false')
+    expect(preset).toContain('allowParallelInProgress: true')
   })
 
   it('ships the requirement-author skill with a discoverable name', () => {

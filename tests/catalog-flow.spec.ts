@@ -114,6 +114,22 @@ describe('catalog flow persistence', () => {
     expect(completed.attempts.at(-1)?.status).toBe('completed')
   })
 
+
+  it('keeps a flow task running when the generic review report is recorded', async () => {
+    const { catalog, task } = await runningTask()
+    const started = await catalog.startFlow(task.id)
+    const sessionId = brandString<'SessionId'>('session-flow-review')
+    await catalog.attachSession(task.id, sessionId)
+    const reported = await catalog.suggestTaskOutcome(task.id, {
+      sessionId,
+      suggestedStatus: 'review',
+      agentSummary: 'requirement gate requested',
+    })
+    expect(reported.status).toBe('running')
+    expect(reported.outcome?.suggestedStatus).toBe('review')
+    expect(started.flowState?.stages[0]?.status).toBe('running')
+  })
+
   it('rejects a flow state that no longer matches the declaration', async () => {
     const { catalog, task } = await runningTask()
     const started = await catalog.startFlow(task.id)
