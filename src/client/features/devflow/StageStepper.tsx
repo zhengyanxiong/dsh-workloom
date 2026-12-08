@@ -1,11 +1,12 @@
 /**
  * Numbered stage progress strip rendered under the task header.
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { TaskRecord } from 'dsh-workloom/types'
 import { IconCheckOutlineRegular } from '../../ui/primitives.ts'
 import type { LoomKey } from '../../shared/locales.ts'
 import { DEV_FLOW_STAGE_IDS, gateLabelKey, stageLabelKey, stageStatusKey } from './labels.ts'
+import { StageHoverContent } from './StageHover.tsx'
 import classes from './StageStepper.module.css'
 
 type Translate = (key: LoomKey) => string
@@ -28,6 +29,7 @@ export interface StageStepperProps {
 export function StageStepper({ t, task }: StageStepperProps): ReactNode {
   const flow = task.flow
   const state = task.flowState
+  const [hovered, setHovered] = useState<number | null>(null)
   if (flow === undefined || state === undefined) return null
   const declared = flow.stages.map((stage) => String(stage.extensionId))
   const sequence = [
@@ -49,6 +51,11 @@ export function StageStepper({ t, task }: StageStepperProps): ReactNode {
         data-configured={inFlow ? 'true' : 'false'}
         data-current={current ? 'true' : undefined}
         title={gate === undefined ? undefined : t(gateLabelKey(gate.kind))}
+        tabIndex={0}
+        onMouseEnter={() => setHovered(sequenceIndex)}
+        onMouseLeave={() => setHovered(null)}
+        onFocus={() => setHovered(sequenceIndex)}
+        onBlur={() => setHovered(null)}
       >
         <span className={classes.marker} aria-hidden>
           {status === 'passed' ? <IconCheckOutlineRegular size={12} /> : String(sequenceIndex + 1)}
@@ -56,6 +63,9 @@ export function StageStepper({ t, task }: StageStepperProps): ReactNode {
         <span className={classes.name}>{t(stageLabelKey(extensionId))}</span>
         <span className={classes.srOnly}>{inFlow ? t(stageStatusKey(status)) : t('stage.notConfigured')}</span>
         {sequenceIndex < sequence.length - 1 && <span aria-hidden className={classes.line} />}
+        {hovered === sequenceIndex && (
+          <StageHoverContent t={t} task={task} extensionId={extensionId} index={inFlow ? flowIndex : undefined} />
+        )}
       </li>
     })}
   </ol>

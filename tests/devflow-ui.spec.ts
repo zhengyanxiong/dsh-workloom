@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { StageStepper } from '../src/client/features/devflow/StageStepper.tsx'
 import { StageArtifacts } from '../src/client/features/devflow/StageArtifacts.tsx'
-import { StageFlowPane, StageGateCard } from '../src/client/features/devflow/index.ts'
+import { StageFlowPane, StageGateCard, StageHoverContent } from '../src/client/features/devflow/index.ts'
 import { formatClock } from '../src/client/shared/format.ts'
 import { failStage, initialFlowState, requestReview, startFlowState, type FlowExtensionId, type StageArtifact, type TaskFlowConfig } from '../src/domain/flow.ts'
 import type { TaskRecord } from '../src/api/records.ts'
@@ -172,5 +172,39 @@ describe('pending approvals', () => {
       temporarySessions: [], audit: [], executions: [],
     }
     expect(pendingApprovalTasks(snapshot).map((task) => task.id)).toEqual([reviewed.id])
+  })
+})
+
+describe('dev-flow stage hover', () => {
+  it('shows gate checks and the latest artifact', () => {
+    const artifact = {
+      id: 'artifact-1',
+      stageId: requirement,
+      content: '## 目标\n完成结算',
+      at: '2026-12-07T00:00:00.000Z',
+      updatedAt: '2026-12-07T00:00:00.000Z',
+      by: 'agent' as const,
+      externalRef: 'loom:task-1/requirement',
+    }
+    const reviewed: TaskFlowConfig = {
+      presetId: 'dev-flow-standard',
+      stages: [{ extensionId: requirement, gate: { kind: 'human', checks: [{ id: 'verifiable', label: '需求可验证' }] } }],
+    }
+    const base = taskWith([artifact])
+    const task: TaskRecord = {
+      ...base,
+      flow: reviewed,
+      flowState: requestReview(reviewed, startFlowState(reviewed, initialFlowState(reviewed)), 'agent'),
+    }
+    const html = renderToStaticMarkup(createElement(StageHoverContent, { t: translate, task, extensionId: 'requirement', index: 0 }))
+    expect(html).toContain('stage.reviewBasis')
+    expect(html).toContain('需求可验证')
+    expect(html).toContain('loom:task-1/requirement')
+    expect(html).toContain('完成结算')
+  })
+
+  it('marks a stage outside the flow as not configured', () => {
+    const html = renderToStaticMarkup(createElement(StageHoverContent, { t: translate, task: taskWith([]), extensionId: 'design', index: undefined }))
+    expect(html).toContain('stage.notConfigured')
   })
 })

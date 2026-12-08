@@ -24,6 +24,7 @@ import { cssText as stageStepperCss } from '../features/devflow/StageStepper.mod
 import { cssText as stageArtifactsCss } from '../features/devflow/StageArtifacts.module.css'
 import { cssText as stageGateCss } from '../features/devflow/StageGateCard.module.css'
 import { cssText as stageFlowCss } from '../features/devflow/StageFlowPane.module.css'
+import { cssText as stageHoverCss } from '../features/devflow/StageHover.module.css'
 import { cssText as taskFlowCss } from '../features/devflow/TaskFlowFields.module.css'
 import { cssText as settingsRowsCss } from '../features/settings/LoomSettings.module.css'
 import { cssText as settingsCss } from '../features/settings/LoomSettingsPage.module.css'
@@ -66,6 +67,7 @@ export function LoomThemeStyles(): JSX.Element {
     <style data-loom-stage-artifacts>{stageArtifactsCss}</style>
     <style data-loom-stage-gate>{stageGateCss}</style>
     <style data-loom-stage-flow>{stageFlowCss}</style>
+    <style data-loom-stage-hover>{stageHoverCss}</style>
     <style data-loom-task-flow>{taskFlowCss}</style>
     <style data-loom-settings-rows>{settingsRowsCss}</style>
     <style data-loom-settings>{settingsCss}</style>

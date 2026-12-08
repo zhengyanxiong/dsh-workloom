@@ -16,6 +16,7 @@ and no dev-flow package needs to be installed.
 | Built-in registration | `src/host/extensions/builtin.ts` |
 | Dev-flow UI | `src/client/features/devflow/` |
 | Ouroboros Tests tab | `src/client/features/ouroboros/` |
+| Stage hover card | `src/client/features/devflow/StageHover.tsx` |
 | Agent preset | `presets/dev-flow-standard.patch.yml` |
 | Stage skills | `skills/requirement-author/SKILL.md`, `skills/dev-flow-stage-author/SKILL.md` |
 
