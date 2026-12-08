@@ -21,14 +21,14 @@ at 0.3.6 until the remaining Settings, FlowEditor and release work is complete.
 
 ### 1. Settings → Dev-flow
 
-- Overview: preset variants, default preset, six-stage summary.
-- Persona: prefix/suffix, complete, includeRuntimeContext; persist to the profile
-  patch, not task or Session data.
-- Flow: card editor for stage order, gate kind and gate description; add/remove
-  stages; save with revision/optimistic lock.
-- Extensions: enable/disable the built-in stage extensions and show their
-  capabilities.
-- Tests: settings read/write, validation and dark/light rendering.
+- Done: preset/persona overview, six-stage default flow editor, browser-local
+  persistence, and TaskForm default integration.
+- Blocked: Persona/profile-patch writing. DSH's preset registry has no write
+  API; a new preset or override is a bundle patch installed through
+  `plugin_manager`, not a Loom Remote. Decide whether to add a Host bundle-patch
+  writer before implementing editable Persona.
+- Still to do: a settings-level revision/optimistic lock if profile patches are
+  added; tests for dark/light rendering of the new section.
 
 ### 2. FlowEditor
 

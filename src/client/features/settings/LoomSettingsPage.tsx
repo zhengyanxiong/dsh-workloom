@@ -8,6 +8,7 @@ import { resolveLoomTheme, type LoomThemeAttribute, type LoomThemePreference } f
 import { LoomButton } from '../../ui/Button.tsx'
 import { LoomUpdateSection } from './LoomUpdateSection.tsx'
 import { LoomExtensionsSection } from './LoomExtensionsSection.tsx'
+import { LoomDevFlowSection } from './LoomDevFlowSection.tsx'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { LoomExtensionInfo, LoomExtensionTaskConfig, SetExtensionEnabledRequest } from 'dsh-workloom/types'
 import { LoomSegmented } from '../../ui/Segmented.tsx'
@@ -15,7 +16,7 @@ import classes from './LoomSettingsPage.module.css'
 
 type Translate = (key: LoomKey) => string
 
-type SectionId = 'appearance' | 'interface' | 'workspace' | 'extensions' | 'startup' | 'pinned' | 'about'
+type SectionId = 'appearance' | 'interface' | 'workspace' | 'devflow' | 'extensions' | 'startup' | 'pinned' | 'about'
 
 const THEME_CARDS: readonly { readonly value: Exclude<LoomThemePreference, 'auto'>; readonly label: LoomKey; readonly hint: LoomKey }[] = [
   { value: 'paper', label: 'theme.paper', hint: 'theme.paperHint' },
@@ -108,6 +109,7 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
     { id: 'appearance', label: 'settings.appearance' },
     { id: 'interface', label: 'settings.interfaceSection' },
     { id: 'workspace', label: 'settings.workspace' },
+    { id: 'devflow', label: 'settings.devFlow' },
     { id: 'extensions', label: 'settings.extensions' },
     { id: 'startup', label: 'settings.startup' },
     { id: 'pinned', label: 'settings.pinned' },
@@ -236,6 +238,10 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
             } />
             <SettingRow label={t('settings.contextOpen')} control={<Switch checked={preferences.contextOpen} onChange={next => onChange({ ...preferences, contextOpen: next })} label={t('settings.contextOpen')} />} />
           </div>
+        </section>
+        <section id="loom-settings-devflow" className={classes.section} aria-label={t('settings.devFlow')}>
+          <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.devFlow')}</h2><span className={classes.sectionHint}>{t('settings.devFlowHint')}</span></div>
+          <LoomDevFlowSection t={t} preferences={preferences} onChange={onChange} />
         </section>
         <section id="loom-settings-extensions" className={classes.section} aria-label={t('settings.extensions')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.extensions')}</h2><span className={classes.sectionHint}>{t('settings.extensionsHint')}</span></div>

@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import type { LoomThemePreference } from '../../theme/selection.ts'
 import { LoomSelect, type LoomSelectOption } from '../../ui/Select.tsx'
+import { DEV_FLOW_STAGE_IDS, type TaskFlowStageDraft } from '../devflow/index.ts'
 import classes from './LoomSettings.module.css'
 
 /** Text-size steps offered by the settings page. */
@@ -45,6 +46,8 @@ export interface LoomPreferences {
   readonly collapseSidebar: boolean
   /** Whether the native sidebar collapses while Workloom is the active panel. */
   readonly autoCollapseSidebar: boolean
+  /** Default stage order/gates used when a new dev-flow task is created. */
+  readonly devFlowStages: readonly TaskFlowStageDraft[]
 }
 
 /** Defaults used when storage is empty or malformed. */
@@ -53,6 +56,7 @@ export const DEFAULT_PREFERENCES: LoomPreferences = {
   fontSize: 14, reducedMotion: false, contextOpen: true, sidebarWidth: 240, asideWidth: 344, previewWidth: 560, // design-allow: preference defaults, not CSS declarations
   bottomHeight: 220, sessionLimit: 5, previewWrap: true, wipLimit: 3, openOnLoad: false,
   collapseSidebar: false, autoCollapseSidebar: true,
+  devFlowStages: DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const })),
 }
 const STORAGE_KEY = 'loom.preferences'
 
@@ -90,9 +94,27 @@ export function readPreferences(): LoomPreferences {
       return typeof raw === 'number' && Number.isFinite(raw) ? Math.min(Math.max(Math.round(raw), min), max) : fallback
     }
     const fontSize = FONT_SIZES.find(candidate => candidate === record.fontSize) ?? 14
+    const knownStages = new Set<string>(DEV_FLOW_STAGE_IDS)
+    const seenStages = new Set<string>()
+    const parsedStages: readonly TaskFlowStageDraft[] | undefined = Array.isArray(record.devFlowStages)
+      ? (record.devFlowStages as unknown[]).flatMap((item): TaskFlowStageDraft[] => {
+        if (typeof item !== 'object' || item === null || Array.isArray(item)) return []
+        const entry = item as Record<string, unknown>
+        if (typeof entry.extensionId !== 'string' || !knownStages.has(entry.extensionId)) return []
+        const gate = entry.gate
+        if (gate !== 'auto' && gate !== 'human') return []
+        if (seenStages.has(entry.extensionId)) return []
+        seenStages.add(entry.extensionId)
+        return [{ extensionId: entry.extensionId, gate }]
+      })
+      : undefined
+    const rawStages = record.devFlowStages
+    const devFlowStages = parsedStages !== undefined && (parsedStages.length > 0 || (Array.isArray(rawStages) && rawStages.length === 0))
+      ? parsedStages
+      : DEFAULT_PREFERENCES.devFlowStages
     return {
       view, kanbanMode, boardView, theme, density, fontSize, reducedMotion, contextOpen, previewWrap,
-      openOnLoad, collapseSidebar, autoCollapseSidebar,
+      openOnLoad, collapseSidebar, autoCollapseSidebar, devFlowStages,
       sidebarWidth: size('sidebarWidth', DEFAULT_PREFERENCES.sidebarWidth, 200, 420),
       asideWidth: size('asideWidth', DEFAULT_PREFERENCES.asideWidth, 320, 460),
       previewWidth: size('previewWidth', DEFAULT_PREFERENCES.previewWidth, 300, 720),

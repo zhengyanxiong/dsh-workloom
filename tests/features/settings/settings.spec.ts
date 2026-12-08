@@ -42,6 +42,8 @@ it('accepts and exposes the 16px text size', async () => {
     onBack: () => {},
   }))
   expect(html).toContain('>16</button>')
+  expect(html).toContain('loom-settings-devflow')
+  expect(html).toContain(en['settings.devFlow'])
 })
 
 it('shows the plugin version and an update check in the About section', async () => {
@@ -72,4 +74,17 @@ it('clamps the stored left-sidebar width', () => {
   expect(readPreferences().sidebarWidth).toBe(200)
   vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ sidebarWidth: 'wide' }), setItem: () => {} })
   expect(readPreferences().sidebarWidth).toBe(DEFAULT_PREFERENCES.sidebarWidth)
+})
+
+it('round-trips a custom default dev-flow order and gate', () => {
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ devFlowStages: [{ extensionId: 'design', gate: 'auto' }, { extensionId: 'requirement', gate: 'human' }] }), setItem: () => {} })
+  expect(readPreferences().devFlowStages).toEqual([
+    { extensionId: 'design', gate: 'auto' },
+    { extensionId: 'requirement', gate: 'human' },
+  ])
+})
+
+it('falls back to the built-in six stages for unknown default stages', () => {
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ devFlowStages: [{ extensionId: 'unknown', gate: 'auto' }] }), setItem: () => {} })
+  expect(readPreferences().devFlowStages).toEqual(DEFAULT_PREFERENCES.devFlowStages)
 })

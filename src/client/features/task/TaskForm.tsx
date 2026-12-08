@@ -41,6 +41,8 @@ interface TaskFormProps {
   pickDirectory?: ((startPath?: string) => Promise<string | null>) | undefined
   /** Preset catalog for the per-task Agent preset override. */
   agentPresets?: readonly AgentPresetOption[] | undefined
+  /** Default flow used for new dev-flow tasks; falls back to the built-in six stages. */
+  devFlowStages?: readonly TaskFlowStageDraft[] | undefined
   create(request: CreateTaskRequest): Promise<RemoteResult<TaskRecord>>
   update?(request: UpdateTaskRequest): Promise<RemoteResult<TaskRecord>>
   task?: TaskRecord
@@ -60,13 +62,12 @@ const TASK_STEPS: readonly { readonly key: TaskStep; readonly label: LoomKey }[]
 ]
 const PRIORITY_LABEL: Readonly<Record<TaskPriority, LoomKey>> = { low: 'task.priority.low', normal: 'task.priority.normal', high: 'task.priority.high' }
 
-/** Default six-stage flow for a dev-flow task. */
-const defaultFlowStages = (): readonly TaskFlowStageDraft[] =>
-  DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const }))
 
 /** Create or edit one task under the selected version. */
-export function TaskForm({ t, version, project, workspaces, versionWorkspaces, onRefresh, inspectWorkspacePlan, generateLock, createWorkspace, useWorkspaceDirectory, pickDirectory, agentPresets = [], create, update, task, onCreated, open: controlledOpen, onOpenChange, onBusyChange }: TaskFormProps) {
+export function TaskForm({ t, version, project, workspaces, versionWorkspaces, onRefresh, inspectWorkspacePlan, generateLock, createWorkspace, useWorkspaceDirectory, pickDirectory, agentPresets = [], devFlowStages, create, update, task, onCreated, open: controlledOpen, onOpenChange, onBusyChange }: TaskFormProps) {
   const editing = task !== undefined
+  const defaultFlowStages = (): readonly TaskFlowStageDraft[] =>
+    devFlowStages ?? DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const }))
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
   const setOpen = (value: boolean): void => { setInternalOpen(value); onOpenChange?.(value) }

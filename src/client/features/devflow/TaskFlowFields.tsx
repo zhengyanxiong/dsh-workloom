@@ -37,6 +37,8 @@ export interface TaskFlowFieldsProps {
   readonly stages: readonly TaskFlowStageDraft[]
   readonly onEnabledChange: (enabled: boolean) => void
   readonly onStagesChange: (stages: readonly TaskFlowStageDraft[]) => void
+  /** Hide the enable switch when the host page already owns the toggle. */
+  readonly showSwitch?: boolean | undefined
 }
 
 /**
@@ -45,7 +47,7 @@ export interface TaskFlowFieldsProps {
  * @param props - translator, current draft and change callbacks.
  * @returns the stage-card editor.
  */
-export function TaskFlowFields({ t, enabled, stages, onEnabledChange, onStagesChange }: TaskFlowFieldsProps): ReactNode {
+export function TaskFlowFields({ t, enabled, stages, onEnabledChange, onStagesChange, showSwitch = true }: TaskFlowFieldsProps): ReactNode {
   const used = new Set(stages.map((stage) => stage.extensionId))
   const nextStage = DEV_FLOW_STAGE_IDS.find((id) => !used.has(id))
   function update(index: number, patch: Partial<TaskFlowStageDraft>): void {
@@ -64,7 +66,7 @@ export function TaskFlowFields({ t, enabled, stages, onEnabledChange, onStagesCh
     <div className={classes.head}>
       <span className={classes.label}>{t('task.flow')}</span>
       <span className={classes.count}>{t('task.flowCount').replace('{count}', String(stages.length))}</span>
-      <Switch checked={enabled} onChange={onEnabledChange} label={t('task.flow')} />
+      {showSwitch && <Switch checked={enabled} onChange={onEnabledChange} label={t('task.flow')} />}
     </div>
     <p className={classes.hint}>{t('task.flowHint')}</p>
     {enabled && <>
