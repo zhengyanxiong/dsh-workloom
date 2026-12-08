@@ -1,4 +1,4 @@
-# dev-flow standard preset: one agent composition for the requirement stage.
+# dev-flow standard preset: one agent composition for the six dev-flow stages.
 # Stage extensions live in ../cordis.patch.yml because registerExtension is
 # host-global and must not run once per preset generation.
 - insert:
@@ -7,7 +7,7 @@
       config:
         id: dev-flow-standard
         name: dev-flow 标准流程
-        description: 需求 → 人工审批；后续阶段逐步开放。
+        description: 需求 → 设计 → 实现 → 测试 → 验收 → 交付；每阶段人工/自动 gate。
         order: 10
         plugins:
           - id: persona

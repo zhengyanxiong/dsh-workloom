@@ -11,6 +11,7 @@ import type {
   LoomExtensionId,
   StageArtifact,
 } from '../../api/extensions.ts'
+import { validateEmptyProfileConfig } from './artifact-input.ts'
 import { checkRequirement, parseCheckInput, parseSubmitInput, type CheckInput, type SubmitInput } from './requirement-parse.ts'
 
 /** Stable extension identity used by task flows and the preset skill. */
@@ -57,12 +58,7 @@ export function createRequirementExtension(): LoomExtensionDefinition<Record<str
     defaultEnabled: true,
     gateChecks: REQUIREMENT_GATE_CHECKS,
     profileConfig: {},
-    validateProfileConfig: (value) => {
-      if (typeof value !== 'object' || value === null || Object.keys(value).length > 0) {
-        throw new Error('requirement profile config must be empty')
-      }
-      return {}
-    },
+    validateProfileConfig: validateEmptyProfileConfig,
     activate: (context) => {
       const disposers = [
         context.registerControlledApi(submitApi()),

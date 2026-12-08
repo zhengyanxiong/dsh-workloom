@@ -271,6 +271,10 @@ async function main() {
     assert.equal(requirement?.gateChecks.length, 3)
     const ouroboros = extensions.find(entry => entry.extensionId === 'ouroboros')
     assert.equal(ouroboros?.defaultEnabled, true)
+    for (const extensionId of ['design', 'code', 'test', 'accept', 'delivery']) {
+      const stage = extensions.find(entry => entry.extensionId === extensionId)
+      assert.equal(stage?.gateChecks.length > 0, true, `${extensionId} gate checks missing`)
+    }
     console.log('5/6 approve path')
     const first = await createBinding(call, 'approve')
     const taskId = first.task.id

@@ -21,3 +21,15 @@ describe('built-in dev-flow preset', () => {
     expect(skill).toContain('loom_request_review')
   })
 })
+
+describe('built-in stage author skill', () => {
+  it('documents all five stage APIs and required sections', () => {
+    const skill = read('../skills/dev-flow-stage-author/SKILL.md')
+    expect(skill).toMatch(/^---\nname: dev-flow-stage-author\ndescription: .+\n---/u)
+    for (const stage of ['design', 'code', 'test', 'accept', 'delivery']) {
+      expect(skill).toContain(`${stage}.submit`)
+    }
+    expect(skill).toContain('ouroboros.create-run')
+    expect(skill).toContain('loom_request_review')
+  })
+})

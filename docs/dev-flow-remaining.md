@@ -6,15 +6,15 @@ is the handoff for the next task; the package version intentionally stays at
 
 ## Current built-in inventory
 
-- Stage extension: `requirement` (`src/host/extensions/requirement.ts`), with
-  three gate checks and the requirement author skill.
+- Stage extensions: `requirement`, `design`, `code`, `test`, `accept`,
+  `delivery`. The latter five use the shared `stage-extension.ts` contract with
+  `<stage>.submit` / `.list` / `.check`.
 - Capability extension: `ouroboros` (`src/host/extensions/ouroboros/`), which
-  provides the test run/report APIs and the Tests tab. It is **not** the `test`
-  stage extension and is not part of `DEV_FLOW_STAGE_IDS`.
-- Registered in `builtin.ts`: only `requirement` and `ouroboros`.
-- Missing stage extensions: `design`, `code`, `test`, `accept`, `delivery`.
-- The six-stage rail in the UI is currently a template; a task flow still
-  declares only `requirement` until the other five exist.
+  provides the test run/report APIs and the Tests tab. The `test` stage reuses
+  it; it does not duplicate the provider.
+- Registered in `builtin.ts`: all six stages plus the Ouroboros capability.
+- The task form now defaults a dev-flow task to all six stages (`n / 6`).
+- Skill: `requirement-author` plus `dev-flow-stage-author`.
 
 ## 1. Settings → Dev-flow
 
@@ -72,7 +72,8 @@ focused tests, and skipped/disabled behavior.
 
 ## Current baseline
 
-- Workloom commit: `b09184d` (`feat(workloom): build dev-flow into the workbench`).
-- Dev-flow archive commit: `695ac26` (`chore: archive dev-flow repository after migration`).
-- Built-in stages today: `requirement`, plus the Ouroboros test Host API/Tests tab.
-- Tests: 138 files / 753 tests; dev-flow smoke passes.
+- Workloom commits: `b09184d` (dev-flow built in), `1c612d6` (remaining work),
+  `5e26f16` (inventory clarification).
+- The five stage extensions, six-stage default flow and stage author skill are
+  implemented in the working tree and will be committed next.
+- Tests: 139 files / 757 tests; dev-flow smoke passes.

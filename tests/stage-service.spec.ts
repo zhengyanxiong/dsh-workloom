@@ -59,9 +59,9 @@ async function setup() {
   const workspace = await call('prepareWorkspace', {
     request: { path: join(dir, 'ws'), versionId: version.id, lockId: lock.id, branches: { web: 'loom/v1/web-stage0001' } },
   }) as { id: string }
-  const createTask = async (title: string): Promise<string> => {
+  const createTask = async (title: string, taskFlow = flow): Promise<string> => {
     const task = await call('createTask', {
-      request: { versionId: version.id, title, agentPreset: 'dev-flow-standard', flow },
+      request: { versionId: version.id, title, agentPreset: 'dev-flow-standard', flow: taskFlow },
     }) as { id: string }
     await call('startAttempt', { request: { taskId: task.id, workspaceId: workspace.id } })
     await call('attachSession', { request: { taskId: task.id, sessionId: `session-${task.id}` } })
@@ -121,4 +121,49 @@ it('rejects with feedback and returns the stage to running', async () => {
   expect(rejected.flowState.stages[0]?.status).toBe('running')
   expect(rejected.flowState.stages[0]?.feedback).toBe('边界不清')
   await expect(call('stageAction', { request: { taskId, action: 'reject' } })).rejects.toThrow(/feedback/u)
+})
+
+it('runs the five additional stage extensions through the gateway', async () => {
+  const { call, createTask } = await setup()
+  const ids = ['requirement', 'design', 'code', 'test', 'accept', 'delivery'] as const
+  const sixFlow = {
+    presetId: 'dev-flow-standard',
+    stages: ids.map((extensionId) => ({ extensionId, gate: { kind: 'human' as const } })),
+  }
+  const contents: Record<(typeof ids)[number], string> = {
+    requirement: '## 目标\n完成。\n\n## 边界\n不做 X\n\n## 验收标准\n- A 通过',
+    design: '## 决策\nADR\n\n## 备选方案\nA/B\n\n## 接口与边界\n接口\n\n## 风险与回滚\n回滚',
+    code: '## 改动\n代码\n\n## 测试\n单测\n\n## 验证\ntest 绿\n\n## 影响\n无',
+    test: '## 执行结果\nrun_1 通过\n\n## 报告\nrun_1\n\n## 证据\n报告\n\n## 失败项\n无',
+    accept: '## 验收矩阵\n- A 通过\n\n## 证据\n日志\n\n## 阻塞\n无\n\n## 结论\n通过',
+    delivery: '## 交付物\n代码\n\n## 发布\nv1\n\n## CI\n绿\n\n## 部署\n完成\n\n## 回滚\n回滚步骤\n\n## 后续\n无',
+  }
+  const taskId = await createTask('Six stages', sixFlow)
+  const sessionId = `session-${taskId}`
+  for (const [index, id] of ids.entries()) {
+    const submitted = await call('callExtension', {
+      request: {
+        sessionId, taskId, extensionId: id, method: `${id}.submit`,
+        input: JSON.stringify({ content: contents[id] }),
+      },
+    }) as { value: string }
+    expect(JSON.parse(submitted.value)).toMatchObject({ externalRef: `loom:${taskId}/${id}` })
+    const checked = await call('callExtension', {
+      request: { sessionId, taskId, extensionId: id, method: `${id}.check`, input: '{}' },
+    }) as { value: string }
+    expect(JSON.parse(checked.value)).toMatchObject({ ok: true })
+    const review = await call('stageAction', { request: { taskId, action: 'request_review' } }) as {
+      flowState: { stages: { status: string }[]; current: number }
+    }
+    expect(review.flowState.stages[index]?.status).toBe('awaiting_review')
+    const approved = await call('stageAction', { request: { taskId, action: 'approve' } }) as {
+      status: string
+      flowState: { current: number }
+    }
+    if (index === ids.length - 1) {
+      expect(approved.status).toBe('completed')
+    } else {
+      expect(approved.flowState.current).toBe(index + 1)
+    }
+  }
 })

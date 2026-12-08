@@ -11,7 +11,7 @@ import type { LoomKey } from '../../shared/locales.ts'
 import { alert, card, field, fieldLabel, footer, footerSpacer, formStyle, hint, input, previewRow, stack, textarea } from '../forms/styles.ts'
 import { FailureNotice } from '../forms/FailureNotice.tsx'
 import { taskRequest } from '../forms/drafts.ts'
-import { TaskFlowFields, stageLabelKey, type TaskFlowStageDraft } from '../devflow/index.ts'
+import { DEV_FLOW_STAGE_IDS, TaskFlowFields, stageLabelKey, type TaskFlowStageDraft } from '../devflow/index.ts'
 import { Translate } from '../forms/types.ts'
 import { WorkspaceChoice, type WorkspaceCreateOutcome, type WorkspaceCreationInput } from '../workspace/WorkspaceChoice.tsx'
 import { workspaceSourceGroups } from '../workspace/workspace-refs.ts'
@@ -60,6 +60,10 @@ const TASK_STEPS: readonly { readonly key: TaskStep; readonly label: LoomKey }[]
 ]
 const PRIORITY_LABEL: Readonly<Record<TaskPriority, LoomKey>> = { low: 'task.priority.low', normal: 'task.priority.normal', high: 'task.priority.high' }
 
+/** Default six-stage flow for a dev-flow task. */
+const defaultFlowStages = (): readonly TaskFlowStageDraft[] =>
+  DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const }))
+
 /** Create or edit one task under the selected version. */
 export function TaskForm({ t, version, project, workspaces, versionWorkspaces, onRefresh, inspectWorkspacePlan, generateLock, createWorkspace, useWorkspaceDirectory, pickDirectory, agentPresets = [], create, update, task, onCreated, open: controlledOpen, onOpenChange, onBusyChange }: TaskFormProps) {
   const editing = task !== undefined
@@ -79,7 +83,7 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
   const [advancedFlow, setAdvancedFlow] = useState(false)
   const [flowStages, setFlowStages] = useState<readonly TaskFlowStageDraft[]>(() =>
     task?.flow?.stages.map(stage => ({ extensionId: String(stage.extensionId), gate: stage.gate?.kind ?? 'human' }))
-      ?? (!editing && projectDevFlow ? [{ extensionId: 'requirement', gate: 'human' as const }] : []))
+      ?? (!editing && projectDevFlow ? defaultFlowStages() : []))
   const projectPreset = agentPresets.find(preset => preset.id === projectPresetId)
   const projectPresetLabel = projectPresetId === undefined ? t('project.agentPresetDefault') : projectPreset?.name ?? projectPresetId
   const devFlowPresets = agentPresets.filter(preset => preset.id.startsWith('dev-flow-'))
@@ -88,7 +92,7 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
     const devFlow = value.startsWith('dev-flow-') || (value === '' && projectDevFlow)
     setFlowEnabled(devFlow)
     if (devFlow) {
-      if (flowStages.length === 0) setFlowStages([{ extensionId: 'requirement', gate: 'human' }])
+      if (flowStages.length === 0) setFlowStages(defaultFlowStages())
       return
     }
     setFlowStages([])
@@ -212,7 +216,7 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
         stages={flowStages}
         onEnabledChange={value => {
           setFlowEnabled(value)
-          if (value && flowStages.length === 0) setFlowStages([{ extensionId: 'requirement', gate: 'human' }])
+          if (value && flowStages.length === 0) setFlowStages(defaultFlowStages())
         }}
         onStagesChange={stages => {
           setFlowStages(stages)

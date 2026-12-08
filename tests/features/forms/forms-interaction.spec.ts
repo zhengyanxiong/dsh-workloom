@@ -8,6 +8,7 @@ import { projectRequest, sourcePathsOverlap } from '../../../src/client/features
 import { TaskForm } from '../../../src/client/features/task/TaskForm.tsx'
 import { BranchPicker } from '../../../src/client/features/forms/fields.tsx'
 import { VersionForm } from '../../../src/client/features/version/VersionForm.tsx'
+import { DEV_FLOW_STAGE_IDS } from '../../../src/client/features/devflow/index.ts'
 import { en, type LoomKey } from '../../../src/client/shared/locales.ts'
 import type { ProjectRecord, TaskRecord, VersionRecord } from 'dsh-workloom/types'
 
@@ -271,7 +272,7 @@ it('enables the project-default dev-flow when creating a task', async () => {
   await click(en['form.create'])
   expect(created).toMatchObject({
     title: 'Ship',
-    flow: { stages: [{ extensionId: 'requirement', gate: { kind: 'human' } }] },
+    flow: { stages: DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: { kind: 'human' } })) },
   })
 })
 

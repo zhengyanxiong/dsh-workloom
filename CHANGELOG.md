@@ -13,6 +13,11 @@ the entries below will be released together.
 
 ### Added
 
+- Built-in design, code, test, accept and delivery stage extensions with shared
+  `submit`/`list`/`check` APIs, section validation and static gate checks. The
+  test stage reuses the Ouroboros capability.
+- The `dev-flow-standard` task default now declares all six stages, and the
+  stage author skill documents each stage's required sections and APIs.
 - Dev-flow stage model: tasks may declare `flow.stages`, carry a seven-state
   `flowState`, and store Host-owned `artifacts`. A new `stageAction` Remote
   approves, rejects, retries, falls back, takes over and resumes the current

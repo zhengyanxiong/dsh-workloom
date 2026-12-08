@@ -10,12 +10,14 @@ and no dev-flow package needs to be installed.
 |---|---|
 | Requirement stage | `src/host/extensions/requirement.ts` |
 | Requirement parse/check | `src/host/extensions/requirement-parse.ts` |
+| Additional stages | `src/host/extensions/stages.ts` |
+| Shared stage contract | `src/host/extensions/stage-extension.ts` |
 | Ouroboros test stage (Host) | `src/host/extensions/ouroboros/` |
 | Built-in registration | `src/host/extensions/builtin.ts` |
 | Dev-flow UI | `src/client/features/devflow/` |
 | Ouroboros Tests tab | `src/client/features/ouroboros/` |
 | Agent preset | `presets/dev-flow-standard.patch.yml` |
-| Stage skill | `skills/requirement-author/SKILL.md` |
+| Stage skills | `skills/requirement-author/SKILL.md`, `skills/dev-flow-stage-author/SKILL.md` |
 
 `src/host/service.ts` builds a `FlowHost` through
 `src/host/service/flow-host.ts`; that factory creates the extension host,
