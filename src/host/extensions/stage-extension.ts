@@ -19,6 +19,11 @@ export interface StageSection {
   readonly id: string
   readonly heading: string
   readonly message: string
+  /** Optional content evidence required after the heading is present. */
+  readonly evidence?: {
+    readonly pattern: RegExp
+    readonly message: string
+  } | undefined
 }
 
 /** Static declaration of one built-in stage extension. */
@@ -46,9 +51,16 @@ export function checkStageSections(content: string, sections: readonly StageSect
   if (text === '') {
     return { ok: false, failures: [{ id: 'empty', severity: 'error', message: '阶段产物为空' }] }
   }
-  const failures: StageFailure[] = sections
-    .filter((section) => !headingPattern(section.heading).test(text))
-    .map((section) => ({ id: section.id, severity: 'error' as const, message: section.message }))
+  const failures: StageFailure[] = []
+  for (const section of sections) {
+    if (!headingPattern(section.heading).test(text)) {
+      failures.push({ id: section.id, severity: 'error', message: section.message })
+      continue
+    }
+    if (section.evidence !== undefined && !section.evidence.pattern.test(text)) {
+      failures.push({ id: section.id, severity: 'error', message: section.evidence.message })
+    }
+  }
   return { ok: failures.length === 0, failures }
 }
 

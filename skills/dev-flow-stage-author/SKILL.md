@@ -52,6 +52,9 @@ provider.
 ## Rules
 
 - Never invent test results, CI output or acceptance evidence.
+- Evidence checks: `code` must list a changed file/bullet and a command/result;
+  `test` must include `run_...` or a report URL; `accept` must include a matrix
+  bullet/table and a blocker statement; `delivery` must state the CI result.
 - Keep artifacts concise and link run ids, file paths and commands.
 - Do not skip a human gate; only a human can approve or reject.
 - If a required section is missing, the check fails with the section id.

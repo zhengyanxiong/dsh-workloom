@@ -133,10 +133,10 @@ it('runs the five additional stage extensions through the gateway', async () => 
   const contents: Record<(typeof ids)[number], string> = {
     requirement: '## 目标\n完成。\n\n## 边界\n不做 X\n\n## 验收标准\n- A 通过',
     design: '## 决策\nADR\n\n## 备选方案\nA/B\n\n## 接口与边界\n接口\n\n## 风险与回滚\n回滚',
-    code: '## 改动\n代码\n\n## 测试\n单测\n\n## 验证\ntest 绿\n\n## 影响\n无',
+    code: '## 改动\n- src/a.ts\n\n## 测试\nit(\'a\')\n\n## 验证\npnpm test 通过\n\n## 影响\n无',
     test: '## 执行结果\nrun_1 通过\n\n## 报告\nrun_1\n\n## 证据\n报告\n\n## 失败项\n无',
     accept: '## 验收矩阵\n- A 通过\n\n## 证据\n日志\n\n## 阻塞\n无\n\n## 结论\n通过',
-    delivery: '## 交付物\n代码\n\n## 发布\nv1\n\n## CI\n绿\n\n## 部署\n完成\n\n## 回滚\n回滚步骤\n\n## 后续\n无',
+    delivery: '## 交付物\n代码\n\n## 发布\nv1\n\n## CI\n通过\n\n## 部署\n完成\n\n## 回滚\n回滚步骤\n\n## 后续\n无',
   }
   const taskId = await createTask('Six stages', sixFlow)
   const sessionId = `session-${taskId}`

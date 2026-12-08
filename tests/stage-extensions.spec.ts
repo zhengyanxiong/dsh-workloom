@@ -36,7 +36,12 @@ describe('built-in additional stages', () => {
     const design = ADDITIONAL_STAGE_SPECS.find((spec) => spec.id === 'design')
     if (design === undefined) throw new Error('design stage missing')
     expect(checkStageSections('', design.sections)).toMatchObject({ ok: false, failures: [{ id: 'empty' }] })
-    const complete = design.sections.map((section) => `## ${section.heading}\n内容`).join('\n\n')
+    const complete = [
+      '## 决策', 'ADR',
+      '## 备选方案', 'A/B',
+      '## 接口与边界', '接口',
+      '## 风险与回滚', '回滚',
+    ].join('\n')
     expect(checkStageSections(complete, design.sections)).toEqual({ ok: true, failures: [] })
     const missing = checkStageSections('## 决策\n内容', design.sections)
     expect(missing.failures.map((failure) => failure.id)).toEqual(['alternatives', 'interfaces', 'risks'])
@@ -45,7 +50,12 @@ describe('built-in additional stages', () => {
   it('accepts a required heading with trailing text', () => {
     const design = ADDITIONAL_STAGE_SPECS.find((spec) => spec.id === 'design')
     if (design === undefined) throw new Error('design stage missing')
-    const content = design.sections.map((section) => `## ${section.heading}：补充说明\n内容`).join('\n\n')
+    const content = [
+      '## 决策：补充说明', 'ADR',
+      '## 备选方案：补充说明', 'A/B',
+      '## 接口与边界：补充说明', '接口',
+      '## 风险与回滚：补充说明', '回滚',
+    ].join('\n')
     expect(checkStageSections(content, design.sections)).toEqual({ ok: true, failures: [] })
   })
 })

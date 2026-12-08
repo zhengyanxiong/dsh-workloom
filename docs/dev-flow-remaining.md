@@ -39,12 +39,11 @@ at 0.3.6 until the remaining Settings, FlowEditor and release work is complete.
 
 ### 3. Per-stage evidence depth
 
-- code: collect workspace diff/lint/typecheck evidence instead of only a
-  Markdown section.
-- test: bind the Ouroboros run/report into the test artifact and surface the
-  Tests tab in the stage card.
-- delivery: capture CI/deployment results and a rollback link.
-- accept: render the acceptance matrix from structured evidence.
+- Done: stage checks require code file/command, test run id/report link,
+  acceptance matrix/blockers and delivery CI status.
+- Remaining: collect workspace diff/lint/typecheck automatically; bind the
+  Ouroboros report into the test artifact; surface CI/deployment links in the
+  stage card.
 
 ### 4. Real-agent validation and release
 

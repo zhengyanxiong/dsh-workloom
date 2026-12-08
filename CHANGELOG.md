@@ -22,6 +22,8 @@ the entries below will be released together.
   latest artifact.
 - The task form's advanced flow editor uses ordered stage cards with move,
   remove and gate toggles.
+- Stage checks now require concrete evidence: code file/command, test run id or
+  report link, acceptance matrix/blockers, and delivery CI status.
 - Settings gains a Dev-flow overview with the built-in preset, read-only Persona
   note, and a browser-local default flow used by new dev-flow tasks.
 - Dev-flow stage model: tasks may declare `flow.stages`, carry a seven-state
