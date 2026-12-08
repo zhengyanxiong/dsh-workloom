@@ -66,8 +66,7 @@ const PRIORITY_LABEL: Readonly<Record<TaskPriority, LoomKey>> = { low: 'task.pri
 /** Create or edit one task under the selected version. */
 export function TaskForm({ t, version, project, workspaces, versionWorkspaces, onRefresh, inspectWorkspacePlan, generateLock, createWorkspace, useWorkspaceDirectory, pickDirectory, agentPresets = [], devFlowStages, create, update, task, onCreated, open: controlledOpen, onOpenChange, onBusyChange }: TaskFormProps) {
   const editing = task !== undefined
-  const defaultFlowStages = (): readonly TaskFlowStageDraft[] =>
-    devFlowStages ?? DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const }))
+  const defaultFlowStages = devFlowStages ?? DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const }))
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
   const setOpen = (value: boolean): void => { setInternalOpen(value); onOpenChange?.(value) }
@@ -84,7 +83,7 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
   const [advancedFlow, setAdvancedFlow] = useState(false)
   const [flowStages, setFlowStages] = useState<readonly TaskFlowStageDraft[]>(() =>
     task?.flow?.stages.map(stage => ({ extensionId: String(stage.extensionId), gate: stage.gate?.kind ?? 'human' }))
-      ?? (!editing && projectDevFlow ? defaultFlowStages() : []))
+      ?? (!editing && projectDevFlow ? defaultFlowStages : []))
   const projectPreset = agentPresets.find(preset => preset.id === projectPresetId)
   const projectPresetLabel = projectPresetId === undefined ? t('project.agentPresetDefault') : projectPreset?.name ?? projectPresetId
   const devFlowPresets = agentPresets.filter(preset => preset.id.startsWith('dev-flow-'))
@@ -93,7 +92,7 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
     const devFlow = value.startsWith('dev-flow-') || (value === '' && projectDevFlow)
     setFlowEnabled(devFlow)
     if (devFlow) {
-      if (flowStages.length === 0) setFlowStages(defaultFlowStages())
+      if (flowStages.length === 0) setFlowStages(defaultFlowStages)
       return
     }
     setFlowStages([])
@@ -217,7 +216,7 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
         stages={flowStages}
         onEnabledChange={value => {
           setFlowEnabled(value)
-          if (value && flowStages.length === 0) setFlowStages(defaultFlowStages())
+          if (value && flowStages.length === 0) setFlowStages(defaultFlowStages)
         }}
         onStagesChange={stages => {
           setFlowStages(stages)
