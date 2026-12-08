@@ -63,8 +63,11 @@ at 0.3.6 until the remaining Settings, FlowEditor and release work is complete.
 - `c0c2e49` five remaining stage extensions, six-stage default flow and stage
   author skill.
 - `ef9a60a` stage gate hover card.
+- `6ede841` task-form stage cards.
+- `f1c1be4` Settings Dev-flow overview and browser-local default flow.
+- `c967003` TaskForm line-budget cleanup.
 
 ## Verification baseline
 
-- Tests: 139 files / 760 tests.
+- Tests: 139 files / 763 tests.
 - `pnpm run build`, `pnpm run smoke`, `DEVFLOW_SMOKE_PORT=3092 pnpm run devflow:smoke`.
