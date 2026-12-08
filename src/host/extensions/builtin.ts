@@ -1,8 +1,9 @@
 /**
- * Register the stage extensions Workloom ships as built-in capabilities.
+ * Register the built-in extensions Workloom ships.
  *
- * Dev-flow is part of Workloom rather than an optional profile bundle, so the
- * host owns these definitions and the task form may assume the six stages.
+ * Dev-flow is part of Workloom rather than an optional profile bundle. The
+ * requirement stage and the Ouroboros test capability are registered here; the
+ * remaining stage extensions are still to be added.
  */
 import type { OuroborosConfig } from '../../api/ouroboros.ts'
 import type { LoomExtensionHost } from '../../api/extensions.ts'
@@ -19,7 +20,7 @@ const DEFAULT_OUROBOROS_CONFIG: OuroborosConfig = {
 }
 
 /**
- * Register every built-in stage extension on the Host once.
+ * Register the built-in extensions on the Host once.
  *
  * @param host - extension host created by the Loom service.
  */

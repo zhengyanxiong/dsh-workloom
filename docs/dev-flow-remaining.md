@@ -4,6 +4,18 @@ The requirement slice and the built-in Ouroboros test stage are committed. This
 is the handoff for the next task; the package version intentionally stays at
 0.3.6 until all items below are complete.
 
+## Current built-in inventory
+
+- Stage extension: `requirement` (`src/host/extensions/requirement.ts`), with
+  three gate checks and the requirement author skill.
+- Capability extension: `ouroboros` (`src/host/extensions/ouroboros/`), which
+  provides the test run/report APIs and the Tests tab. It is **not** the `test`
+  stage extension and is not part of `DEV_FLOW_STAGE_IDS`.
+- Registered in `builtin.ts`: only `requirement` and `ouroboros`.
+- Missing stage extensions: `design`, `code`, `test`, `accept`, `delivery`.
+- The six-stage rail in the UI is currently a template; a task flow still
+  declares only `requirement` until the other five exist.
+
 ## 1. Settings → Dev-flow
 
 - Overview: preset variants, default preset, six-stage summary.
@@ -29,8 +41,8 @@ Implement built-in extensions for:
 
 - `design`: ADR/decision record, interface and risk checklist.
 - `code`: code change + lint/typecheck gate, workspace diff evidence.
-- `test`: run the bound case, attach the Ouroboros report; the Host API exists,
-  add the stage integration and gate checks.
+- `test`: add the missing `test` stage extension; reuse the existing
+  `ouroboros` Host API/Tests tab rather than duplicating the provider.
 - `accept`: acceptance matrix, per-criterion evidence.
 - `delivery`: release notes, CI/deployment result, final completion.
 
