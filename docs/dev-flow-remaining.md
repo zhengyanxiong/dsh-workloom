@@ -32,10 +32,10 @@ at 0.3.6 until the remaining Settings, FlowEditor and release work is complete.
 
 ### 2. FlowEditor
 
-- Card/React Flow canvas: stage order, gate toggle, product name, drag/reorder,
-  add/remove, keyboard and focus behavior.
-- Keep the six-stage renderer data-driven; do not hardcode a second order in JSX.
-- Reuse the stage specs from `src/host/extensions/stages.ts` where possible.
+- Task-form stage cards are done: order, gate toggle, product label, move,
+  remove and add.
+- Remaining: Settings-level card/React Flow canvas with persistence and revision
+  lock; keep the six-stage renderer data-driven and reuse the stage specs.
 
 ### 3. Per-stage evidence depth
 

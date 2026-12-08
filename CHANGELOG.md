@@ -20,6 +20,8 @@ the entries below will be released together.
   stage author skill documents each stage's required sections and APIs.
 - Stage nodes expose a hover/focus card with the current status, gate checks and
   latest artifact.
+- The task form's advanced flow editor uses ordered stage cards with move,
+  remove and gate toggles.
 - Dev-flow stage model: tasks may declare `flow.stages`, carry a seven-state
   `flowState`, and store Host-owned `artifacts`. A new `stageAction` Remote
   approves, rejects, retries, falls back, takes over and resumes the current

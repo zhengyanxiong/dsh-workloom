@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { StageStepper } from '../src/client/features/devflow/StageStepper.tsx'
 import { StageArtifacts } from '../src/client/features/devflow/StageArtifacts.tsx'
-import { StageFlowPane, StageGateCard, StageHoverContent } from '../src/client/features/devflow/index.ts'
+import { DEV_FLOW_STAGE_IDS, StageFlowPane, StageGateCard, StageHoverContent, TaskFlowFields } from '../src/client/features/devflow/index.ts'
 import { formatClock } from '../src/client/shared/format.ts'
 import { failStage, initialFlowState, requestReview, startFlowState, type FlowExtensionId, type StageArtifact, type TaskFlowConfig } from '../src/domain/flow.ts'
 import type { TaskRecord } from '../src/api/records.ts'
@@ -61,6 +61,21 @@ describe('dev-flow UI', () => {
     const firstAt = task.flowState?.history[0]?.at
     expect(firstAt).toBeDefined()
     expect(html).toContain(formatClock(firstAt) ?? 'missing-clock')
+  })
+
+  it('renders the six stage cards with products and gate toggles', () => {
+    const stages = DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const }))
+    const html = renderToStaticMarkup(createElement(TaskFlowFields, {
+      t: translate,
+      enabled: true,
+      stages,
+      onEnabledChange: () => undefined,
+      onStagesChange: () => undefined,
+    }))
+    expect(html).toContain('task.flowCount')
+    expect(html).toContain('stage.product.design')
+    expect(html).toContain('stage.product.delivery')
+    expect(html).toContain('stage.gate.human')
   })
 
   it('renders submitted artifact text verbatim', () => {
