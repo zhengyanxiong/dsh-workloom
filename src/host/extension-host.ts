@@ -12,7 +12,10 @@ import type {
   LoomExtensionLogEvent,
   LoomExtensionLogger,
   LoomExtensionProfileConfig,
+  LoomExtensionCallServices,
+  LoomExtensionPorts,
   LoomExtensionTaskConfig,
+  LoomArtifactAccess,
   LoomSessionId,
   LoomTaskId,
   TaskExtensionPolicy,
@@ -82,17 +85,32 @@ const validateBoolean = (value: boolean | undefined, label: string): boolean | u
   return value
 }
 
+const NULL_ARTIFACTS: LoomArtifactAccess = {
+  async write() {
+    throw new ExtensionHostError('extension_unavailable', 'the Host did not provide an artifact store')
+  },
+  async list() { return [] },
+  async read() { return undefined },
+}
+
 const toApiEntry = <Input, Output>(
   extensionId: LoomExtensionId,
   definition: ControlledApiDefinition<Input, Output>,
+  ports: LoomExtensionPorts | undefined,
 ): ApiEntry => ({
   extensionId,
-  invoke: async (input, caller) => definition.handle(definition.parse(input), caller),
+  invoke: async (input, caller) => {
+    const services: LoomExtensionCallServices = {
+      artifacts: ports === undefined ? NULL_ARTIFACTS : ports.artifacts.access({ extensionId, caller }),
+    }
+    return definition.handle(definition.parse(input), caller, services)
+  },
 })
 
 /** Create an in-memory, DSH-independent Loom extension host. */
 export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}): LoomExtensionHost {
   const logger = options.logger ?? NOOP_LOGGER
+  const ports = options.ports
   const definitions = new Map<LoomExtensionId, LoomExtensionDefinition<unknown>>()
   const configs = new Map<LoomExtensionId, unknown>()
   const activations = new Map<LoomExtensionId, ActivationRecord>()
@@ -159,7 +177,7 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
         if (apis.has(definition.method)) {
           throw new ExtensionHostError('duplicate_contribution', `duplicate API method: ${definition.method}`)
         }
-        const entry = toApiEntry(extensionId, definition)
+        const entry = toApiEntry(extensionId, definition, ports)
         apis.set(definition.method, entry)
         const disposer = (): void => { if (apis.get(definition.method) === entry) apis.delete(definition.method) }
         capabilityDisposers.push(disposer)
@@ -284,6 +302,7 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
         return {
           extensionId: definition.id,
           defaultEnabled: definition.defaultEnabled,
+          gateChecks: definition.gateChecks ?? [],
           activated: record !== undefined,
           methods: [...(record?.apis.keys() ?? [])],
           capabilities: [...(record?.capabilities ?? [])],

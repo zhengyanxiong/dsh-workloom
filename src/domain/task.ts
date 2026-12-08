@@ -171,3 +171,24 @@ export function transitionTask(task: Task, target: TaskStatus, actor: 'human' | 
   if (!current) throw new TaskError('task_not_active')
   return { ...task, status: target, attempts: [...task.attempts.slice(0, -1), { ...current, status: target }] }
 }
+
+/**
+ * Complete a flow task whose last stage gate a human approved.
+ *
+ * A flow task treats the stage gate as its acceptance review, so it completes
+ * from `running` without first entering the legacy `review` state. Callers must
+ * have verified the last stage is passed and the actor is human.
+ *
+ * @param task - Current task snapshot with at least one attempt.
+ * @returns a completed task with a completed current attempt.
+ * @throws TaskError when the task has no attempt to complete.
+ */
+export function completeFlowTask(task: Task): Task {
+  const current = task.attempts.at(-1)
+  if (current === undefined) throw new TaskError('task_not_active')
+  return {
+    ...task,
+    status: 'completed',
+    attempts: [...task.attempts.slice(0, -1), { ...current, status: 'completed' }],
+  }
+}

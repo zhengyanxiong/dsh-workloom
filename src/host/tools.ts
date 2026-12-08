@@ -235,7 +235,18 @@ function describeExtensionResult(value: unknown): string {
  * @param callExtension - optional policy-checked extension dispatch for the calling Session.
  * @returns a disposer that unregisters every tool it registered.
  */
-export function registerLoomAgentTools(tools: LoomToolRegistrar, catalog: Catalog, refresh?: () => void, takeover?: LoomTakeover, callExtension?: LoomExtensionCall): () => void {
+export function registerLoomAgentTools(
+  tools: LoomToolRegistrar,
+  catalog: Catalog,
+  refresh?: () => void,
+  takeover?: LoomTakeover,
+  callExtension?: LoomExtensionCall,
+  onReview?: (input: {
+    readonly sessionId: string
+    readonly taskId: string
+    readonly basis?: string | undefined
+  }) => void,
+): () => void {
   const disposers: (() => void)[] = []
   disposers.push(tools.register({
     name: 'loom_request_review',
@@ -258,6 +269,18 @@ export function registerLoomAgentTools(tools: LoomToolRegistrar, catalog: Catalo
         ...(basis === undefined || basis.trim() === '' ? {} : { basis }),
       }))
       refresh?.()
+      const session = exec.agent?.session
+      if (session !== undefined) {
+        try {
+          onReview?.({
+            sessionId: session.id,
+            taskId: result.taskId,
+            ...(basis === undefined || basis.trim() === '' ? {} : { basis }),
+          })
+        } catch {
+          // The review is already recorded; a stage-observation failure must not undo it.
+        }
+      }
       return result
     },
   }))

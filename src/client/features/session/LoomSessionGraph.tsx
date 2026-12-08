@@ -6,6 +6,7 @@ import { IconArchiveOutlineRegular, IconUnarchiveOutlineRegular } from '../../ui
 import { LoomTokenECG } from '../../ui/LoomTokenECG.tsx'
 import type { TokenUsageView } from '../../shared/projection.ts'
 import type { LoomKey } from '../../shared/locales.ts'
+import { formatClock } from '../../shared/format.ts'
 import classes from './LoomSessionGraph.module.css'
 
 type Translate = (key: LoomKey, params?: Readonly<Record<string, string>>) => string
@@ -74,7 +75,7 @@ const TONE_CLASS: Readonly<Record<SessionTone, string>> = {
 
 function formatActivity(updatedAt: number): string {
   if (updatedAt <= 0) return '—'
-  return new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+  return formatClock(updatedAt) ?? '—'
 }
 
 /**

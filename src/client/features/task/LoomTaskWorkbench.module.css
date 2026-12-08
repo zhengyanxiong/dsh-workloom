@@ -315,3 +315,8 @@
   padding-top: var(--space-6);
   padding-bottom: var(--space-6);
 }
+
+/* Numbered stage strip under the task meta, matching the prototype. */
+.stepperRow {
+  margin-top: var(--space-4);
+}

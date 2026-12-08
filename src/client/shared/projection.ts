@@ -526,3 +526,16 @@ export function versionOccupancy(snapshot: CatalogSnapshot, versionId: VersionRe
   }
   return rows
 }
+
+/**
+ * Tasks whose current dev-flow stage is waiting for a human decision.
+ *
+ * @param snapshot - authoritative catalog snapshot.
+ * @returns every task whose current stage is awaiting review.
+ */
+export function pendingApprovalTasks(snapshot: CatalogSnapshot): readonly TaskRecord[] {
+  return snapshot.tasks.filter((task) => {
+    const stage = task.flowState === undefined ? undefined : task.flowState.stages[task.flowState.current]
+    return stage?.status === 'awaiting_review'
+  })
+}

@@ -5,7 +5,7 @@ import { LoomButton } from '../../ui/Button.tsx'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   AttachSessionRequest, CatalogSnapshot, CleanupWorkspaceRequest, CommitWorkspaceRequest, ExecutionRequest, ExecutionState, PrepareWorkspaceRequest, WorkspaceCommitResult,
-  ReleaseExecutionRequest, StartAttemptRequest, TaskRecord, TransitionTaskRequest, WorkspaceRecord, RegisterWorkspaceRequest,
+  ReleaseExecutionRequest, StartAttemptRequest, StageActionRequest, TaskRecord, TransitionTaskRequest, WorkspaceRecord, RegisterWorkspaceRequest,
   RepositoryBranches, RepositoryBranchesRequest, InspectWorkspaceRequest, WorkspaceInspection, ReorderExecutionQueueRequest,
   GenerateLockRequest, Lock, WorkspacePlan, WorkspacePlanRequest,
 } from 'dsh-workloom/types'
@@ -59,6 +59,8 @@ export interface ExecutionActions {
   startAttempt(request: StartAttemptRequest): Promise<RemoteResult<TaskRecord>>
   attachSession(request: AttachSessionRequest): Promise<RemoteResult<TaskRecord>>
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
+  /** Human stage actions for a dev-flow task. */
+  stageAction(request: StageActionRequest): Promise<RemoteResult<TaskRecord>>
   createSessionInWorkspace(path: string, agentPreset?: string): Promise<SessionId>
   commitWorkspace?(request: CommitWorkspaceRequest): Promise<RemoteResult<WorkspaceCommitResult>>
   cleanupWorkspace(request: CleanupWorkspaceRequest): Promise<RemoteResult<void>>

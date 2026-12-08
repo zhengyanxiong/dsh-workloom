@@ -81,3 +81,18 @@ it('keeps the workspace plan and partial acknowledgement in the generated RPC sc
   const partial = { auto: { parentPath: '/work', name: 'demo' }, versionId: 'v1', lockId: 'lock1', allowIncomplete: true }
   expect(prepare.parse({ request: partial })).toEqual({ request: partial })
 })
+
+it('keeps the dev-flow task fields and stage action in generated schemas', () => {
+  for (const name of ['typert.host.js', 'typert.remote-client.js']) {
+    const source = artifact(name)
+    for (const field of ['flow', 'flowState', 'artifacts', 'gateChecks']) {
+      expect(source, `${name}: ${field}`).toContain(`'${field}'`)
+    }
+    expect(source, name).toContain('stageAction')
+  }
+  const stageAction = remoteClient.methods['loom/stageAction']
+  expect(stageAction).toBeDefined()
+  const parse = stageAction.input({ strict: true }).create()
+  expect(parse.parse({ request: { taskId: 't1', action: 'approve' } }))
+    .toEqual({ request: { taskId: 't1', action: 'approve' } })
+})

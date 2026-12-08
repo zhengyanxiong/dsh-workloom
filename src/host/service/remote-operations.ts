@@ -14,13 +14,14 @@ import type {
   CleanupWorkspaceRequest, PrepareWorkspaceRequest, ProjectConfig, ProjectRecord, RegisterWorkspaceRequest,
   StartAttemptRequest, TaskRecord, TransitionTaskRequest, WorkspaceChangesRequest, WorkspaceRepositoryChangesRecord,
   WorkspaceStatusResult, VersionRecord, WorkspaceRecord, ExecutionRequest, ReleaseExecutionRequest,
-  UpdateProjectRequest, UpdateVersionRequest, UpdateTaskRequest, DeleteProjectRequest, DeleteVersionRequest,
+  UpdateProjectRequest, UpdateVersionRequest, UpdateTaskRequest, DeleteProjectRequest, DeleteVersionRequest, TaskFlowInput,
   DeleteTaskRequest, RegisterTemporarySessionRequest, ForgetTemporarySessionRequest, RepositoryBranchesRequest,
   InspectWorkspaceRequest, WorkspaceInspection, CommitWorkspaceRequest, WorkspaceCommitResult,
   UpdateWorkspaceRequest, DeleteWorkspaceRequest, ReorderExecutionQueueRequest, RestoreWorkspaceArtifactRequest,
   WorkspacePlan, WorkspacePlanRequest,
 } from '../../types.ts'
 import type { Lock } from '../../domain/task.ts'
+import type { FlowExtensionId, TaskFlowConfig } from '../../domain/flow.ts'
 import type {
   TemporarySessionRecord, WorkspaceArchiveProgress, WorkspaceArtifactRecord,
 } from '../../api/records.ts'
@@ -43,6 +44,18 @@ import type { VersionContextRegistry } from './version-context.ts'
 
 /** Owner-checked catalog runner supplied by the service facade. */
 export type RunCatalog = <T>(operation: (catalog: Catalog) => T | Promise<T>) => Promise<T>
+
+/** Brand the wire flow and fill its preset from the task preset when omitted. */
+function admitFlow(input: TaskFlowInput | undefined, agentPreset: string | undefined): TaskFlowConfig | undefined {
+  if (input === undefined) return undefined
+  return {
+    presetId: input.presetId ?? agentPreset ?? '',
+    stages: input.stages.map(stage => ({
+      extensionId: brandString<FlowExtensionId>(stage.extensionId),
+      ...(stage.gate === undefined ? {} : { gate: stage.gate }),
+    })),
+  }
+}
 
 /** Remote operation bodies that do not own service lifecycle. */
 export class RemoteOperations {
@@ -154,12 +167,14 @@ export class RemoteOperations {
   createTask(run: RunCatalog, request: CreateTaskRequest): Promise<TaskRecord> {
     return run(catalog => {
       const parsed = taskRequest.parse(request)
+      const flow = admitFlow(parsed.flow, parsed.agentPreset)
       return catalog.createTask(brandString<VersionRecord['id']>(parsed.versionId), parsed.title, {
         ...(parsed.workspaceId === undefined ? {} : { workspaceId: brandString<WorkspaceRecord['id']>(parsed.workspaceId) }),
         ...(parsed.agentPreset === undefined ? {} : { agentPreset: parsed.agentPreset }),
         ...(parsed.description === undefined ? {} : { description: parsed.description }),
         ...(parsed.moduleIds === undefined ? {} : { moduleIds: parsed.moduleIds.map(moduleId => brandString<Branded<'loom.module'>>(moduleId)) }),
         ...(parsed.priority === undefined ? {} : { priority: parsed.priority }),
+        ...(flow === undefined ? {} : { flow }),
       })
     })
   }
@@ -168,11 +183,13 @@ export class RemoteOperations {
   updateTask(run: RunCatalog, request: UpdateTaskRequest): Promise<TaskRecord> {
     return run(catalog => {
       const parsed = updateTaskRequest.parse(request)
+      const flow = admitFlow(parsed.flow, parsed.agentPreset)
       return catalog.updateTask(brandString<TaskRecord['id']>(parsed.taskId), parsed.title, {
         ...(parsed.agentPreset === undefined ? {} : { agentPreset: parsed.agentPreset }),
         ...(parsed.description === undefined ? {} : { description: parsed.description }),
         ...(parsed.moduleIds === undefined ? {} : { moduleIds: parsed.moduleIds.map(moduleId => brandString<Branded<'loom.module'>>(moduleId)) }),
         ...(parsed.priority === undefined ? {} : { priority: parsed.priority }),
+        ...(flow === undefined ? {} : { flow }),
       })
     })
   }

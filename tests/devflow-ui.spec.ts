@@ -1,0 +1,176 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { StageStepper } from '../src/client/features/devflow/StageStepper.tsx'
+import { StageArtifacts } from '../src/client/features/devflow/StageArtifacts.tsx'
+import { StageFlowPane, StageGateCard } from '../src/client/features/devflow/index.ts'
+import { formatClock } from '../src/client/shared/format.ts'
+import { failStage, initialFlowState, requestReview, startFlowState, type FlowExtensionId, type StageArtifact, type TaskFlowConfig } from '../src/domain/flow.ts'
+import type { TaskRecord } from '../src/api/records.ts'
+import { pendingApprovalTasks } from '../src/client/shared/projection.ts'
+
+const requirement = brandString<FlowExtensionId>('requirement')
+const flow: TaskFlowConfig = {
+  presetId: 'dev-flow-standard',
+  stages: [{ extensionId: requirement, gate: { kind: 'human' } }],
+}
+
+const translate = (key: string): string => key
+
+function taskWith(artifacts: readonly StageArtifact[]): TaskRecord {
+  return {
+    id: brandString<TaskRecord['id']>('task-1'),
+    versionId: brandString<TaskRecord['versionId']>('version-1'),
+    status: 'running',
+    attempts: [],
+    title: 'task',
+    flow,
+    flowState: startFlowState(flow, initialFlowState(flow)),
+    artifacts,
+  }
+}
+
+describe('dev-flow UI', () => {
+  it('formats a local clock and ignores unusable timestamps', () => {
+    expect(formatClock(undefined)).toBeUndefined()
+    expect(formatClock('')).toBeUndefined()
+    expect(formatClock('not-a-date')).toBeUndefined()
+    expect(formatClock('2026-12-07T08:27:42.000Z')).toMatch(/^\d{2}:\d{2}$/u)
+  })
+
+  it('renders the current stage, gate type and status', () => {
+    const html = renderToStaticMarkup(createElement(StageStepper, { t: translate, task: taskWith([]) }))
+    expect(html).toContain('stage.requirement')
+    expect(html).toContain('stage.gate.human')
+    expect(html).toContain('stage.status.running')
+  })
+
+  it('renders one trace row per stage with an empty product', () => {
+    const html = renderToStaticMarkup(createElement(StageArtifacts, { t: translate, task: taskWith([]) }))
+    expect(html).toContain('stage.requirement')
+    expect(html).toContain('—')
+  })
+
+  it('renders the six-stage rail and local activity time', () => {
+    const task = taskWith([])
+    const html = renderToStaticMarkup(createElement(StageFlowPane, { t: translate, task }))
+    expect(html).toContain('stage.design')
+    expect(html).toContain('stage.delivery')
+    expect(html).toContain('stage.notConfigured')
+    const firstAt = task.flowState?.history[0]?.at
+    expect(firstAt).toBeDefined()
+    expect(html).toContain(formatClock(firstAt) ?? 'missing-clock')
+  })
+
+  it('renders submitted artifact text verbatim', () => {
+    const artifact: StageArtifact = {
+      id: 'artifact-1',
+      stageId: requirement,
+      content: '## 边界\n不做 X',
+      at: '2026-12-07T00:00:00.000Z',
+      updatedAt: '2026-12-07T00:00:00.000Z',
+      by: 'agent',
+      externalRef: 'loom:task-1/requirement',
+    }
+    const html = renderToStaticMarkup(createElement(StageArtifacts, { t: translate, task: taskWith([artifact]) }))
+    expect(html).toContain('loom:task-1/requirement')
+    expect(html).toContain('## 边界')
+  })
+})
+
+describe('dev-flow stage gate card', () => {
+  it('shows the checklist, artifact and review actions', () => {
+    const reviewedFlow: TaskFlowConfig = {
+      presetId: 'dev-flow-standard',
+      stages: [{
+        extensionId: requirement,
+        gate: { kind: 'human', checks: [{ id: 'verifiable', label: '需求可验证' }] },
+      }],
+    }
+    const flowState = requestReview(
+      reviewedFlow,
+      startFlowState(reviewedFlow, initialFlowState(reviewedFlow)),
+      'agent',
+    )
+    const artifact: StageArtifact = {
+      id: 'artifact-1',
+      stageId: requirement,
+      content: '## 边界\n不做 X',
+      at: '2026-12-07T00:00:00.000Z',
+      updatedAt: '2026-12-07T00:00:00.000Z',
+      by: 'agent',
+      externalRef: 'loom:task-1/requirement',
+    }
+    const task: TaskRecord = {
+      ...taskWith([artifact]),
+      flow: reviewedFlow,
+      flowState,
+    }
+    const stage = flowState.stages[0]
+    if (stage === undefined) throw new Error('stage missing')
+    const html = renderToStaticMarkup(createElement(StageGateCard, {
+      t: translate,
+      task,
+      stage,
+      stageAction: async () => ({ ok: true, value: task }),
+      onChanged: () => undefined,
+    }))
+    expect(html).toContain('需求可验证')
+    expect(html).toContain('## 边界')
+    expect(html).toContain('stage.approve')
+    expect(html).toContain('stage.reject')
+  })
+
+  it('shows failures and recovery actions for a failed stage', () => {
+    const failedFlow: TaskFlowConfig = {
+      presetId: 'dev-flow-standard',
+      stages: [{ extensionId: requirement, gate: { kind: 'auto' } }],
+    }
+    const flowState = failStage(
+      failedFlow,
+      startFlowState(failedFlow, initialFlowState(failedFlow)),
+      [{ id: 'scope', severity: 'error', message: '边界缺失' }],
+      'machine',
+    )
+    const task: TaskRecord = {
+      ...taskWith([]),
+      flow: failedFlow,
+      flowState,
+    }
+    const stage = flowState.stages[0]
+    if (stage === undefined) throw new Error('stage missing')
+    const html = renderToStaticMarkup(createElement(StageGateCard, {
+      t: translate,
+      task,
+      stage,
+      stageAction: async () => ({ ok: true, value: task }),
+      onChanged: () => undefined,
+    }))
+    expect(html).toContain('边界缺失')
+    expect(html).toContain('stage.retry')
+    expect(html).toContain('stage.fallback')
+    expect(html).toContain('stage.takeover')
+  })
+})
+
+describe('pending approvals', () => {
+  it('aggregates only tasks whose current stage is awaiting review', () => {
+    const reviewedFlow: TaskFlowConfig = {
+      presetId: 'dev-flow-standard',
+      stages: [{ extensionId: requirement, gate: { kind: 'human' } }],
+    }
+    const reviewedState = requestReview(
+      reviewedFlow,
+      startFlowState(reviewedFlow, initialFlowState(reviewedFlow)),
+      'agent',
+    )
+    const reviewed: TaskRecord = { ...taskWith([]), flow: reviewedFlow, flowState: reviewedState }
+    const running = taskWith([])
+    const snapshot = {
+      projects: [], versions: [], locks: [], tasks: [reviewed, running], workspaces: [],
+      temporarySessions: [], audit: [], executions: [],
+    }
+    expect(pendingApprovalTasks(snapshot).map((task) => task.id)).toEqual([reviewed.id])
+  })
+})

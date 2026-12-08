@@ -72,6 +72,64 @@ const taskOutcomeSchema = z.strictObject({
 const extensionConfigSchema = z.strictObject({ enabled: z.boolean().optional() })
 /** Extension availability overrides, keyed by extension id. */
 const extensionMapSchema = z.record(z.string().min(1).max(120), extensionConfigSchema)
+const gateCheckSchema = z.strictObject({ id: text, label: text })
+const gateSpecSchema = z.strictObject({
+  kind: z.enum(['auto', 'human']),
+  checks: z.array(gateCheckSchema).max(20).optional(),
+})
+const stageRefSchema = z.strictObject({
+  extensionId: id<'loom.extension.id'>(),
+  gate: gateSpecSchema.optional(),
+})
+const taskFlowConfigSchema = z.strictObject({
+  presetId: z.string().max(200),
+  stages: z.array(stageRefSchema).min(1).max(20),
+})
+const stageFailureSchema = z.strictObject({
+  id: text,
+  severity: z.enum(['error', 'warn']),
+  file: z.string().max(4096).optional(),
+  message: z.string().max(2000),
+})
+const gateStateSchema = z.strictObject({
+  kind: z.enum(['auto', 'human']),
+  status: z.enum(['pending', 'passed', 'failed']),
+  checks: z.array(gateCheckSchema).max(20),
+})
+const stageStatusSchema = z.enum(['pending', 'running', 'awaiting_review', 'passed', 'failed', 'skipped', 'paused'])
+const stageRecordSchema = z.strictObject({
+  extensionId: id<'loom.extension.id'>(),
+  status: stageStatusSchema,
+  activity: z.string().max(200).optional(),
+  failures: z.array(stageFailureSchema).max(50).optional(),
+  feedback: z.string().max(2000).optional(),
+  gate: gateStateSchema.optional(),
+  completionBasis: z.enum(['user', 'auto']).optional(),
+  enteredAt: isoTimestamp.optional(),
+  updatedAt: isoTimestamp.optional(),
+})
+const stageHistorySchema = z.strictObject({
+  at: isoTimestamp,
+  kind: z.enum(['gate_request', 'gate_approve', 'gate_fail', 'gate_reject', 'stage_enter', 'stage_retry']),
+  from: stageStatusSchema,
+  to: stageStatusSchema,
+  by: z.enum(['user', 'agent', 'machine']),
+  note: z.string().max(2000).optional(),
+})
+const taskFlowStateSchema = z.strictObject({
+  current: z.number().int().nonnegative(),
+  stages: z.array(stageRecordSchema).min(1).max(20),
+  history: z.array(stageHistorySchema).max(20),
+})
+const stageArtifactSchema = z.strictObject({
+  id: text,
+  stageId: id<'loom.extension.id'>(),
+  content: z.string().max(65536),
+  at: isoTimestamp,
+  updatedAt: isoTimestamp,
+  by: z.enum(['agent', 'human', 'machine']),
+  externalRef: z.string().max(500),
+})
 const taskSchema = z.strictObject({
   id: id<'loom.task'>(),
   versionId: id<'loom.version'>(),
@@ -86,6 +144,9 @@ const taskSchema = z.strictObject({
   attempts: z.array(z.strictObject({ id: id<'loom.attempt'>(), lock: lockSchema, workspaceId: id<'loom.workspace'>(), sessionIds: z.array(id<'SessionId'>()), status })),
   outcome: taskOutcomeSchema.optional(),
   extensions: extensionMapSchema.optional(),
+  flow: taskFlowConfigSchema.optional(),
+  flowState: taskFlowStateSchema.optional(),
+  artifacts: z.array(stageArtifactSchema).max(20).optional(),
 })
 const preparationRepositorySchema = z.strictObject({
   sourceId: id<'loom.source'>(),

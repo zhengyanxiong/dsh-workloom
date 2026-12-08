@@ -21,7 +21,7 @@ import type {
   VersionRecord, WorkspaceChangesRequest, WorkspaceCommitResult, WorkspaceInspection, WorkspaceRecord,
   WorkspaceRepositoryChangesRecord, WorkspaceStatusResult, InspectWorkspaceRequest, DeleteWorkspaceRequest,
   WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlan, WorkspacePlanRequest,
-  LoomExtensionInfo, SetExtensionEnabledRequest,
+  LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest,
 } from '../api/index.ts'
 import type { AgentPresetOption } from '../api/agent.ts'
 import type { LoomJobsFace } from './loom-jobs.ts'
@@ -78,6 +78,8 @@ export interface LoomHostPort {
   /** Record extension availability for the catalog, or for one task. */
   setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<RemoteResult<void>>
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
+  /** Apply one dev-flow stage action (approve, reject, retry, fallback, takeover, resume). */
+  stageAction(request: StageActionRequest): Promise<RemoteResult<TaskRecord>>
   registerWorkspace(request: RegisterWorkspaceRequest): Promise<RemoteResult<WorkspaceRecord>>
   repositoryBranches(request: RepositoryBranchesRequest): Promise<RemoteResult<RepositoryBranches>>
   inspectWorkspace(request: InspectWorkspaceRequest): Promise<RemoteResult<WorkspaceInspection>>

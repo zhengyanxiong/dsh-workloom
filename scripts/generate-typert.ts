@@ -1,4 +1,5 @@
 /** Generate Workloom's Host and Remote artifacts with the Harness Typert compiler. */
+import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { WorkspaceTypertGenerator, writePackageArtifacts } from '@deepseek-ai/dsh-typert-generator'
@@ -6,7 +7,11 @@ import { WorkspaceTypertGenerator, writePackageArtifacts } from '@deepseek-ai/ds
 const root = resolve(import.meta.dirname, '..')
 // The compiler ships on npm; only the protocol sources it analyzes come from a
 // Harness checkout (`packages/typert/protocol`).
-const harness = resolve(process.env.DSH_HARNESS ?? join(root, '..', 'deepseek-harness'))
+const harnessCandidates = [
+  resolve(root, '..', 'deepseek-harness'),
+  resolve(root, '../..', 'dsh-harness/deepseek-harness'),
+]
+const harness = resolve(process.env.DSH_HARNESS ?? harnessCandidates.find(candidate => existsSync(candidate)) ?? harnessCandidates[0]!)
 const protocolSource = join(harness, 'packages/typert/protocol')
 
 const scratch = join(root, '..', '.loomtmp')

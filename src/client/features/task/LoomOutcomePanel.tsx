@@ -2,7 +2,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Button, IconBranchOutlineRegular, IconCheckOutlineRegular, IconWarningTriangleOutlineRegular, Tag } from '../../ui/primitives.ts'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { CatalogSnapshot, TaskOutcome, TaskRecord, TransitionTaskRequest } from 'dsh-workloom/types'
+import type { CatalogSnapshot, StageActionRequest, TaskOutcome, TaskRecord, TransitionTaskRequest } from 'dsh-workloom/types'
 import { LoomDiff, type LoadWorkspaceChanges } from '../preview/LoomDiff.tsx'
 import { COLORS } from '../../ui/tokens.ts'
 import { failureReport, thrownFailureReport } from '../../ui/failure.ts'
@@ -10,12 +10,14 @@ import type { FailureReport } from '../../ui/failure.ts'
 import { formatTimestamp } from '../../shared/format.ts'
 import { metaLine } from '../../ui/styles.ts'
 import type { LoomKey } from '../../shared/locales.ts'
+import { StageGateCard } from '../devflow/index.ts'
 
 type Translate = (key: LoomKey) => string
 
 /** Wire transition the decision panel owns; the wider execution panel does not duplicate it. */
 export interface LoomOutcomeActions {
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
+  stageAction(request: StageActionRequest): Promise<RemoteResult<TaskRecord>>
   onChanged(): void
 }
 
@@ -98,6 +100,10 @@ export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap
   const [failure, setFailure] = useState<{ readonly operation: string; readonly report: FailureReport }>()
   const [confirmed, setConfirmed] = useState<{ readonly state: TaskOutcome['state']; readonly at: string | undefined; readonly basis: string | undefined }>()
   const outcome = task.outcome
+  const flowStage = task.flowState === undefined
+    ? undefined
+    : task.flowState.stages[task.flowState.current]
+  const hasFlow = task.flow !== undefined && task.flowState !== undefined
   const attempt = task.attempts.at(-1)
   const workspace = attempt === undefined ? undefined : snapshot.workspaces.find(candidate => candidate.id === attempt.workspaceId)
   const lock = attempt?.lock
@@ -203,7 +209,15 @@ export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap
         </>}
     </div>
 
-    <div style={decision}>
+    {hasFlow && flowStage !== undefined
+      ? <StageGateCard
+          t={t}
+          task={task}
+          stage={flowStage}
+          stageAction={actions.stageAction}
+          onChanged={actions.onChanged}
+        />
+      : <div style={decision}>
       <span style={fieldLabel}>{t('outcome.decision')}</span>
       {final
         ? state !== undefined
@@ -226,6 +240,6 @@ export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap
           {confirmed !== undefined && <p role="status" style={success}>{t(confirmed.state === 'accepted' ? 'outcome.submittedAccepted' : 'outcome.submittedRejected')}</p>}
         </>}
       {state === 'suggested' && <p style={muted}>{t('outcome.suggestionPending')}</p>}
-    </div>
+      </div>}
   </section>
 }

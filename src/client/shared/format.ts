@@ -22,6 +22,19 @@ export function cardCount(count: number, t: (key: LoomKey) => string): string {
 }
 
 /**
+ * Local clock label used by Loom activity rows.
+ *
+ * @param value - ISO 8601 timestamp or epoch milliseconds.
+ * @returns the local HH:MM label, or undefined for an unusable timestamp.
+ */
+export function formatClock(value: string | number | undefined): string | undefined {
+  if (value === undefined || value === '') return undefined
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return undefined
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+/**
  * Localized date-time for an ISO timestamp.
  * @param value - ISO 8601 timestamp from the catalog.
  * @returns readable local time, or undefined for legacy records without one.

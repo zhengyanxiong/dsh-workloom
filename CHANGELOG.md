@@ -8,6 +8,38 @@ Releases start at 0.1.8 in this repository.
 
 ## [Unreleased]
 
+The package version stays at 0.3.6 until every dev-flow phase is complete;
+the entries below will be released together.
+
+### Added
+
+- Dev-flow stage model: tasks may declare `flow.stages`, carry a seven-state
+  `flowState`, and store Host-owned `artifacts`. A new `stageAction` Remote
+  approves, rejects, retries, falls back, takes over and resumes the current
+  stage.
+- Extensions may declare a static `gateChecks` checklist; `LoomExtensionInfo`
+  exposes it and the stage machine resolves flow overrides over the extension
+  default.
+- Controlled API handlers receive Host-owned artifact services. `submit` text
+  is deduplicated by content, bounded by `STAGE_ARTIFACT_MAX_CHARS`, and guarded
+  by an `expectedUpdatedAt` optimistic lock.
+- Dev-flow is built in: the `requirement` stage, the `dev-flow-standard`
+  preset, the `requirement-author` skill and the Ouroboros test stage (Host API
+  plus Tests tab) ship with this package. The isolated `devflow-smoke` harness
+  installs only `dsh-workloom` and verifies the full stage loop on port 3091.
+
+### Changed
+
+- Dev-flow is a built-in Workloom capability rather than an optional profile
+  bundle. The requirement/preset packages and the Ouroboros test stage moved
+  into this package; the dev-flow repository is archived and needs no install.
+- `loom_request_review` notifies the stage machine after recording its evidence;
+  a human gate moves the task to `awaiting_review` and a rejection enqueues the
+  feedback draft into the bound Session.
+- `initialFlowState` keeps every stage pending until the first attempt starts;
+  `startFlowState` enters stage one.
+
+
 ### Added
 
 - Optional extensions: a business capability ships as a separate bundle that

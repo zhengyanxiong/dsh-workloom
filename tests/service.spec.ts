@@ -70,7 +70,7 @@ it('executes the api-testing extension through the real Host gateway', async () 
   expect(run).toMatchObject({ status: 'queued', caseName: 'runtime' })
   expect(await call('callExtension', { request: { ...request, method: 'api-testing.get-run', input: JSON.stringify({ runId: run.runId }) } })).toEqual(created)
   await extension.dispose()
-  expect(await call('extensions')).toEqual([])
+  expect(await call('extensions')).toMatchObject([{ extensionId: 'requirement' }, { extensionId: 'ouroboros' }])
 })
 it('creates durable catalog records through the real gateway', async () => {
   const { call } = await setup()

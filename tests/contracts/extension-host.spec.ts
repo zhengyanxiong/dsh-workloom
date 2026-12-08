@@ -236,7 +236,7 @@ describe('extension host inventory', () => {
     const unregister = host.register(fakeDefinition)
 
     expect(host.listExtensions()).toEqual([
-      { extensionId, defaultEnabled: false, activated: false, methods: [], capabilities: [] },
+      { extensionId, defaultEnabled: false, gateChecks: [], activated: false, methods: [], capabilities: [] },
     ])
 
     host.bindSession({ sessionId, taskId })
@@ -339,5 +339,66 @@ describe('extension capability contracts', () => {
     expectTypeOf(sessionId).toMatchTypeOf<LoomSessionId>()
     expectTypeOf(taskId).toMatchTypeOf<LoomTaskId>()
     expect(policy.isEnabled()).toBe(false)
+  })
+})
+
+describe('extension host stage contracts', () => {
+  it('exposes declared gateChecks before activation', () => {
+    const host = createHost()
+    host.register({
+      ...fakeDefinition,
+      gateChecks: [{ id: 'verifiable', label: '需求可验证' }],
+    })
+    expect(host.listExtensions()[0]?.gateChecks).toEqual([
+      { id: 'verifiable', label: '需求可验证' },
+    ])
+  })
+
+  it('passes artifact services into a controlled API handler', async () => {
+    const writes: unknown[] = []
+    const host = createLoomExtensionHost({
+      ports: {
+        artifacts: {
+          access: () => ({
+            write: async (input) => {
+              writes.push(input)
+              return { id: 'artifact-1', externalRef: 'loom:task-1/requirement', updatedAt: '2026-12-07T00:00:00.000Z' }
+            },
+            list: async () => [],
+            read: async () => undefined,
+          }),
+        },
+      },
+    })
+    const stageExtensionId = brandString<LoomExtensionId>('requirement')
+    host.register({
+      id: stageExtensionId,
+      defaultEnabled: true,
+      profileConfig: {},
+      validateProfileConfig: () => ({}),
+      activate: (context) => {
+        const dispose = context.registerControlledApi({
+          method: 'requirement.submit',
+          parse: (input) => {
+            if (typeof input !== 'object' || input === null || !('content' in input) || typeof input.content !== 'string') {
+              throw new Error('invalid submit input')
+            }
+            return { content: input.content }
+          },
+          handle: async (input, _caller, services) => services.artifacts.write(input),
+        })
+        return { dispose }
+      },
+    })
+    host.bindSession({ sessionId, taskId })
+    await host.callExtension({
+      sessionId,
+      taskId,
+      extensionId: stageExtensionId,
+      method: 'requirement.submit',
+      input: { content: 'spec' },
+      enabled: true,
+    })
+    expect(writes).toEqual([{ content: 'spec' }])
   })
 })

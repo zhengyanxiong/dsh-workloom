@@ -15,6 +15,7 @@ import { registerLoomAgentTools, type LoomExtensionCall, type LoomToolRegistrar 
  * @param refresh - Refresh the service snapshot after a tool mutation.
  * @param takeover - Agent-authorized workspace takeover callback.
  * @param callExtension - Policy-checked extension dispatch for the calling Session.
+ * @param onReview - Stage machine hook invoked after a review request is recorded.
  */
 export function registerAgentTools(
   ctx: Context,
@@ -22,10 +23,15 @@ export function registerAgentTools(
   refresh: () => void,
   takeover: (sessionId: string) => Promise<Record<string, unknown>>,
   callExtension: LoomExtensionCall,
+  onReview?: (input: {
+    readonly sessionId: string
+    readonly taskId: string
+    readonly basis?: string | undefined
+  }) => void,
 ): void {
   const attach = (registry: LoomToolRegistrar): void => {
     ctx.effect(
-      () => registerLoomAgentTools(registry, catalog, refresh, takeover, callExtension),
+      () => registerLoomAgentTools(registry, catalog, refresh, takeover, callExtension, onReview),
       'loom: register Agent tools',
     )
   }

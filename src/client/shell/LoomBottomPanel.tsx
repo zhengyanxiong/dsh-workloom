@@ -5,6 +5,7 @@ import type { AuditEntry } from 'dsh-workloom/types'
 import { LoomDiff, type LoadWorkspaceChanges } from '../features/preview/LoomDiff.tsx'
 import { ACTOR_LABEL, AUDIT_LABEL } from '../ui/labels.ts'
 import { metaLine } from '../ui/styles.ts'
+import { formatClock } from '../shared/format.ts'
 import type { TokenUsageView } from '../shared/projection.ts'
 import type { LoomKey } from '../shared/locales.ts'
 import { LOOM_FULLSCREEN_SURFACE } from './preview-layout.ts'
@@ -12,7 +13,7 @@ import classes from './LoomBottomPanel.module.css'
 
 type Translate = (key: LoomKey) => string
 
-export type LoomBottomPane = 'diff' | 'sessions' | 'run' | 'runtime' | 'graph' | 'audit' | 'costs'
+export type LoomBottomPane = 'diff' | 'stage' | 'sessions' | 'run' | 'runtime' | 'graph' | 'audit' | 'costs'
 type Pane = LoomBottomPane
 
 /** Bottom panel inputs; pane content never invents measurements. */
@@ -24,6 +25,7 @@ export interface LoomBottomPanelProps {
   readonly pane: Pane
   readonly audit: readonly AuditEntry[]
   /** Active task/session context for the bottom tabs. */
+  readonly stageContent?: ReactNode | undefined
   readonly sessionsContent?: ReactNode | undefined
   readonly runContent?: ReactNode | undefined
   readonly runtimeContent?: ReactNode | undefined
@@ -52,6 +54,7 @@ function CountBadge({ count }: { count: number }): ReactNode {
 }
 
 const PANES: readonly { id: Pane; key: LoomKey }[] = [
+  { id: 'stage', key: 'bottom.stage' },
   { id: 'diff', key: 'diff' },
   { id: 'sessions', key: 'bottom.sessions' },
   { id: 'run', key: 'bottom.run' },
@@ -67,7 +70,7 @@ const PANES: readonly { id: Pane; key: LoomKey }[] = [
  * @returns the bottom region of the Loom page.
  */
 export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
-  const { t, collapsed, height, pane, audit, sessionsContent, runContent, runtimeContent, graphContent, sessionCount, runningCount, diffCount, usage, workspaceId, attemptId, loadChanges, onChangesCount, wrap, onToggleWrap, onOpenInRight, onToggle, onPane } = props
+  const { t, collapsed, height, pane, audit, stageContent, sessionsContent, runContent, runtimeContent, graphContent, sessionCount, runningCount, diffCount, usage, workspaceId, attemptId, loadChanges, onChangesCount, wrap, onToggleWrap, onOpenInRight, onToggle, onPane } = props
   const [diffFullscreen, setDiffFullscreen] = useState(false)
   // The sessions pane used to force a 420px body while the splitter clamps to
   // the panel maximum, so dragging that tab changed state but nothing moved.
@@ -88,8 +91,9 @@ export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
       {!collapsed && pane === 'diff' && <button type="button" className={classes.fullscreenButton} title={t('diff.fullscreen')} aria-label={t('diff.fullscreen')} onClick={() => setDiffFullscreen(true)}><IconFullscreenOutlineRegular size={13} />{t('diff.fullscreen')}</button>}
       <button type="button" onClick={onToggle} className={`${classes.toggleButton} ${!collapsed && pane === 'diff' ? classes.toggleButtonWithFullscreen : ''}`}>{collapsed ? `▴ ${t('bottom.expand')}` : `▾ ${t('bottom.collapse')}`}</button>
     </div>
-    {!collapsed && <div className={`${classes.body} ${pane === 'sessions' || pane === 'run' || pane === 'runtime' || pane === 'graph' ? classes.bodyText : classes.bodyMono}`} style={{ height: bodyHeight }}>
+    {!collapsed && <div className={`${classes.body} ${pane === 'stage' || pane === 'sessions' || pane === 'run' || pane === 'runtime' || pane === 'graph' ? classes.bodyText : classes.bodyMono}`} style={{ height: bodyHeight }}>
       {pane === 'diff' && diffBody}
+      {pane === 'stage' && stageContent}
       {pane === 'sessions' && sessionsContent}
       {pane === 'run' && runContent}
       {pane === 'runtime' && runtimeContent}
@@ -97,7 +101,7 @@ export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
       {pane === 'audit' && (audit.length === 0
         ? <p style={{ ...metaLine, margin: 0 }}>{t('bottom.activityEmpty')}</p>
         : audit.map(entry => <div key={entry.id} className={classes.auditRow}>
-            <span className={classes.auditTime}>{new Date(entry.at).toLocaleTimeString([], { hour12: false })}</span>
+            <span className={classes.auditTime}>{formatClock(entry.at) ?? '—'}</span>
             <span className={classes.auditEvent}>{t(AUDIT_LABEL[entry.event])}</span>
             <span className={classes.auditDetail}>{entry.detail ?? entry.sessionId ?? entry.taskId ?? entry.workspaceId ?? '—'}</span>
             <span className={classes.auditActor}>{t(ACTOR_LABEL[entry.actor])}</span>

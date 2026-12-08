@@ -15,7 +15,9 @@ async function fixture(format: 'sha1' | 'sha256' = 'sha1') {
   for (const name of ['first', 'second']) {
     const repo = join(base, name)
     await mkdir(repo)
-    await exec('git', ['init', '--quiet', `--object-format=${format}`, repo])
+    // Pin the initial branch so the fixture does not depend on the host's
+    // init.defaultBranch setting.
+    await exec('git', ['init', '--quiet', '-b', 'master', `--object-format=${format}`, repo])
     await exec('git', ['-C', repo, 'config', 'user.name', 'Loom Test'])
     await exec('git', ['-C', repo, 'config', 'user.email', 'loom@example.invalid'])
     await writeFile(join(repo, 'file.txt'), name)

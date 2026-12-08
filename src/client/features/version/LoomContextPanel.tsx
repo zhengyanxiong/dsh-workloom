@@ -296,6 +296,7 @@ export function LoomContextPanel({ t, snapshot, project, version, task, versionC
         <Row k={t('task.name')} v={task.title} mono={false} />
         <Row k={t('ctx.status')} v={t(STATUS_META[task.status].key)} mono={false} />
         <Row k={t('task.priority')} v={t(PRIORITY_META[task.priority ?? 'normal'].key)} mono={false} />
+        {task.flow !== undefined && task.flowState !== undefined && <Row k={t('ctx.stage')} v={`${String(task.flowState.current + 1)} / ${String(task.flow.stages.length)}`} mono={false} />}
       </section>}
       {task !== undefined && <section style={section}>
         <SectionHeading title={t('ctx.workspace')} />

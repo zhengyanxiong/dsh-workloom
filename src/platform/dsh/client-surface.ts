@@ -18,6 +18,7 @@ import { readPreferences } from '../../client/features/settings/LoomSettings.tsx
 import { LoomMark } from '../../client/ui/LoomMark.tsx'
 import { LoomNoticeHost } from '../../client/ui/LoomNoticeHost.tsx'
 import { ConversationEmbed } from '../../client/features/session/ConversationEmbed.tsx'
+import { installOuroborosView } from './ouroboros-view.ts'
 import { openFilePreview, openReviewPreview, routeLoomResource } from '../../client/features/preview/preview.ts'
 import { NS } from '../../client/shared/locales.ts'
 import type { LoomUi, Translate } from './ui.ts'
@@ -49,7 +50,12 @@ export function installResourceRouting(ui: LoomUi): void {
  * @param host - Host capabilities consumed by LoomPanel.
  * @param t - Locale translator bound to the Loom namespace.
  */
-export function installLoomSurface(ui: LoomUi, host: LoomHostPort, t: Translate): void {
+export function installLoomSurface(
+  ui: LoomUi,
+  host: LoomHostPort,
+  t: Translate,
+  subscribeCalled: (handler: (sessionId: string, extensionId: string, method: string) => void) => () => void,
+): void {
   ui.slots.inject('main', () => ui.slots.register({
     name: 'main', key: PANEL_ID, locale: NS,
     children: { 'loom.conversation': { kind: 'single', scope: 'session' } },
@@ -82,6 +88,7 @@ export function installLoomSurface(ui: LoomUi, host: LoomHostPort, t: Translate)
   ui.slots.inject('sidebar.panellist', () => ui.slots.register({
     name: 'sidebar.panellist', id: PANEL_ID, order: 6, locale: NS, label: () => t('panel'),
   }, LoomSidebarIcon))
+  installOuroborosView(ui, subscribeCalled)
   // Startup preferences from the local settings overlay. Both are read once
   // per page load: selecting the panel needs the main slot to exist, and the
   // sidebar starts at its default width, so a single toggle collapses it.

@@ -20,6 +20,11 @@ import { cssText as commandPaletteCss } from '../features/palette/LoomCommandPal
 import { cssText as kanbanCss } from '../features/board/LoomKanban.module.css'
 import { cssText as boardListCss } from '../features/board/LoomBoardList.module.css'
 import { cssText as taskCss } from '../features/task/LoomTaskWorkbench.module.css'
+import { cssText as stageStepperCss } from '../features/devflow/StageStepper.module.css'
+import { cssText as stageArtifactsCss } from '../features/devflow/StageArtifacts.module.css'
+import { cssText as stageGateCss } from '../features/devflow/StageGateCard.module.css'
+import { cssText as stageFlowCss } from '../features/devflow/StageFlowPane.module.css'
+import { cssText as taskFlowCss } from '../features/devflow/TaskFlowFields.module.css'
 import { cssText as settingsRowsCss } from '../features/settings/LoomSettings.module.css'
 import { cssText as settingsCss } from '../features/settings/LoomSettingsPage.module.css'
 import { cssText as settingsUpdateCss } from '../features/settings/LoomUpdateSection.module.css'
@@ -57,6 +62,11 @@ export function LoomThemeStyles(): JSX.Element {
     <style data-loom-kanban>{kanbanCss}</style>
     <style data-loom-board-list>{boardListCss}</style>
     <style data-loom-task>{taskCss}</style>
+    <style data-loom-stage-stepper>{stageStepperCss}</style>
+    <style data-loom-stage-artifacts>{stageArtifactsCss}</style>
+    <style data-loom-stage-gate>{stageGateCss}</style>
+    <style data-loom-stage-flow>{stageFlowCss}</style>
+    <style data-loom-task-flow>{taskFlowCss}</style>
     <style data-loom-settings-rows>{settingsRowsCss}</style>
     <style data-loom-settings>{settingsCss}</style>
     <style data-loom-settings-update>{settingsUpdateCss}</style>

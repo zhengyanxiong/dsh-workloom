@@ -216,11 +216,11 @@ it('walks a new task from content through optional scope to preview before creat
   }
   await setValue(container.querySelector<HTMLInputElement>(`input[aria-label="${en['task.name']}"]`), 'Ship')
   await setDescription(container.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${en['task.description']}"]`), '**重点** 交付')
+  expect(container.textContent).toContain(en['task.agentPreset'])
+  expect(container.textContent).toContain('PTC')
   expect(container.textContent).toContain(en['task.step.scope'])
   await click(en['form.next'])
   expect(container.textContent).toContain(en['task.priority'])
-  expect(container.textContent).toContain(en['task.agentPreset'])
-  expect(container.textContent).toContain('PTC')
   expect(container.textContent).toContain(en['form.skip'])
   await click(en['form.next'])
   expect(container.textContent).toContain(en['task.step.preview'])
@@ -228,6 +228,51 @@ it('walks a new task from content through optional scope to preview before creat
   expect(container.textContent).not.toContain('**重点**')
   await click(en['form.create'])
   expect(created).toMatchObject({ title: 'Ship', versionId: 'v1' })
+})
+
+it('enables the project-default dev-flow when creating a task', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const project: ProjectRecord = {
+    id: brandString<ProjectRecord['id']>('p1'),
+    config: { name: 'Shop', sources: [{ id: brandString<'loom.source'>('web'), repo: '/repo/shop', path: 'shop' }], modules: [], agentPreset: 'dev-flow-standard' },
+  }
+  const version: VersionRecord = { id: brandString<VersionRecord['id']>('v1'), projectId: project.id, name: 'v1', sources: [] }
+  const task: TaskRecord = { id: brandString<TaskRecord['id']>('t1'), projectId: project.id, versionId: version.id, title: 'Ship', status: 'pending' }
+  let created: unknown
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root?.render(createElement(TaskForm, {
+      t, open: true, project, version,
+      agentPresets: [{ id: 'dev-flow-standard', isDefault: true, name: 'Standard' }],
+      create: async request => { created = request; return { ok: true, value: task } },
+      onCreated: () => undefined,
+    }))
+  })
+  expect(container.textContent).toContain(en['task.devFlowVariant'])
+  expect(container.textContent).toContain(en['task.flow'])
+  const setValue = async (input: HTMLInputElement | null, value: string) => {
+    expect(input).not.toBeNull()
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    await act(async () => {
+      setter?.call(input, value)
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  const click = async (label: string) => {
+    const target = [...(container?.querySelectorAll('button') ?? [])].find(button => button.textContent === label)
+    expect(target).toBeDefined()
+    await act(async () => { target?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
+  }
+  await setValue(container.querySelector<HTMLInputElement>(`input[aria-label="${en['task.name']}"]`), 'Ship')
+  await click(en['form.next'])
+  await click(en['form.next'])
+  await click(en['form.create'])
+  expect(created).toMatchObject({
+    title: 'Ship',
+    flow: { stages: [{ extensionId: 'requirement', gate: { kind: 'human' } }] },
+  })
 })
 
 it('filters the local branch list from the typed ref and still accepts free text', async () => {

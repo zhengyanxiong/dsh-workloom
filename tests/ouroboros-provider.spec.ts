@@ -1,0 +1,139 @@
+import { describe, expect, it, vi } from 'vitest'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { LoomExtensionError } from '../src/api/extensions.ts'
+import { createOuroborosClient, parseOuroborosRun, validateOuroborosConfig } from '../src/host/extensions/ouroboros/provider.ts'
+import { parseOuroborosCreateInput } from '../src/host/extensions/ouroboros/index.ts'
+import { OuroborosProviderError } from '../src/api/ouroboros.ts'
+import { config, absentPasswordConfig, activateWith } from './support/ouroboros-fixtures.ts'
+
+describe('Ouroboros Provider', () => {
+  it('validates config and rejects unknown fields', () => {
+    expect(validateOuroborosConfig(config)).toEqual(config)
+    expect(() => validateOuroborosConfig({ ...config, extra: true })).toThrow()
+    expect(() => validateOuroborosConfig({ ...config, deadlineMs: 0 })).toThrow()
+  })
+
+  it('maps create input to the real Ouroboros run request', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { run: { id: 'run_1', status: 'queued', scope: { case_ids: ['case_a'] } }, cases: [], plan: [], cleanup_failed_cases: [] } }), { status: 202 }))
+    const client = createOuroborosClient(config, fetcher)
+    await client.createRun({ caseName: 'case_a' })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/api/v1/runs')
+    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({ env_id: 'self_local', scope_type: 'cases', case_ids: ['case_a'] })
+  })
+
+  it('rejects unknown create fields before network execution', async () => {
+    expect(() => parseOuroborosCreateInput({ caseName: 'case_a', unexpected: true })).toThrow(/input/)
+  })
+
+  it('logs in once and reuses the session for later calls', async () => {
+    const runs = JSON.stringify({ data: { items: [] } })
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } }))
+      .mockResolvedValueOnce(new Response(runs, { status: 200 }))
+      .mockResolvedValueOnce(new Response(runs, { status: 200 }))
+    const client = createOuroborosClient(config, fetcher)
+    await client.listRuns(5)
+    await client.listRuns(5)
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    expect(String(fetcher.mock.calls[2]?.[0])).toBe('http://127.0.0.1:8000/api/v1/runs')
+    expect(new Headers(fetcher.mock.calls[2]?.[1]?.headers).get('cookie')).toBe('session=secret')
+  })
+
+  it('logs in again after the server rejects a stale session', async () => {
+    const runs = JSON.stringify({ data: { items: [] } })
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'stale' } }), { status: 200, headers: { 'set-cookie': 'session=old; HttpOnly' } }))
+      .mockResolvedValueOnce(new Response('{}', { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'fresh' } }), { status: 200, headers: { 'set-cookie': 'session=new; HttpOnly' } }))
+      .mockResolvedValueOnce(new Response(runs, { status: 200 }))
+    const client = createOuroborosClient(config, fetcher)
+    expect(await client.listRuns(5)).toEqual([])
+    expect(fetcher).toHaveBeenCalledTimes(4)
+    expect(new Headers(fetcher.mock.calls[3]?.[1]?.headers).get('cookie')).toBe('session=new')
+  })
+
+  it('rejects an empty case name as typed invalid input', () => {
+    expect(() => parseOuroborosCreateInput({ caseName: '' })).toThrow()
+    expect(() => parseOuroborosCreateInput({ caseName: '' })).toThrowError(
+      expect.objectContaining({ code: 'invalid_input' }),
+    )
+  })
+
+  it('rejects unsupported variables at the extension boundary', () => {
+    expect(() => parseOuroborosCreateInput({ caseName: 'case_a', variables: { env: 'test' } })).toThrow(/variables/)
+    expect(() => parseOuroborosCreateInput({ caseName: 'case_a', variables: { env: 'test' } })).toThrowError(
+      expect.objectContaining({ code: 'invalid_input' }),
+    )
+  })
+
+  it('declares provider failures as Loom extension failures with their own code', () => {
+    const failure = new OuroborosProviderError('run_not_found', 'Ouroboros run was not found')
+    expect(failure).toBeInstanceOf(LoomExtensionError)
+    expect(failure.code).toBe('run_not_found')
+  })
+
+  it('reads one run report over a session cookie', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { run: { id: 'run_9', status: 'passed', scope: { case_ids: ['case_a'] } } } }), { status: 200 }))
+    const client = createOuroborosClient(config, fetcher)
+    await expect(client.getRun(brandString<OuroborosRunId>('run_9'))).resolves.toMatchObject({ runId: 'run_9', status: 'passed' })
+    expect(fetcher.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/api/v1/runs/run_9')
+  })
+
+  it('reports an authentication failure with its own code', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 401 }))
+    const client = createOuroborosClient(config, fetcher)
+    await expect(client.createRun({ caseName: 'case_a' })).rejects.toMatchObject({ code: 'authentication_failed' })
+  })
+
+  it('reports a missing run with its own code', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret' } }))
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+    const client = createOuroborosClient(config, fetcher)
+    await expect(client.getRun(brandString<OuroborosRunId>('run_missing'))).rejects.toMatchObject({ code: 'run_not_found' })
+  })
+
+  it('reports an exceeded deadline with its own code', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new DOMException('deadline', 'TimeoutError'))
+    const client = createOuroborosClient(config, fetcher)
+    await expect(client.createRun({ caseName: 'case_a' })).rejects.toMatchObject({ code: 'deadline_exceeded' })
+  })
+
+  it('reports a transport failure with its own code', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error('connect ECONNREFUSED'))
+    const client = createOuroborosClient(config, fetcher)
+    await expect(client.createRun({ caseName: 'case_a' })).rejects.toMatchObject({ code: 'remote_failed' })
+  })
+
+  it('lists recent runs and trims them to the requested limit', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        data: {
+          items: [
+            { id: 'run_1', status: 'passed', env_name: 'self-master', started_at: '2026-11-28T02:11:07Z', total: 1, passed: 1, failed: 0, assertion_total: 8, assertion_passed: 8, case_names: [{ case_id: 'case_a', case_name: '订单链路' }] },
+            { id: 'run_2', status: 'failed', env_name: 'self-master', started_at: '2026-11-28T03:11:07Z', total: 1, passed: 0, failed: 1, assertion_total: 4, assertion_passed: 2, case_names: [] },
+          ],
+        },
+      }), { status: 200 }))
+    const client = createOuroborosClient(config, fetcher)
+    const runs = await client.listRuns(1)
+    expect(runs).toHaveLength(1)
+    expect(runs[0]).toMatchObject({ runId: 'run_1', status: 'passed', assertionPassed: 8 })
+    expect(runs[0]?.caseNames).toEqual(['订单链路'])
+    expect(fetcher.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/api/v1/runs')
+  })
+
+  it('reports a malformed run list as a remote failure', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: 'nope' } }), { status: 200 }))
+    const client = createOuroborosClient(config, fetcher)
+    await expect(client.listRuns(5)).rejects.toMatchObject({ code: 'remote_failed' })
+  })
+})

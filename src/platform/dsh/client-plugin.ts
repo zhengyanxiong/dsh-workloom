@@ -27,6 +27,7 @@ export function installLoomClient(ctx: ClientContext): void {
   ], (ui) => {
     ui.effect(() => ui.locale.register(NS, { en, zh }), 'loom: dictionary')
     const t = ui.locale.bind(NS)
-    installLoomSurface(ui, createLoomHost(ui, t), t)
+    installLoomSurface(ui, createLoomHost(ui, t), t, (handler) =>
+      ui.remote.$on('loom/extension-called', handler))
   })
 }

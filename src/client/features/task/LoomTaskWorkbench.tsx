@@ -13,8 +13,10 @@ import { ExecutionPanel, type ExecutionActions } from './LoomExecution.tsx'
 import { LoomOutcomePanel } from './LoomOutcomePanel.tsx'
 import { LoomExecutionQueue } from './LoomExecutionQueue.tsx'
 import { LoomExtensionsSection } from '../settings/LoomExtensionsSection.tsx'
+import { StageArtifacts, StageStepper } from '../devflow/index.ts'
 import type { LoomHostPort } from '../../../ports/loom-host.ts'
 import type { TaskAttemptRow } from '../../shared/projection.ts'
+import { formatClock } from '../../shared/format.ts'
 import { absoluteTime, relativeTime } from '../../shared/time.ts'
 import classes from './LoomTaskWorkbench.module.css'
 
@@ -109,7 +111,7 @@ export interface LoomTaskWorkbenchProps {
  * @returns the task document.
  */
 export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
-  const { t, task, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onBack, listExtensions, setExtensionEnabled } = props
+  const { t, task, project, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onBack, listExtensions, setExtensionEnabled } = props
   const status = STATUS_META[task.status]
   const priority = PRIORITY_META[task.priority ?? 'normal']
   const items = acceptanceItems(task.description ?? '')
@@ -122,6 +124,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
   const workspaceLabel = latestWorkspace === undefined
     ? undefined
     : lastSegment(latestWorkspace.rootPath ?? latestWorkspace.path)
+  const presetName = task.agentPreset ?? project?.config.agentPreset
   const execution = latestAttempt === undefined
     ? undefined
     : snapshot.executions.find(candidate => candidate.workspaceId === latestAttempt.workspaceId)
@@ -148,9 +151,13 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
       <div className={classes.meta}>
         <Tag tone={STATUS_TONE[task.status]}>{t(status.key)}</Tag>
         <Tag tone={task.priority === 'high' ? 'warning' : 'quiet'}>{t(priority.key)}</Tag>
+        {presetName !== undefined && <Tag tone="quiet">{presetName}</Tag>}
         {workspaceLabel !== undefined && <span className={classes.metaText}>{t('workbench.workspaceLabel').replace('{label}', workspaceLabel)}</span>}
         <span className={classes.metaText}>{t('workbench.sessionsCount').replace('{count}', String(sessions))}</span>
         <time data-loom-time className={classes.metaText} dateTime={absoluteTime(task.updatedAt)} title={absoluteTime(task.updatedAt)}>{relativeTime(task.updatedAt)}</time>
+      </div>
+      <div className={classes.stepperRow}>
+        <StageStepper t={t} task={task} />
       </div>
     </header>
     <div className={classes.scroll}>
@@ -186,10 +193,13 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
             onToggleWrap={onToggleWrap}
           />
         </Stage>
-        <Stage index="03" title={t('workbench.decision')} hint={undefined}>
+        <Stage index="03" title={t('workbench.flowArtifacts')} hint={t('workbench.flowArtifactsHint')}>
+          <StageArtifacts t={t} task={task} />
+        </Stage>
+        <Stage index="04" title={t('workbench.decision')} hint={undefined}>
           {outcomeCard}
         </Stage>
-        <Stage index="04" title={t('workbench.extensions')} hint={t('workbench.extensionsHint')}>
+        <Stage index="05" title={t('workbench.extensions')} hint={t('workbench.extensionsHint')}>
           <LoomExtensionsSection
             t={t}
             catalog={snapshot.extensions}
@@ -203,7 +213,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
       {recent.length > 0 && <section className={classes.activity} aria-label={t('workbench.activity')}>
         <h3 className={classes.activityHead}>{t('workbench.activity')}</h3>
         {recent.map(entry => <div key={entry.id} className={classes.activityRow}>
-          <span className={classes.activityTime}>{new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>
+          <span className={classes.activityTime}>{formatClock(entry.at) ?? '—'}</span>
           <span className={classes.activityBody}>
             <span>{t(AUDIT_LABEL[entry.event])}</span>
             <span>{t(ACTOR_LABEL[entry.actor])}</span>

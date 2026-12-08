@@ -5,6 +5,7 @@
 import { IconCheckOutlineRegular, IconNewChatOutlineRegular, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskRecord } from 'dsh-workloom/types'
 import { AUDIT_LABEL } from '../../ui/labels.ts'
+import { formatClock } from '../../shared/format.ts'
 import { relativeTime } from '../../shared/time.ts'
 import { greetingPeriod } from './greeting.ts'
 import { LoomButton } from '../../ui/Button.tsx'
@@ -131,7 +132,7 @@ export function LoomOverview({ t, snapshot, activeWorkspaceCount, archivedSessio
             <div className={classes.cardHead}><h2 className={classes.cardTitle}>{t('audit')}</h2><span className={classes.rowMeta}>{date}</span></div>
             {recentAudit.length === 0 ? <p className={classes.empty}>{t('bottom.activityEmpty')}</p> : recentAudit.map(entry => <div key={entry.id} className={classes.activityRow}>
               <span className={classes.activityDot} />
-              <span className={classes.activityBody}><span className={classes.activityText}>{t(AUDIT_LABEL[entry.event])}</span><span data-loom-time className={classes.activityMeta}>{new Date(entry.at).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit' })}</span></span>
+              <span className={classes.activityBody}><span className={classes.activityText}>{t(AUDIT_LABEL[entry.event])}</span><span data-loom-time className={classes.activityMeta}>{formatClock(entry.at) ?? '—'}</span></span>
             </div>)}
           </section>
         </div>

@@ -9,6 +9,7 @@ import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { ProjectConfig } from '../domain/project.ts'
 import type { VersionTarget } from '../domain/version.ts'
 import type { Lock, Task, TaskOutcome, Workspace } from '../domain/task.ts'
+import type { StageArtifact, TaskFlowConfig, TaskFlowState } from '../domain/flow.ts'
 import type { WorkspaceMode, WorkspaceRepositoryBinding } from '../domain/workspace.ts'
 import type { AuditEntry } from '../domain/audit.ts'
 import type { ExecutionState } from '../domain/execution.ts'
@@ -71,6 +72,12 @@ export interface TaskRecord extends Task {
    * absent entry inherits the catalog setting, then the registered default.
    */
   extensions?: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
+  /** Declared dev-flow stages; absent keeps the legacy task lifecycle. */
+  flow?: TaskFlowConfig | undefined
+  /** Runtime stage state aligned with `flow.stages`; absent before a flow exists. */
+  flowState?: TaskFlowState | undefined
+  /** Host-owned stage artifacts, newest last; bounded by the catalog. */
+  artifacts?: readonly StageArtifact[] | undefined
 }
 /**
  * Aggregate progress of one multi-repository workspace preparation.
