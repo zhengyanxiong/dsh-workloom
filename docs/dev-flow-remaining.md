@@ -47,13 +47,19 @@ at 0.3.6 until the remaining Settings, FlowEditor and release work is complete.
 
 ### 4. Real-agent validation and release
 
-- Configure a model provider and drive a task through all six gates, including
-  reject/retry/fallback and the Tests tab.
-- Run `typecheck`, `test`, `build`, `smoke`, `devflow:smoke`.
-- Migrate any interim records with `status=review` while a non-final stage is
-  waiting.
-- Only after all of the above: bump `package.json` once, rewrite `Unreleased`
-  in `CHANGELOG.md`, and publish.
+- Done: with the 3091 provider, task `eabaa4a0-041b-4f2d-9580-dcc737ce51fc`
+  ran the real Agent through all six human gates. Requirement/design/code/test/
+  accept/delivery all passed by `user`; the code/test artifacts and the
+  `web` repo commit `6defee5` are real.
+- The real Agent initially exposed two bugs (tool config fields and
+  `loom_request_review` moving flow tasks to review); both are fixed.
+- Done: an API-driven six-stage task `61038a88-9cf9-4358-a39a-b5bae5047110`
+  completed earlier as a flow baseline.
+- Remaining: reject/retry/fallback paths with the real Agent; dark/light
+  settings rendering; and the Persona decision below.
+- Run `typecheck`, `test`, `build`, `smoke`, `devflow:smoke` after any change.
+- Only after the Persona decision and remaining checks: bump `package.json`
+  once, rewrite `Unreleased` in `CHANGELOG.md`, and publish.
 
 ## Done
 
