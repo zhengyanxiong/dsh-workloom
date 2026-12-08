@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { StageActionRequest, StageRecord, TaskRecord } from 'dsh-workloom/types'
 import { Button, IconWarningTriangleOutlineRegular, Tag } from '../../ui/primitives.ts'
+import { LoomMarkdown } from '../../ui/LoomMarkdown.tsx'
 import type { LoomKey } from '../../shared/locales.ts'
 import { gateLabelKey, stageLabelKey, stageStatusKey } from './labels.ts'
 import classes from './StageGateCard.module.css'
@@ -20,6 +21,8 @@ export interface StageGateCardProps {
   readonly stage: StageRecord
   readonly stageAction: (request: StageActionRequest) => Promise<RemoteResult<TaskRecord>>
   readonly onChanged: () => void
+  /** Whether the bound Agent Session is still producing work. */
+  readonly agentRunning?: boolean | undefined
 }
 
 /**
@@ -30,7 +33,7 @@ export interface StageGateCardProps {
  * @param props - translator, task, current stage and the Host action.
  * @returns the gate card for the current stage.
  */
-export function StageGateCard({ t, task, stage, stageAction, onChanged }: StageGateCardProps): ReactNode {
+export function StageGateCard({ t, task, stage, stageAction, onChanged, agentRunning = false }: StageGateCardProps): ReactNode {
   const [feedback, setFeedback] = useState('')
   const [pending, setPending] = useState<StageActionRequest['action']>()
   const [error, setError] = useState<string>()
@@ -90,7 +93,7 @@ export function StageGateCard({ t, task, stage, stageAction, onChanged }: StageG
         <span className={classes.label}>{t('stage.reviewArtifact')}</span>
         {artifact === undefined
           ? <p className={classes.muted}>{t('stage.noArtifact')}</p>
-          : <pre className={classes.artifact}>{artifact.content}</pre>}
+          : <div className={classes.artifact}><LoomMarkdown t={t} text={artifact.content} /></div>}
       </div>
       <label className={classes.block}>
         <span className={classes.label}>{t('stage.feedback')}</span>
@@ -133,9 +136,25 @@ export function StageGateCard({ t, task, stage, stageAction, onChanged }: StageG
       <Button size="sm" variant="outline" disabled={pending !== undefined} onClick={() => { void run('resume') }}>{t('stage.resume')}</Button>
     </div>}
 
-    {stage.status === 'running' && (stage.gate?.kind ?? 'human') === 'human' && <div className={classes.actions}>
-      <Button size="sm" variant="outline" disabled={pending !== undefined} onClick={() => { void run('request_review') }}>{t('stage.requestReview')}</Button>
-    </div>}
+    {stage.status === 'running' && (stage.gate?.kind ?? 'human') === 'human' && <>
+      <p className={classes.waitingHint}>
+        {agentRunning
+          ? t('stage.agentRunningHint')
+          : artifact === undefined
+            ? t('stage.requestReviewNoArtifact')
+            : t('stage.requestReviewReady')}
+      </p>
+      <div className={classes.actions}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={pending !== undefined || agentRunning || artifact === undefined}
+          onClick={() => { void run('request_review') }}
+        >
+          {agentRunning ? t('stage.agentRunning') : t('stage.requestReview')}
+        </Button>
+      </div>
+    </>}
 
     {stage.status === 'passed' && <p className={classes.passed}>
       {stage.completionBasis === 'user' ? t('stage.completion.user') : t('stage.completion.auto')}

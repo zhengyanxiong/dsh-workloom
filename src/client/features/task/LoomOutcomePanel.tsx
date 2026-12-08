@@ -33,6 +33,8 @@ export interface LoomOutcomePanelProps {
   readonly onToggleWrap: () => void
   /** Render without the outer card chrome and duplicate heading (page owns the stage title). */
   readonly embedded?: boolean
+  /** Whether the bound Agent Session is still producing work. */
+  readonly agentRunning?: boolean | undefined
 }
 
 type DecisionTarget = TransitionTaskRequest['target']
@@ -92,7 +94,7 @@ function EvidenceList({ label, items }: { label: string; items: readonly string[
  * @param props - selected task, catalog snapshot, transition wire and Diff reader.
  * @returns the acceptance decision card.
  */
-export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap, onToggleWrap, embedded = false }: LoomOutcomePanelProps): ReactNode {
+export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap, onToggleWrap, embedded = false, agentRunning = false }: LoomOutcomePanelProps): ReactNode {
   const [basis, setBasis] = useState('')
   const [basisMissing, setBasisMissing] = useState(false)
   const [showDiff, setShowDiff] = useState(false)
@@ -111,6 +113,20 @@ export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap
   const final = task.status === 'completed' || task.status === 'failed'
   const canDecide = !final && task.status === 'review'
   if (outcome === undefined && (task.status === 'pending' || task.status === 'failed')) return null
+  // A flow task is decided stage by stage. Showing the generic outcome form
+  // beside the stage gate duplicated the decision and hid the real checklist.
+  if (hasFlow && flowStage !== undefined) {
+    return <section style={embedded ? embeddedCard : card} aria-label={t('stage.reviewTitle')}>
+      <StageGateCard
+        t={t}
+        task={task}
+        stage={flowStage}
+        stageAction={actions.stageAction}
+        onChanged={actions.onChanged}
+        agentRunning={agentRunning}
+      />
+    </section>
+  }
   const canRequestReview = task.status === 'running'
   const canRejectFromRunning = task.status === 'running'
 
@@ -209,15 +225,7 @@ export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap
         </>}
     </div>
 
-    {hasFlow && flowStage !== undefined
-      ? <StageGateCard
-          t={t}
-          task={task}
-          stage={flowStage}
-          stageAction={actions.stageAction}
-          onChanged={actions.onChanged}
-        />
-      : <div style={decision}>
+    <div style={decision}>
       <span style={fieldLabel}>{t('outcome.decision')}</span>
       {final
         ? state !== undefined
@@ -240,6 +248,6 @@ export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap
           {confirmed !== undefined && <p role="status" style={success}>{t(confirmed.state === 'accepted' ? 'outcome.submittedAccepted' : 'outcome.submittedRejected')}</p>}
         </>}
       {state === 'suggested' && <p style={muted}>{t('outcome.suggestionPending')}</p>}
-      </div>}
+    </div>
   </section>
 }

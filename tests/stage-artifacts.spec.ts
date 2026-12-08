@@ -18,7 +18,11 @@ function fakeStore(): StageArtifactStore & { readonly items: StageArtifact[] } {
     items,
     list: async () => [...items],
     add: async (input) => {
-      const artifact = { ...input, id: `artifact-${String(items.length + 1)}` }
+      const artifact: StageArtifact = {
+        ...input,
+        at: '2026-12-07T00:00:00.000Z',
+        updatedAt: '2026-12-07T00:00:00.000Z',
+      }
       items.push(artifact)
       return artifact
     },

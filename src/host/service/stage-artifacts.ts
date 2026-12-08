@@ -5,6 +5,7 @@
  * object scoped to the extension and caller; the Host owns identity, external
  * references, length bounds and the optimistic lock.
  */
+import { randomUUID } from 'node:crypto'
 import {
   LoomExtensionError,
   type LoomArtifactAccess,
@@ -15,7 +16,8 @@ import { STAGE_ARTIFACT_MAX_CHARS, type FlowExtensionId, type StageArtifact } fr
 /** Narrow persistence port; the catalog adapter lives in the Host service. */
 export interface StageArtifactStore {
   list(): Promise<readonly StageArtifact[]>
-  add(input: Omit<StageArtifact, 'id'>): Promise<StageArtifact>
+  /** The Host owns timestamps; the caller supplies the artifact identity. */
+  add(input: Omit<StageArtifact, 'at' | 'updatedAt'>): Promise<StageArtifact>
 }
 
 /** One extension call's artifact scope. */
@@ -23,11 +25,6 @@ export interface StageArtifactRuntime {
   readonly store: StageArtifactStore
   readonly stageId: FlowExtensionId
   readonly externalRef: string
-}
-
-/** Current wall clock; the Host owns timestamps, not the extension. */
-function nowIso(): string {
-  return new Date().toISOString()
 }
 
 /**
@@ -55,12 +52,10 @@ export function createStageArtifactAccess(runtime: StageArtifactRuntime): LoomAr
     if (input.expectedUpdatedAt !== undefined && input.expectedUpdatedAt !== current?.updatedAt) {
       throw new LoomExtensionError('revision-conflict', 'the artifact changed since the expected revision')
     }
-    const at = nowIso()
     const artifact = await runtime.store.add({
+      id: randomUUID(),
       stageId: runtime.stageId,
       content,
-      at,
-      updatedAt: at,
       by: 'agent',
       externalRef: runtime.externalRef,
     })

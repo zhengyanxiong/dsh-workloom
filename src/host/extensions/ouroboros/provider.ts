@@ -16,15 +16,23 @@ const RUN_STATUSES = new Set(['queued', 'running', 'passed', 'failed', 'cancelle
  * @throws OuroborosProviderError with `invalid_config` when a field is unusable.
  */
 export function validateOuroborosConfig(value: unknown): OuroborosConfig {
-  if (!isRecord(value) || Object.keys(value).some(key => !['baseUrl', 'envId', 'username', 'passwordEnv', 'deadlineMs'].includes(key))) {
+  if (!isRecord(value) || Object.keys(value).some(key => !['baseUrl', 'envId', 'username', 'passwordEnv', 'password', 'deadlineMs'].includes(key))) {
     throw new OuroborosProviderError('invalid_config', 'Ouroboros config has unknown fields')
   }
   if (typeof value.baseUrl !== 'string' || !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\//.test(value.baseUrl)) throw new OuroborosProviderError('invalid_config', 'baseUrl must be HTTPS or local HTTP')
   if (typeof value.envId !== 'string' || value.envId.length === 0 || value.envId.length > 64) throw new OuroborosProviderError('invalid_config', 'envId is invalid')
   if (typeof value.username !== 'string' || value.username.length === 0) throw new OuroborosProviderError('invalid_config', 'username is invalid')
   if (typeof value.passwordEnv !== 'string' || value.passwordEnv.length === 0 || !/^[A-Z_][A-Z0-9_]*$/.test(value.passwordEnv)) throw new OuroborosProviderError('invalid_config', 'passwordEnv is invalid')
+  if (value.password !== undefined && (typeof value.password !== 'string' || value.password.length > 512 || /[\r\n]/u.test(value.password))) throw new OuroborosProviderError('invalid_config', 'password is invalid')
   if (typeof value.deadlineMs !== 'number' || !Number.isSafeInteger(value.deadlineMs) || value.deadlineMs < 100 || value.deadlineMs > 300_000) throw new OuroborosProviderError('invalid_config', 'deadlineMs is invalid')
-  return { baseUrl: value.baseUrl.replace(/\/$/, ''), envId: value.envId, username: value.username, passwordEnv: value.passwordEnv, deadlineMs: value.deadlineMs }
+  return {
+    baseUrl: value.baseUrl.replace(/\/$/, ''),
+    envId: value.envId,
+    username: value.username,
+    passwordEnv: value.passwordEnv,
+    ...(value.password === undefined || value.password === '' ? {} : { password: value.password }),
+    deadlineMs: value.deadlineMs,
+  }
 }
 
 /**
@@ -81,8 +89,10 @@ export function createOuroborosClient(config: OuroborosConfig, fetcher: typeof f
     return body
   }
   const login = async (): Promise<void> => {
-    const password = process.env[config.passwordEnv]
-    if (password === undefined || password.length === 0) throw new OuroborosProviderError('invalid_config', `Ouroboros password environment is unavailable: ${config.passwordEnv}`)
+    const password = config.password ?? process.env[config.passwordEnv]
+    if (password === undefined || password.length === 0) {
+      throw new OuroborosProviderError('invalid_config', `Ouroboros password is not configured and ${config.passwordEnv} is empty`)
+    }
     await request('/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: config.username, password }) })
   }
   /**

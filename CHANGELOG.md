@@ -40,6 +40,12 @@ the entries below will be released together.
   preset, the `requirement-author` skill and the Ouroboros test stage (Host API
   plus Tests tab) ship with this package. The isolated `devflow-smoke` harness
   installs only `dsh-workloom` and verifies the full stage loop on port 3091.
+- Stage artifacts now have a Host-written Markdown copy under
+  `<DSH_HOME>/loom/artifacts/<task>/<stage>/<artifact>.md`; startup backfills
+  paths for artifacts recorded before files existed.
+- Settings gains an Ouroboros section for the base URL, environment, user,
+  password and timeout. The password is write-only, stored in an owner-only
+  file beside the catalog, and falls back to `OURO_MASTER_PASSWORD`.
 
 ### Changed
 
@@ -51,6 +57,14 @@ the entries below will be released together.
   feedback draft into the bound Session.
 - `initialFlowState` keeps every stage pending until the first attempt starts;
   `startFlowState` enters stage one.
+- A flow task's decision area is now the current stage review only; the generic
+  acceptance form remains for tasks without a flow.
+- The task form separates the Agent preset from the development-flow choice and
+  describes the two flow options as cards instead of variant chips.
+- Artifact content renders as Markdown, shows its on-disk path and can open the
+  workspace Diff; a cleaned workspace hides the Diff action.
+- Manual review requests stay disabled while the bound Agent Session is running
+  or before a stage artifact exists.
 
 
 ### Added
@@ -92,6 +106,8 @@ the entries below will be released together.
   `tool-todo` composition fields, so a real Agent Session can mount it.
 - A flow task keeps its `running` status when `loom_request_review` records a
   stage gate; only non-flow tasks use the legacy running→review transition.
+- Approving a stage now sends the next-stage instruction to the bound Session,
+  so the Agent continues without a manual "continue" message.
 - The Session header's "Task details" button now opens the task workbench from
   the Sessions tab instead of only closing the session panel and returning to
   the session list.

@@ -205,7 +205,9 @@ export interface Catalog {
   /** Persist one stage-state transition with an optional task status change. */
   applyStageState(taskId: TaskRecord['id'], input: ApplyStageStateInput): Promise<TaskRecord>
   /** Append one Host-owned stage artifact; identical content is deduplicated. */
-  addStageArtifact(taskId: TaskRecord['id'], input: Omit<StageArtifact, 'id' | 'at' | 'updatedAt'>): Promise<StageArtifact>
+  addStageArtifact(taskId: TaskRecord['id'], input: Omit<StageArtifact, 'id' | 'at' | 'updatedAt'> & { readonly id?: string | undefined }): Promise<StageArtifact>
+  /** Record the Host-written Markdown copy for an artifact created before files were kept. */
+  attachStageArtifactFile(taskId: TaskRecord['id'], artifactId: string, filePath: string): Promise<TaskRecord>
   /**
    * Record one Agent report; a review suggestion may move running→review, never to completed.
    */

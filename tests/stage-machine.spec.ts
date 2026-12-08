@@ -102,6 +102,27 @@ describe('stage machine', () => {
     expect(approved.flowState?.stages[0]?.completionBasis).toBe('user')
   })
 
+  it('continues the next stage in the bound session after approval', async () => {
+    const design = brandString<FlowExtensionId>('design')
+    const twoStageFlow: TaskFlowConfig = {
+      presetId: 'dev-flow-standard',
+      stages: [
+        { extensionId: requirement, gate: { kind: 'human' } },
+        { extensionId: design, gate: { kind: 'human' } },
+      ],
+    }
+    const store = fakeStore(twoStageFlow, stageChecks)
+    const followup = vi.fn()
+    const machine = new StageMachine(store, followup)
+    await machine.onReviewRequested({ taskId, sessionId: 'session-1' })
+    const approved = await machine.action({ taskId, action: 'approve' })
+    expect(approved.status).toBe('running')
+    expect(approved.flowState?.current).toBe(1)
+    expect(approved.flowState?.stages[1]?.status).toBe('running')
+    expect(followup).toHaveBeenCalledWith('session-1', expect.stringContaining('design'))
+    expect(followup).toHaveBeenCalledWith('session-1', expect.stringContaining('requirement'))
+  })
+
   it('rejects and sends the feedback draft to the bound session', async () => {
     const store = fakeStore(humanFlow, stageChecks)
     const followup = vi.fn()

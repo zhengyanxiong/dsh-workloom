@@ -19,6 +19,7 @@ import type {
   UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest, WorkspaceChangesRequest, WorkspaceStatusResult,
   DeleteWorkspaceRequest, WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest,
   LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest, WorkspacePlan, WorkspacePlanRequest,
+  UpdateOuroborosConfigRequest,
 } from '../../api/index.ts'
 import type { LoomHostPort, LoomSessionArchiveOutcome } from '../../ports/loom-host.ts'
 import type { LoomJobsFace } from '../../ports/loom-jobs.ts'
@@ -85,6 +86,8 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     listAgentPresets: () => ui.remote.agentPresets.list(),
     listExtensions: (): Promise<RemoteResult<readonly LoomExtensionInfo[]>> => ui.remote.loom.extensions(),
     setExtensionEnabled: (request: SetExtensionEnabledRequest) => notified(ui.remote.loom.setExtensionEnabled(request)),
+    ouroborosConfig: () => ui.remote.loom.ouroborosConfig(),
+    updateOuroborosConfig: (request: UpdateOuroborosConfigRequest) => ui.remote.loom.updateOuroborosConfig(request),
     transitionTask: (request: TransitionTaskRequest) => notified(ui.remote.loom.transitionTask(request), 'notice.taskMoved'),
     stageAction: (request: StageActionRequest) => notified(ui.remote.loom.stageAction(request), 'notice.taskMoved'),
     workspaceChanges: (request: WorkspaceChangesRequest) => ui.remote.loom.workspaceChanges(request),

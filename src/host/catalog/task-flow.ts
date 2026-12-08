@@ -103,6 +103,41 @@ export function applyStageState(
 }
 
 /**
+ * Attach the Host-written Markdown path to an artifact created before files
+ * were kept beside the catalog.
+ *
+ * @param runtime - catalog transaction surface.
+ * @param taskId - task identity.
+ * @param artifactId - artifact whose file path is being recorded.
+ * @param filePath - absolute path of the written Markdown copy.
+ * @returns the task after the update, or the unchanged task.
+ */
+export function attachStageArtifactFile(
+  runtime: TaskFlowRuntime,
+  taskId: TaskRecord['id'],
+  artifactId: string,
+  filePath: string,
+): Promise<TaskRecord> {
+  return runtime.transaction(draft => {
+    const task = taskIn(draft, taskId)
+    const artifacts = task.artifacts
+    if (artifacts === undefined) return task
+    const index = artifacts.findIndex(artifact => artifact.id === artifactId)
+    const current = artifacts[index]
+    if (current === undefined || current.filePath !== undefined) return task
+    const nextArtifacts = [...artifacts]
+    nextArtifacts[index] = { ...current, filePath }
+    const next: TaskRecord = { ...task, artifacts: nextArtifacts, updatedAt: nowIso() }
+    draft.tasks[draft.tasks.indexOf(task)] = next
+    runtime.recordAudit(draft, 'task.updated', 'agent', {
+      taskId,
+      detail: `artifact file ${String(current.stageId)}`,
+    })
+    return next
+  })
+}
+
+/**
  * Append one Host-owned stage artifact, deduplicating identical content.
  *
  * @param runtime - catalog transaction surface.
@@ -113,7 +148,7 @@ export function applyStageState(
 export function addStageArtifact(
   runtime: TaskFlowRuntime,
   taskId: TaskRecord['id'],
-  input: Omit<StageArtifact, 'id' | 'at' | 'updatedAt'>,
+  input: Omit<StageArtifact, 'id' | 'at' | 'updatedAt'> & { readonly id?: string | undefined },
 ): Promise<StageArtifact> {
   const content = input.content.slice(0, 65_536)
   if (content.trim() === '') throw new CatalogError('invalid_task', 'artifact content is empty')
@@ -129,7 +164,7 @@ export function addStageArtifact(
     const artifact: StageArtifact = {
       ...input,
       content,
-      id: randomUUID(),
+      id: input.id ?? randomUUID(),
       at,
       updatedAt: at,
     }

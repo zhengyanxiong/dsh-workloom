@@ -36,9 +36,32 @@ isolated profile only needs `dsh-workloom`.
   optimistic lock.
 - `stageAction` applies `request_review`, `approve`, `reject`, `retry`,
   `fallback`, `takeover` and `resume`; a rejection writes feedback back to the
-  bound Session.
+  bound Session. Approving a stage sends the next-stage instruction to that
+  Session so the Agent continues automatically.
 - The UI hardcodes the six stage labels because dev-flow is built in; there is no
   "no extensions installed" half-state.
+
+## Artifact storage
+
+Each submitted artifact has two Host-owned copies:
+
+- the bounded text in the catalog (`task.artifacts`, at most 20 entries), used
+  by the task page and the approval card;
+- a Markdown file under
+  `<DSH_HOME>/loom/artifacts/<taskId>/<stageId>/<artifactId>.md` (mode `0600`),
+  exposed as `artifact.filePath`.
+
+Startup backfills the file and path for artifacts recorded before this storage
+existed. A missing or read-only data directory does not block startup; the
+catalog copy remains readable.
+
+## Workloom Settings
+
+`Settings → Ouroboros` maintains the test extension's base URL, environment,
+user, timeout and password. Saving writes `ouroboros.json` beside the catalog
+(mode `0600`), re-registers the extension and applies the new provider on the
+next call. The password is write-only; the Host only reports whether it is set
+and whether it came from the file or `OURO_MASTER_PASSWORD`.
 
 ## Verification
 

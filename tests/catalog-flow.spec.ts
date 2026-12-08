@@ -162,6 +162,7 @@ describe('catalog flow persistence', () => {
       content: 'spec',
       by: 'agent',
       externalRef: `loom:${String(task.id)}/requirement`,
+      filePath: '/loom/artifacts/task-1/requirement/artifact-1.md',
     })
     const again = await catalog.addStageArtifact(task.id, {
       stageId: requirement,
@@ -171,6 +172,8 @@ describe('catalog flow persistence', () => {
     })
     expect(again.id).toBe(first.id)
     expect(catalog.snapshot().tasks[0]?.artifacts).toHaveLength(1)
+    expect(catalog.snapshot().tasks[0]?.artifacts?.[0]?.filePath)
+      .toBe('/loom/artifacts/task-1/requirement/artifact-1.md')
     for (let index = 0; index < 25; index += 1) {
       await catalog.addStageArtifact(task.id, {
         stageId: requirement,
@@ -180,6 +183,20 @@ describe('catalog flow persistence', () => {
       })
     }
     expect(catalog.snapshot().tasks[0]?.artifacts).toHaveLength(20)
+  })
+
+  it('attaches a Host-written file path to an existing artifact', async () => {
+    const { catalog, task } = await runningTask()
+    const artifact = await catalog.addStageArtifact(task.id, {
+      stageId: requirement,
+      content: 'legacy spec',
+      by: 'agent',
+      externalRef: `loom:${String(task.id)}/requirement`,
+    })
+    const updated = await catalog.attachStageArtifactFile(task.id, artifact.id, '/loom/artifacts/legacy.md')
+    expect(updated.artifacts?.[0]?.filePath).toBe('/loom/artifacts/legacy.md')
+    const again = await catalog.attachStageArtifactFile(task.id, artifact.id, '/loom/artifacts/other.md')
+    expect(again.artifacts?.[0]?.filePath).toBe('/loom/artifacts/legacy.md')
   })
 
   it('rejects an artifact whose stage is not part of the flow', async () => {

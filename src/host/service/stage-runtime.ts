@@ -6,6 +6,8 @@
  * growing another responsibility; the facade only delegates.
  */
 import { randomUUID } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import type { StageActionRequest } from '../../api/core-requests.ts'
 import type { TaskRecord } from '../../api/records.ts'
@@ -26,6 +28,8 @@ export interface StageRuntimeDeps {
   readonly extensionHost: LoomExtensionHost
   readonly getAgent: (sessionId: string) => LoomAgent | undefined
   readonly refresh: (catalog: Catalog) => void
+  /** Host-owned directory that keeps one Markdown copy per stage artifact. */
+  readonly artifactsDir: string
 }
 
 /** Owns one Host's stage machine and its artifact access. */
@@ -75,12 +79,17 @@ export class StageRuntime {
           const task = catalog.snapshot().tasks.find(candidate => candidate.id === taskId)
           return task?.artifacts ?? []
         },
-        add: async artifact => (await this.deps.catalog()).addStageArtifact(taskId, {
-          stageId: artifact.stageId,
-          content: artifact.content,
-          by: artifact.by,
-          externalRef: artifact.externalRef,
-        }),
+        add: async artifact => {
+          const filePath = join(
+            this.deps.artifactsDir,
+            String(taskId),
+            String(artifact.stageId),
+            `${artifact.id}.md`,
+          )
+          await mkdir(dirname(filePath), { recursive: true })
+          await writeFile(filePath, artifact.content, { encoding: 'utf8', mode: 0o600 })
+          return (await this.deps.catalog()).addStageArtifact(taskId, { ...artifact, filePath })
+        },
       },
       stageId: input.extensionId,
       externalRef: `loom:${String(taskId)}/${String(input.extensionId)}`,
@@ -122,6 +131,36 @@ export class StageRuntime {
       extensionId: brandString<LoomExtensionId>(extensionId),
       message,
     })
+  }
+
+  /**
+   * Write Markdown copies for artifacts created before the Host kept files.
+   *
+   * One pass at startup makes the existing trace inspectable on disk without
+   * changing what the UI shows for already-recorded artifacts.
+   */
+  async backfillArtifacts(): Promise<void> {
+    const catalog = await this.deps.catalog()
+    for (const task of catalog.snapshot().tasks) {
+      for (const artifact of task.artifacts ?? []) {
+        if (artifact.filePath !== undefined) continue
+        const filePath = join(
+          this.deps.artifactsDir,
+          String(task.id),
+          String(artifact.stageId),
+          `${artifact.id}.md`,
+        )
+        try {
+          await mkdir(dirname(filePath), { recursive: true })
+          await writeFile(filePath, artifact.content, { encoding: 'utf8', mode: 0o600 })
+          await catalog.attachStageArtifactFile(task.id, artifact.id, filePath)
+        } catch {
+          // A read-only data directory must not stop the Host from starting;
+          // the artifact remains readable from the catalog.
+        }
+      }
+    }
+    this.deps.refresh(catalog)
   }
 
   /** Enter the first stage when a task's first attempt starts. */

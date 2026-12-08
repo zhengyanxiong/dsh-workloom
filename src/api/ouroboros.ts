@@ -23,8 +23,44 @@ export interface OuroborosConfig {
   readonly baseUrl: string
   readonly envId: string
   readonly username: string
+  /**
+   * Environment variable used when no password is stored in the Workloom
+   * settings file. Kept as a fallback so an operator can rotate a secret
+   * without editing the settings file.
+   */
   readonly passwordEnv: string
+  /** Password stored by Workloom Settings; never returned to the client. */
+  readonly password?: string | undefined
   readonly deadlineMs: number
+}
+
+/**
+ * Redacted Ouroboros settings the Settings page may render.
+ *
+ * The password itself never crosses the Remote boundary; only whether one is
+ * configured and where it comes from.
+ */
+export interface OuroborosConfigView {
+  readonly baseUrl: string
+  readonly envId: string
+  readonly username: string
+  readonly passwordEnv: string
+  readonly passwordSet: boolean
+  readonly passwordSource: 'config' | 'env' | 'none'
+  readonly deadlineMs: number
+}
+
+/**
+ * One Settings save. An absent password keeps the stored secret; an empty
+ * string with `clearPassword` removes it.
+ */
+export interface UpdateOuroborosConfigRequest {
+  readonly baseUrl: string
+  readonly envId: string
+  readonly username: string
+  readonly deadlineMs: number
+  readonly password?: string | undefined
+  readonly clearPassword?: boolean | undefined
 }
 
 /**

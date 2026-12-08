@@ -9,14 +9,18 @@ import { LoomButton } from '../../ui/Button.tsx'
 import { LoomUpdateSection } from './LoomUpdateSection.tsx'
 import { LoomExtensionsSection } from './LoomExtensionsSection.tsx'
 import { LoomDevFlowSection } from './LoomDevFlowSection.tsx'
+import { LoomOuroborosSection } from './LoomOuroborosSection.tsx'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { LoomExtensionInfo, LoomExtensionTaskConfig, SetExtensionEnabledRequest } from 'dsh-workloom/types'
+import type {
+  LoomExtensionInfo, LoomExtensionTaskConfig, OuroborosConfigView,
+  SetExtensionEnabledRequest, UpdateOuroborosConfigRequest,
+} from 'dsh-workloom/types'
 import { LoomSegmented } from '../../ui/Segmented.tsx'
 import classes from './LoomSettingsPage.module.css'
 
 type Translate = (key: LoomKey) => string
 
-type SectionId = 'appearance' | 'interface' | 'workspace' | 'devflow' | 'extensions' | 'startup' | 'pinned' | 'about'
+type SectionId = 'appearance' | 'interface' | 'workspace' | 'devflow' | 'extensions' | 'ouroboros' | 'startup' | 'pinned' | 'about'
 
 const THEME_CARDS: readonly { readonly value: Exclude<LoomThemePreference, 'auto'>; readonly label: LoomKey; readonly hint: LoomKey }[] = [
   { value: 'paper', label: 'theme.paper', hint: 'theme.paperHint' },
@@ -37,6 +41,8 @@ export interface LoomSettingsPageProps {
   readonly extensionCatalog: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
   readonly listExtensions: () => Promise<RemoteResult<readonly LoomExtensionInfo[]>>
   readonly setExtensionEnabled: (request: SetExtensionEnabledRequest) => Promise<RemoteResult<void>>
+  readonly ouroborosConfig: () => Promise<RemoteResult<OuroborosConfigView>>
+  readonly updateOuroborosConfig: (request: UpdateOuroborosConfigRequest) => Promise<RemoteResult<OuroborosConfigView>>
 }
 
 /** Map one theme card to the token sheet it previews. */
@@ -65,7 +71,7 @@ function ThemePreview({ theme }: { readonly theme: Exclude<LoomThemePreference, 
  * @param props - current preferences and change callbacks.
  * @returns the settings page.
  */
-export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, onBack, extensionCatalog, listExtensions, setExtensionEnabled }: LoomSettingsPageProps): JSX.Element {
+export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, onBack, extensionCatalog, listExtensions, setExtensionEnabled, ouroborosConfig, updateOuroborosConfig }: LoomSettingsPageProps): JSX.Element {
   const [active, setActive] = useState<SectionId>('appearance')
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
@@ -111,6 +117,7 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
     { id: 'workspace', label: 'settings.workspace' },
     { id: 'devflow', label: 'settings.devFlow' },
     { id: 'extensions', label: 'settings.extensions' },
+    { id: 'ouroboros', label: 'settings.ouroboros' },
     { id: 'startup', label: 'settings.startup' },
     { id: 'pinned', label: 'settings.pinned' },
     { id: 'about', label: 'settings.about' },
@@ -251,6 +258,10 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
             listExtensions={listExtensions}
             setExtensionEnabled={setExtensionEnabled}
           />
+        </section>
+        <section id="loom-settings-ouroboros" className={classes.section} aria-label={t('settings.ouroboros')}>
+          <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.ouroboros')}</h2><span className={classes.sectionHint}>{t('settings.ouroborosHint')}</span></div>
+          <LoomOuroborosSection t={t} load={ouroborosConfig} save={updateOuroborosConfig} />
         </section>
         <section id="loom-settings-startup" className={classes.section} aria-label={t('settings.startup')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.startup')}</h2><span className={classes.sectionHint}>{t('settings.startupHint')}</span></div>

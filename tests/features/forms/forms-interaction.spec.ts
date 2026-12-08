@@ -251,8 +251,8 @@ it('enables the project-default dev-flow when creating a task', async () => {
       onCreated: () => undefined,
     }))
   })
-  expect(container.textContent).toContain(en['task.devFlowVariant'])
-  expect(container.textContent).toContain(en['task.flow'])
+  expect(container.textContent).toContain(en['task.devFlowTitle'])
+  expect(container.textContent).toContain(en['task.devFlowStandard'])
   const setValue = async (input: HTMLInputElement | null, value: string) => {
     expect(input).not.toBeNull()
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set

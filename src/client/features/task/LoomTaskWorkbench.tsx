@@ -133,7 +133,29 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
   const queueHint = waiting === 0
     ? t('workbench.queueEmpty')
     : t('workbench.queueWaiting').replace('{count}', String(waiting))
-  const outcomeCard = <LoomOutcomePanel t={t} task={task} snapshot={snapshot} actions={actions} loadChanges={loadChanges} wrap={wrap} onToggleWrap={onToggleWrap} embedded />
+  const agentRunning = latestAttempt?.sessions.some(session => session.running) ?? false
+  const outcomeCard = <LoomOutcomePanel
+    t={t}
+    task={task}
+    snapshot={snapshot}
+    actions={actions}
+    loadChanges={loadChanges}
+    wrap={wrap}
+    onToggleWrap={onToggleWrap}
+    embedded
+    agentRunning={agentRunning}
+  />
+  // A cleaned workspace can no longer answer a diff; hide the action instead of
+  // opening an empty comparison panel.
+  const artifactDiff = latestAttempt === undefined || latestWorkspace?.cleaned === true
+    ? undefined
+    : {
+        workspaceId: latestAttempt.workspaceId,
+        attemptId: latestAttempt.attemptId,
+        loadChanges,
+        wrap,
+        onToggleWrap,
+      }
   return <div className={classes.root}>
     <header className={classes.header}>
       <nav className={classes.crumb} aria-label={t('nav.tasks')}>
@@ -194,9 +216,9 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
           />
         </Stage>
         <Stage index="03" title={t('workbench.flowArtifacts')} hint={t('workbench.flowArtifactsHint')}>
-          <StageArtifacts t={t} task={task} />
+          <StageArtifacts t={t} task={task} {...artifactDiff === undefined ? {} : { diff: artifactDiff }} />
         </Stage>
-        <Stage index="04" title={t('workbench.decision')} hint={undefined}>
+        <Stage index="04" title={task.flow === undefined ? t('workbench.decision') : t('workbench.stageReview')} hint={undefined}>
           {outcomeCard}
         </Stage>
         <Stage index="05" title={t('workbench.extensions')} hint={t('workbench.extensionsHint')}>

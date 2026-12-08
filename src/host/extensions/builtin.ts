@@ -10,22 +10,24 @@ import { createOuroborosExtension } from './ouroboros/index.ts'
 import { createAdditionalStageExtensions } from './stages.ts'
 import { createRequirementExtension } from './requirement.ts'
 
-/** Default Ouroboros connection settings; the profile may still override config. */
-const DEFAULT_OUROBOROS_CONFIG: OuroborosConfig = {
-  baseUrl: 'http://127.0.0.1:8000/api/v1',
-  envId: 'self_local',
-  username: 'admin',
-  passwordEnv: 'OURO_MASTER_PASSWORD',
-  deadlineMs: 10_000,
+/** Disposer for the Ouroboros registration, replaced when Settings saves. */
+export interface BuiltinRegistration {
+  readonly disposeOuroboros: () => void
 }
 
 /**
  * Register the built-in extensions on the Host once.
  *
  * @param host - extension host created by the Loom service.
+ * @param ouroborosConfig - connection settings currently in effect.
+ * @returns the disposer that lets Settings re-register Ouroboros.
  */
-export function registerBuiltinExtensions(host: LoomExtensionHost): void {
+export function registerBuiltinExtensions(
+  host: LoomExtensionHost,
+  ouroborosConfig: OuroborosConfig,
+): BuiltinRegistration {
   host.register(createRequirementExtension())
   for (const definition of createAdditionalStageExtensions()) host.register(definition)
-  host.register(createOuroborosExtension(DEFAULT_OUROBOROS_CONFIG))
+  const disposeOuroboros = host.register(createOuroborosExtension(ouroborosConfig))
+  return { disposeOuroboros }
 }

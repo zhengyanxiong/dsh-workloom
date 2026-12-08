@@ -81,6 +81,20 @@ function feedbackText(stageId: FlowExtensionId, feedback: string, checks: readon
   return lines.join('\n')
 }
 
+/**
+ * Build the continuation prompt sent after a human approves a stage.
+ *
+ * @param approved - stage that just passed.
+ * @param next - stage the task entered.
+ * @returns the follow-up instruction for the bound Session.
+ */
+function approvalText(approved: FlowExtensionId, next: FlowExtensionId): string {
+  return [
+    `阶段「${String(approved)}」已由人工批准，任务已自动进入下一阶段「${String(next)}」。`,
+    `请继续执行「${String(next)}」阶段：按该阶段 skill 完成工作，通过 loom_call_extension 提交产物，运行阶段检查，然后请求人工审批。`,
+  ].join('\n')
+}
+
 /** Orchestrates one task's declared stage flow. */
 export class StageMachine {
   constructor(
@@ -227,13 +241,21 @@ export class StageMachine {
       case 'approve': {
         const flowState = approveStage(flow, state, 'user')
         const last = index === flow.stages.length - 1
-        return this.store.updateFlow(request.taskId, {
+        const updated = await this.store.updateFlow(request.taskId, {
           flowState,
           targetStatus: last ? 'completed' : 'running',
           actor: 'human',
           audit: 'task.transitioned',
           detail: 'gate approved',
         })
+        // Approving a stage starts the next one in the flow state; the bound
+        // Session must also receive that instruction or the Agent stays idle.
+        const next = flow.stages[flowState.current]
+        const sessionId = latestSessionId(updated)
+        if (!last && next !== undefined && sessionId !== undefined) {
+          this.followup(sessionId, approvalText(current.extensionId, next.extensionId))
+        }
+        return updated
       }
       case 'reject': {
         const feedback = request.feedback?.trim() ?? ''

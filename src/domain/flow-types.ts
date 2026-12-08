@@ -92,6 +92,8 @@ export interface StageArtifact {
   readonly updatedAt: string
   readonly by: 'agent' | 'human' | 'machine'
   readonly externalRef: string
+  /** Host-written Markdown copy of the artifact, when the Host keeps one on disk. */
+  readonly filePath?: string | undefined
 }
 
 export interface StageActivity {

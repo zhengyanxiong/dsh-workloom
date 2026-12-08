@@ -7,19 +7,27 @@
  */
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import type { Context } from '@deepseek-ai/cordis'
+import { dirname, join } from 'node:path'
 import type { Catalog } from '../catalog.ts'
 import type { LoomExtensionHost } from '../../api/extensions.ts'
+import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../../api/ouroboros.ts'
 import type { LoomAgentRegistry } from '../events.ts'
 import { createLoomExtensionHost } from '../extension-host.ts'
 import { registerBuiltinExtensions } from '../extensions/builtin.ts'
+import { createOuroborosExtension } from '../extensions/ouroboros/index.ts'
+import { loadOuroborosConfig, mergeOuroborosConfig, ouroborosConfigView, saveOuroborosConfig } from './ouroboros-config.ts'
 import { StageRuntime } from './stage-runtime.ts'
 
 /**
- * The two collaborators Loom needs from the flow host.
+ * The collaborators Loom needs from the flow host.
  */
 export interface FlowHost {
   readonly extensionHost: LoomExtensionHost
   readonly stageRuntime: StageRuntime
+  /** Redacted Ouroboros settings for the Settings page. */
+  ouroborosConfig(): OuroborosConfigView
+  /** Persist and activate new Ouroboros settings. */
+  updateOuroborosConfig(request: UpdateOuroborosConfigRequest): OuroborosConfigView
 }
 
 /**
@@ -29,13 +37,17 @@ export interface FlowHostInput {
   readonly ctx: Context
   readonly catalog: () => Promise<Catalog>
   readonly refresh: (catalog: Catalog) => void
+  /** Catalog path; Ouroboros settings live beside it. */
+  readonly catalogFile: string
+  /** Host-owned directory for stage artifact Markdown copies. */
+  readonly artifactsDir: string
 }
 
 /**
  * Create the extension host, register built-ins and bind the stage runtime.
  *
- * @param input - context, catalog accessor and snapshot refresh callback.
- * @returns the extension host and stage runtime.
+ * @param input - context, catalog accessor, refresh callback and data paths.
+ * @returns the extension host, stage runtime and Ouroboros settings control.
  */
 export function createFlowHost(input: FlowHostInput): FlowHost {
   let stageRuntime: StageRuntime | undefined
@@ -55,12 +67,29 @@ export function createFlowHost(input: FlowHostInput): FlowHost {
       },
     },
   })
-  registerBuiltinExtensions(extensionHost)
+  const configFile = join(dirname(input.catalogFile), 'ouroboros.json')
+  let config = loadOuroborosConfig(configFile)
+  let disposeOuroboros = registerBuiltinExtensions(extensionHost, config).disposeOuroboros
   stageRuntime = new StageRuntime({
     catalog: input.catalog,
     extensionHost,
     getAgent: sessionId => (input.ctx.get('agents') as LoomAgentRegistry | undefined)?.get(brandString<Branded<'SessionId'>>(sessionId)),
     refresh: input.refresh,
+    artifactsDir: input.artifactsDir,
   })
-  return { extensionHost, stageRuntime }
+  return {
+    extensionHost,
+    stageRuntime,
+    ouroborosConfig: () => ouroborosConfigView(config),
+    updateOuroborosConfig(request) {
+      const next = mergeOuroborosConfig(config, request)
+      saveOuroborosConfig(configFile, next)
+      // Replace only the Ouroboros registration. The next controlled call
+      // activates the new provider against the saved settings.
+      disposeOuroboros()
+      disposeOuroboros = extensionHost.register(createOuroborosExtension(next))
+      config = next
+      return ouroborosConfigView(next)
+    },
+  }
 }

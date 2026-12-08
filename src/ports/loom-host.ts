@@ -23,6 +23,7 @@ import type {
   WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlan, WorkspacePlanRequest,
   LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest,
 } from '../api/index.ts'
+import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
 import type { AgentPresetOption } from '../api/agent.ts'
 import type { LoomJobsFace } from './loom-jobs.ts'
 
@@ -77,6 +78,10 @@ export interface LoomHostPort {
   listExtensions(): Promise<RemoteResult<readonly LoomExtensionInfo[]>>
   /** Record extension availability for the catalog, or for one task. */
   setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<RemoteResult<void>>
+  /** Read the redacted Ouroboros connection settings. */
+  ouroborosConfig(): Promise<RemoteResult<OuroborosConfigView>>
+  /** Persist and activate new Ouroboros settings. */
+  updateOuroborosConfig(request: UpdateOuroborosConfigRequest): Promise<RemoteResult<OuroborosConfigView>>
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
   /** Apply one dev-flow stage action (approve, reject, retry, fallback, takeover, resume). */
   stageAction(request: StageActionRequest): Promise<RemoteResult<TaskRecord>>

@@ -231,7 +231,7 @@ async function checkBrowser(url) {
     await new Promise(resolvePromise => setTimeout(resolvePromise, 1200))
     const body = await cdp.evaluate('document.body.innerText')
     if (await cdp.evaluate(`document.querySelector('[data-status]') === null`)) throw new Error('stage stepper did not render')
-    for (const text of ['需求可验证', '## 背景']) {
+    for (const text of ['需求可验证', '背景']) {
       if (!String(body).includes(text)) throw new Error(`task detail is missing: ${text}`)
     }
     const exceptions = cdp.events.filter(event => event.method === 'Runtime.exceptionThrown')

@@ -135,18 +135,102 @@
 
 .artifact {
   margin: 0;
+  padding: var(--space-3) var(--space-4);
+  max-height: 380px;
+  overflow: auto;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-ink-3);
+  font-size: var(--text-compact-size);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.artifact > :first-child {
+  margin-top: 0;
+}
+
+.artifact > :last-child {
+  margin-bottom: 0;
+}
+
+.artifact h1,
+.artifact h2,
+.artifact h3,
+.artifact h4 {
+  margin: 1em 0 0.4em;
+  color: var(--color-ink);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.artifact h1 { font-size: 1.25em; }
+.artifact h2 { font-size: 1.14em; }
+.artifact h3 { font-size: 1.05em; }
+.artifact h4 { font-size: 1em; }
+
+.artifact p,
+.artifact ul,
+.artifact ol,
+.artifact blockquote {
+  margin: 0.5em 0;
+}
+
+.artifact ul,
+.artifact ol {
+  padding-left: 1.3em;
+}
+
+.artifact code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.artifact pre {
+  margin: 0.65em 0;
   padding: var(--space-2);
-  max-height: 320px;
   overflow: auto;
   border: 1px solid var(--color-line-soft);
   border-radius: var(--radius-xs);
-  background: var(--color-surface-2);
-  color: var(--color-ink-3);
-  font-family: var(--font-mono);
+  background: var(--color-surface);
+}
+
+.artifact pre code {
+  padding: 0;
+  background: transparent;
   font-size: var(--text-label-size);
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+}
+
+.artifact table {
+  width: 100%;
+  margin: 0.65em 0;
+  border-collapse: collapse;
+  font-size: var(--text-small-size);
+}
+
+.artifact th,
+.artifact td {
+  padding: 4px 8px;
+  border: 1px solid var(--color-line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.artifact th {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.waitingHint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
 }
 
 .textarea {

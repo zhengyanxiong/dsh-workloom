@@ -49,7 +49,7 @@ describe('dev-flow UI', () => {
   it('renders one trace row per stage with an empty product', () => {
     const html = renderToStaticMarkup(createElement(StageArtifacts, { t: translate, task: taskWith([]) }))
     expect(html).toContain('stage.requirement')
-    expect(html).toContain('—')
+    expect(html).toContain('stage.noArtifact')
   })
 
   it('renders the six-stage rail and local activity time', () => {
@@ -90,7 +90,8 @@ describe('dev-flow UI', () => {
     }
     const html = renderToStaticMarkup(createElement(StageArtifacts, { t: translate, task: taskWith([artifact]) }))
     expect(html).toContain('loom:task-1/requirement')
-    expect(html).toContain('## 边界')
+    expect(html).toContain('<h2>边界</h2>')
+    expect(html).toContain('不做 X')
   })
 })
 
@@ -132,9 +133,26 @@ describe('dev-flow stage gate card', () => {
       onChanged: () => undefined,
     }))
     expect(html).toContain('需求可验证')
-    expect(html).toContain('## 边界')
+    expect(html).toContain('<h2>边界</h2>')
     expect(html).toContain('stage.approve')
     expect(html).toContain('stage.reject')
+  })
+
+  it('keeps manual review disabled while the Agent is still running', () => {
+    const task = taskWith([])
+    const stage = task.flowState?.stages[0]
+    if (stage === undefined) throw new Error('stage missing')
+    const html = renderToStaticMarkup(createElement(StageGateCard, {
+      t: translate,
+      task,
+      stage,
+      stageAction: async () => ({ ok: true, value: task }),
+      onChanged: () => undefined,
+      agentRunning: true,
+    }))
+    expect(html).toContain('stage.agentRunning')
+    expect(html).toContain('disabled')
+    expect(html).toContain('stage.agentRunningHint')
   })
 
   it('shows failures and recovery actions for a failed stage', () => {

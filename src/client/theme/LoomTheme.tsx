@@ -26,9 +26,12 @@ import { cssText as stageGateCss } from '../features/devflow/StageGateCard.modul
 import { cssText as stageFlowCss } from '../features/devflow/StageFlowPane.module.css'
 import { cssText as stageHoverCss } from '../features/devflow/StageHover.module.css'
 import { cssText as taskFlowCss } from '../features/devflow/TaskFlowFields.module.css'
+import { cssText as devFlowVariantCss } from '../features/devflow/DevFlowVariant.module.css'
+import { cssText as devFlowRibbonCss } from '../features/devflow/DevFlowRibbon.module.css'
 import { cssText as settingsRowsCss } from '../features/settings/LoomSettings.module.css'
 import { cssText as settingsCss } from '../features/settings/LoomSettingsPage.module.css'
 import { cssText as settingsUpdateCss } from '../features/settings/LoomUpdateSection.module.css'
+import { cssText as settingsOuroborosCss } from '../features/settings/LoomOuroborosSection.module.css'
 import { cssText as sessionHeaderCss } from '../features/session/LoomSessionHeader.module.css'
 import { cssText as sessionGraphCss } from '../features/session/LoomSessionGraph.module.css'
 import { cssText as sessionActivityCss } from '../features/session/LoomSessionActivity.module.css'
@@ -69,9 +72,12 @@ export function LoomThemeStyles(): JSX.Element {
     <style data-loom-stage-flow>{stageFlowCss}</style>
     <style data-loom-stage-hover>{stageHoverCss}</style>
     <style data-loom-task-flow>{taskFlowCss}</style>
+    <style data-loom-devflow-variant>{devFlowVariantCss}</style>
+    <style data-loom-devflow-ribbon>{devFlowRibbonCss}</style>
     <style data-loom-settings-rows>{settingsRowsCss}</style>
     <style data-loom-settings>{settingsCss}</style>
     <style data-loom-settings-update>{settingsUpdateCss}</style>
+    <style data-loom-settings-ouroboros>{settingsOuroborosCss}</style>
     <style data-loom-session-header>{sessionHeaderCss}</style>
     <style data-loom-session-graph>{sessionGraphCss}</style>
     <style data-loom-session-activity>{sessionActivityCss}</style>

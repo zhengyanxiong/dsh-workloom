@@ -5,11 +5,11 @@ import type {} from '@deepseek-ai/dsh-api-remote-access'
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { createCatalog, workspaceBindings, type Catalog, type TemporarySessionRecord } from './catalog.ts'
+import { createCatalog, type Catalog, type TemporarySessionRecord } from './catalog.ts'
 import type { ContextConfig, Config } from './service/config.ts'
 import { configSchema } from './service/config.ts'
 import { serviceError } from './service/errors.ts'
-import { fallbackBindings } from './service/inspection.ts'
+import { appendWorkspaceContext, reconcileWorkspaces } from './service/startup.ts'
 import { executionRequest, stageActionRequest, workflowRunsRequest } from './service/requests.ts'
 import { WorkflowMonitor } from './workflow-monitor.ts'
 import { VersionContextRegistry } from './service/version-context.ts'
@@ -18,7 +18,8 @@ import { registerLoomTools } from './service/tools-registration.ts'
 import type { StageRuntime } from './service/stage-runtime.ts'
 import { RemoteOperations } from './service/remote-operations.ts'
 import '../api/remote-events.ts'
-import { createFlowHost } from './service/flow-host.ts'
+import { createFlowHost, type FlowHost } from './service/flow-host.ts'
+import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
 import { dispatchExtension, type ExtensionDispatchDependencies } from './service/extension-dispatch.ts'
 import { callExtensionWithStages } from './service/extension-call.ts'
 import type { CallExtensionRequest, CallExtensionResult, LoomExtensionDefinition, LoomExtensionHost, LoomExtensionInfo, LoomSessionId, LoomTaskId, SetExtensionEnabledRequest } from '../api/extensions.ts'
@@ -33,24 +34,13 @@ InspectWorkspaceRequest, WorkspaceInspection, CommitWorkspaceRequest, WorkspaceC
 } from '../types.ts'
 import type { Lock } from '../domain/task.ts'
 import { ExecutionError, type ExecutionState } from '../domain/execution.ts'
-import { ensureWorkspaceTempDirectory, resolveCommit, resolveCommitTime } from '../git/workspace.ts'
+import { resolveCommit, resolveCommitTime } from '../git/workspace.ts'
 import type {} from './events.ts'
 import type { LoomAgentRegistry } from './events.ts'
 import {
   VERSION_CONTEXT_DEFAULTS,
   type VersionContextLimits,
 } from '../shared/version-context.ts'
-
-/** Native runtime-context registration subset the Host calls. */
-interface PromptContextRegistrar {
-  context(entry: {
-    readonly name: string
-    readonly order: number
-    readonly required?: boolean | undefined
-    readonly interpolate?: boolean | undefined
-    readonly text: string | (() => string)
-  }): () => void
-}
 
 /** Resolve context limits from optional Cordis config, ignoring unusable values. */
 function resolveContextLimits(config: ContextConfig | undefined): VersionContextLimits {
@@ -86,6 +76,7 @@ export default class LoomService extends TypertRemoteService {
   private readonly workflowMonitor = new WorkflowMonitor()
   private readonly extensionHost: LoomExtensionHost
   private readonly stageRuntime: StageRuntime
+  private readonly flowHost: FlowHost
   private readonly extensionSessionBindings = new Map<string, () => void>()
 
   constructor(ctx: Context, config: Config) {
@@ -113,10 +104,14 @@ export default class LoomService extends TypertRemoteService {
       ctx,
       catalog: () => this.catalog,
       refresh: catalog => this.refreshSnapshot(catalog),
+      catalogFile: admitted.catalogFile,
+      artifactsDir: join(dirname(admitted.catalogFile), 'artifacts'),
     })
+    this.flowHost = flowHost
     this.extensionHost = flowHost.extensionHost
     this.stageRuntime = flowHost.stageRuntime
     mkdirSync(dirname(admitted.catalogFile), { recursive: true })
+    mkdirSync(join(dirname(admitted.catalogFile), 'artifacts'), { recursive: true })
     mkdirSync(this.workspacesDir, { recursive: true })
     this.catalog = createCatalog(admitted.catalogFile, resolveCommit, resolveCommitTime)
     // Cache the loaded snapshot for synchronous Session and Agent lifecycle listeners.
@@ -160,6 +155,7 @@ export default class LoomService extends TypertRemoteService {
   async [Service.init](): Promise<void> {
     const catalog = await this.catalog
     this.refreshSnapshot(catalog)
+    await this.stageRuntime.backfillArtifacts()
     this.ctx.on('session/event', (session, event) => { this.workflowMonitor.observe(session.id, event) })
     this.ctx.on('session/created', session => {
       const cwd = session.header.cwd
@@ -170,35 +166,9 @@ export default class LoomService extends TypertRemoteService {
     this.ctx.on('agent/created', ({ agent }) => {
       this.versionContext.syncVersionContext(agent.session.id)
       this.bindExtensionSession(agent.session.id)
-      const cwd = agent.session.header.cwd
-      if (cwd === undefined) return
-      const workspace = this.current?.workspaces.find(candidate => candidate.cleaned !== true && (candidate.rootPath ?? candidate.path) === cwd)
-      if (workspace === undefined) return
-      const bindings = workspace.repositories ?? fallbackBindings(this.current, workspace)
-      const prompt = agent.ctx.get('systemPrompt') as PromptContextRegistrar | undefined
-      const repositoryContext = bindings.some(binding => binding.path !== '.')
-        ? ['It contains these repositories; use the mapped path below for each one:', ...bindings.map(binding => `- ${binding.path === '.' ? '(workspace root)' : binding.path} -> ${binding.targetPath}${binding.branch === undefined ? '' : ` (branch ${binding.branch})`}`)]
-        : []
-      prompt?.context({
-        name: 'loom:workspace-repositories',
-        order: 20,
-        required: true,
-        text: [
-          `This Session runs in a Loom workspace whose only working directory is ${cwd}.`,
-          ...repositoryContext,
-          `Keep temporary or generated scratch files inside ${join(cwd, '.loomtmp')}; Loom excludes that directory from Git commits.`,
-          'Skills from these repositories are aggregated into this workspace root, so the native session skill catalog discovers them automatically. When the catalog lists a matching skill, load it with the skill tool before acting instead of reading SKILL.md manually.',
-        ].join('\n'),
-      })
+      appendWorkspaceContext({ agent, snapshot: this.current, warn: message => this.ctx.logger.warn(message) })
     })
-    for (const workspace of catalog.snapshot().workspaces) {
-      if (workspace.cleaned === true) continue
-      try {
-        const bound = await catalog.ensureWorkspaceBranches(workspace.id)
-        const bindings = workspaceBindings(catalog.snapshot(), bound)
-        await ensureWorkspaceTempDirectory(bound.rootPath ?? bound.path, bindings.map(binding => binding.targetPath))
-      } catch (error) { this.ctx.logger.warn(`loom: workspace reconciliation failed for ${workspace.path}: ${String(error)}`) }
-    }
+    await reconcileWorkspaces(catalog, message => this.ctx.logger.warn(message))
     this.refreshSnapshot(catalog)
     // Recover contexts for Agents that already exist when the service reloads.
     const agents = this.ctx.get('agents') as LoomAgentRegistry | undefined
@@ -296,6 +266,31 @@ export default class LoomService extends TypertRemoteService {
     if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
     if (this.closed) throw serviceError('loom_disposed')
     return this.extensionHost.listExtensions()
+  }
+
+  /**
+   * Read the redacted Ouroboros connection settings.
+   *
+   * @returns the Settings view; the password itself never leaves the Host.
+   */
+  @Remote
+  async ouroborosConfig(): Promise<OuroborosConfigView> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    return this.flowHost.ouroborosConfig()
+  }
+
+  /**
+   * Persist and activate new Ouroboros connection settings.
+   *
+   * @param request - validated Settings fields; an absent password keeps the stored secret.
+   * @returns the redacted settings after the save.
+   */
+  @Remote
+  async updateOuroborosConfig(request: UpdateOuroborosConfigRequest): Promise<OuroborosConfigView> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    return this.flowHost.updateOuroborosConfig(request)
   }
 
   /**

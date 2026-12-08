@@ -129,6 +129,7 @@ const stageArtifactSchema = z.strictObject({
   updatedAt: isoTimestamp,
   by: z.enum(['agent', 'human', 'machine']),
   externalRef: z.string().max(500),
+  filePath: z.string().max(4096).optional(),
 })
 const taskSchema = z.strictObject({
   id: id<'loom.task'>(),

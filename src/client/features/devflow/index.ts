@@ -1,7 +1,9 @@
 /**
  * Public surface of the built-in dev-flow client feature.
  */
-export { StageArtifacts } from './StageArtifacts.tsx'
+export { DevFlowRibbon } from './DevFlowRibbon.tsx'
+export { DevFlowVariant } from './DevFlowVariant.tsx'
+export { StageArtifacts, type StageArtifactDiff } from './StageArtifacts.tsx'
 export { StageFlowPane } from './StageFlowPane.tsx'
 export { StageGateCard } from './StageGateCard.tsx'
 export { StageHoverContent } from './StageHover.tsx'
