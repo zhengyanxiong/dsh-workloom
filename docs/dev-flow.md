@@ -36,8 +36,9 @@ isolated profile only needs `dsh-workloom`.
   optimistic lock.
 - `stageAction` applies `request_review`, `approve`, `reject`, `retry`,
   `fallback`, `takeover` and `resume`; a rejection writes feedback back to the
-  bound Session. Approving a stage sends the next-stage instruction to that
-  Session so the Agent continues automatically.
+  bound Session. Approving a stage sends the next-stage instruction through the
+  native Session controller, which resumes an idle persisted Session before
+  admitting the prompt; the Agent continues automatically.
 - The UI hardcodes the six stage labels because dev-flow is built in; there is no
   "no extensions installed" half-state.
 

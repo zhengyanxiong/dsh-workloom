@@ -17,6 +17,7 @@ import { registerBuiltinExtensions } from '../extensions/builtin.ts'
 import { createOuroborosExtension } from '../extensions/ouroboros/index.ts'
 import { loadOuroborosConfig, mergeOuroborosConfig, ouroborosConfigView, saveOuroborosConfig } from './ouroboros-config.ts'
 import { StageRuntime } from './stage-runtime.ts'
+import type { SessionPrompter } from './session-prompt.ts'
 
 /**
  * The collaborators Loom needs from the flow host.
@@ -41,6 +42,8 @@ export interface FlowHostInput {
   readonly catalogFile: string
   /** Host-owned directory for stage artifact Markdown copies. */
   readonly artifactsDir: string
+  /** Native Session prompt used to resume an idle Session after a gate. */
+  readonly promptSession?: SessionPrompter | undefined
 }
 
 /**
@@ -76,6 +79,8 @@ export function createFlowHost(input: FlowHostInput): FlowHost {
     getAgent: sessionId => (input.ctx.get('agents') as LoomAgentRegistry | undefined)?.get(brandString<Branded<'SessionId'>>(sessionId)),
     refresh: input.refresh,
     artifactsDir: input.artifactsDir,
+    promptSession: input.promptSession,
+    warn: message => input.ctx.logger.warn(message),
   })
   return {
     extensionHost,

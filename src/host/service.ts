@@ -19,6 +19,7 @@ import type { StageRuntime } from './service/stage-runtime.ts'
 import { RemoteOperations } from './service/remote-operations.ts'
 import '../api/remote-events.ts'
 import { createFlowHost, type FlowHost } from './service/flow-host.ts'
+import { createSessionPrompter } from './service/session-prompt.ts'
 import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
 import { dispatchExtension, type ExtensionDispatchDependencies } from './service/extension-dispatch.ts'
 import { callExtensionWithStages } from './service/extension-call.ts'
@@ -106,6 +107,7 @@ export default class LoomService extends TypertRemoteService {
       refresh: catalog => this.refreshSnapshot(catalog),
       catalogFile: admitted.catalogFile,
       artifactsDir: join(dirname(admitted.catalogFile), 'artifacts'),
+      promptSession: createSessionPrompter(ctx),
     })
     this.flowHost = flowHost
     this.extensionHost = flowHost.extensionHost

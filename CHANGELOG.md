@@ -111,8 +111,9 @@ the entries below will be released together.
   `tool-todo` composition fields, so a real Agent Session can mount it.
 - A flow task keeps its `running` status when `loom_request_review` records a
   stage gate; only non-flow tasks use the legacy running→review transition.
-- Approving a stage now sends the next-stage instruction to the bound Session,
-  so the Agent continues without a manual "continue" message.
+- Approving a stage now sends the next-stage instruction through the native
+  Session controller, which resumes an idle persisted Session before admitting
+  the prompt; the Agent continues without a manual "continue" message.
 - A direct workspace whose Lock commit is absent now falls back to the working
   tree for its Diff instead of failing the whole change read.
 - The Session header's "Task details" button now opens the task workbench from

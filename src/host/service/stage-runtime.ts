@@ -21,6 +21,7 @@ import type { Catalog } from '../catalog.ts'
 import type { LoomAgent } from '../events.ts'
 import { createStageArtifactAccess } from './stage-artifacts.ts'
 import { StageMachine } from './stage-machine.ts'
+import type { SessionPrompter } from './session-prompt.ts'
 
 /** Host dependencies the dev-flow runtime reads; none are plugin-owned. */
 export interface StageRuntimeDeps {
@@ -30,6 +31,10 @@ export interface StageRuntimeDeps {
   readonly refresh: (catalog: Catalog) => void
   /** Host-owned directory that keeps one Markdown copy per stage artifact. */
   readonly artifactsDir: string
+  /** Native controller prompt, which resumes an idle persisted Session. */
+  readonly promptSession?: SessionPrompter | undefined
+  /** Host log sink for a follow-up that could not be delivered. */
+  readonly warn?: ((message: string) => void) | undefined
 }
 
 /** Owns one Host's stage machine and its artifact access. */
@@ -51,13 +56,34 @@ export class StageRuntime {
         const task = (await this.deps.catalog()).snapshot().tasks.find(candidate => candidate.id === taskId)
         return task?.artifacts?.filter(artifact => artifact.stageId === stageId).at(-1)
       },
-    }, (sessionId, text) => {
-      this.deps.getAgent(sessionId)?.followup?.({
-        id: brandString<Branded<'MessageId'>>(randomUUID()),
-        role: 'user',
-        source: { kind: 'user' },
-        content: [{ type: 'text', text }],
+    }, (sessionId, text) => { this.followup(sessionId, text) })
+  }
+
+  /**
+   * Deliver a stage follow-up, resuming the Session when it is no longer live.
+   *
+   * @param sessionId - bound Session identity.
+   * @param text - next-stage or rejection instruction.
+   */
+  private followup(sessionId: string, text: string): void {
+    const prompt = this.deps.promptSession
+    if (prompt !== undefined) {
+      void prompt(sessionId, text).catch((error: unknown) => {
+        this.deps.warn?.(`loom: stage follow-up failed for ${sessionId}: ${String(error)}`)
+        this.followupLiveAgent(sessionId, text)
       })
+      return
+    }
+    this.followupLiveAgent(sessionId, text)
+  }
+
+  /** Fallback for a Host without the Session controller: wake a live Agent. */
+  private followupLiveAgent(sessionId: string, text: string): void {
+    this.deps.getAgent(sessionId)?.followup?.({
+      id: brandString<Branded<'MessageId'>>(randomUUID()),
+      role: 'user',
+      source: { kind: 'user' },
+      content: [{ type: 'text', text }],
     })
   }
 
