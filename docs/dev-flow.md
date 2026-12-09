@@ -52,6 +52,10 @@ Each submitted artifact has two Host-owned copies:
   `<DSH_HOME>/loom/artifacts/<taskId>/<stageId>/<artifactId>.md` (mode `0600`),
   exposed as `artifact.filePath`.
 
+When a direct workspace does not contain its Lock commit, the Diff compares
+against the empty tree so committed task work is still visible; editor swap
+files and `.DS_Store` are ignored.
+
 Startup backfills the file and path for artifacts recorded before this storage
 existed. A missing or read-only data directory does not block startup; the
 catalog copy remains readable.

@@ -114,8 +114,9 @@ the entries below will be released together.
 - Approving a stage now sends the next-stage instruction through the native
   Session controller, which resumes an idle persisted Session before admitting
   the prompt; the Agent continues without a manual "continue" message.
-- A direct workspace whose Lock commit is absent now falls back to the working
-  tree for its Diff instead of failing the whole change read.
+- A direct workspace whose Lock commit is absent now falls back to the empty
+  tree, so work the Agent already committed still appears in the Diff instead
+  of only untracked leftovers. Editor swap and `.DS_Store` files are ignored.
 - The Session header's "Task details" button now opens the task workbench from
   the Sessions tab instead of only closing the session panel and returning to
   the session list.

@@ -103,6 +103,33 @@ function missingBaseline(error: unknown): boolean {
   return /bad object|unknown revision|invalid object name|ambiguous argument|not a valid object name/iu.test(detail)
 }
 
+// Editor scratch files are not task changes; showing a binary `.swp` entry
+// hides the files the reader actually wants to compare.
+const WORKSPACE_NOISE = /\.sw[op]$|(?:^|\/)\.DS_Store$/u
+
+const EMPTY_TREE_SHA1 = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+const EMPTY_TREE_SHA256 = '6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321'
+
+/**
+ * Resolve the empty-tree object id for a repository's hash format.
+ *
+ * A direct workspace whose Lock commit was never fetched still needs a
+ * baseline. Comparing against the empty tree shows every file the task
+ * produced, including work the Agent already committed, instead of only the
+ * untracked leftovers.
+ *
+ * @param directory - repository worktree.
+ * @returns the empty tree object id.
+ */
+async function emptyTree(directory: string): Promise<string> {
+  try {
+    const format = (await execFile('git', ['-C', directory, 'rev-parse', '--show-object-format'], { windowsHide: true })).stdout.trim()
+    return format === 'sha256' ? EMPTY_TREE_SHA256 : EMPTY_TREE_SHA1
+  } catch {
+    return EMPTY_TREE_SHA1
+  }
+}
+
 function safeRelativePath(path: string): string {
   if (path === '.') return '.'
   if (path.length === 0 || isAbsolute(path) || path.includes('\\') || path.includes(':') || /[\x00-\x1f]/u.test(path)
@@ -973,7 +1000,8 @@ export async function workingTreeChanges(worktrees: readonly { repo: string; dir
     } catch (error) {
       if (!missingBaseline(error)) throw new WorkspacePreparationError('diff_failed', [], error)
       try {
-        tracked = (await execFile('git', ['-C', directory, 'diff', '--no-color', '--unified=3'], { windowsHide: true })).stdout
+        const baseline = await emptyTree(directory)
+        tracked = (await execFile('git', ['-C', directory, 'diff', '--no-color', '--unified=3', baseline], { windowsHide: true })).stdout
       } catch (fallback) {
         throw new WorkspacePreparationError('diff_failed', [], fallback)
       }
@@ -985,6 +1013,7 @@ export async function workingTreeChanges(worktrees: readonly { repo: string; dir
     for (const entry of status.split('\u0000')) {
       if (!entry.startsWith('?? ')) continue
       const relative = entry.slice(3)
+      if (WORKSPACE_NOISE.test(relative)) continue
       let diff = ''
       try {
         diff = (await execFile('git', ['-C', directory, 'diff', '--no-index', '--no-color', '--unified=3', '/dev/null', relative], { windowsHide: true })).stdout
@@ -1019,11 +1048,14 @@ export async function workingTreeChangeCount(worktrees: readonly { repo: string;
         tracked = (await execFile('git', ['-C', directory, 'diff', '--name-only', '-z', commit], { windowsHide: true })).stdout
       } catch (error) {
         if (!missingBaseline(error)) throw error
-        tracked = (await execFile('git', ['-C', directory, 'diff', '--name-only', '-z'], { windowsHide: true })).stdout
+        const baseline = await emptyTree(directory)
+        tracked = (await execFile('git', ['-C', directory, 'diff', '--name-only', '-z', baseline], { windowsHide: true })).stdout
       }
       total += tracked.split('\u0000').filter(Boolean).length
       const status = (await execFile('git', ['-C', directory, 'status', '--porcelain=v1', '-z', '--untracked-files=all'], { windowsHide: true })).stdout
-      for (const entry of status.split('\u0000')) if (entry.startsWith('?? ')) total += 1
+      for (const entry of status.split('\u0000')) {
+        if (entry.startsWith('?? ') && !WORKSPACE_NOISE.test(entry.slice(3))) total += 1
+      }
     } catch (error) { throw new WorkspacePreparationError('diff_failed', [], error) }
   }
   return total

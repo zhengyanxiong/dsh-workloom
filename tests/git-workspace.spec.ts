@@ -33,7 +33,7 @@ afterEach(async () => {
     await rm(base, { recursive: true, force: true })
   }
 })
-it('falls back to the working tree when the Lock commit is missing', async () => {
+it('falls back to the empty tree when the Lock commit is missing', async () => {
   const base = await mkdtemp(join(tmpdir(), 'loom-git-test-'))
   roots.push(base)
   const repo = join(base, 'direct')
@@ -42,10 +42,16 @@ it('falls back to the working tree when the Lock commit is missing', async () =>
   await exec('git', ['-C', repo, 'config', 'user.name', 'Loom Test'])
   await exec('git', ['-C', repo, 'config', 'user.email', 'loom@example.invalid'])
   await writeFile(join(repo, 'new.txt'), 'new file')
+  await exec('git', ['-C', repo, 'add', 'new.txt'])
+  await exec('git', ['-C', repo, 'commit', '--quiet', '-m', 'committed task work'])
+  await writeFile(join(repo, 'extra.txt'), 'untracked')
+  await writeFile(join(repo, '.server.py.swp'), 'editor scratch')
   const missing = 'f'.repeat(40)
   const changes = await workingTreeChanges([{ repo, directory: repo, commit: missing }])
   expect(changes[0]?.files.some(file => file.path === 'new.txt' && file.added > 0)).toBe(true)
-  expect(await workingTreeChangeCount([{ repo, directory: repo, commit: missing }])).toBe(1)
+  expect(changes[0]?.files.some(file => file.path === 'extra.txt' && file.added > 0)).toBe(true)
+  expect(changes[0]?.files.some(file => file.path === '.server.py.swp')).toBe(false)
+  expect(await workingTreeChangeCount([{ repo, directory: repo, commit: missing }])).toBe(2)
 })
 
 it('prepares two detached worktrees under nested directories and reports changes', async () => {
