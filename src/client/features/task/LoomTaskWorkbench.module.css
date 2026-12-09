@@ -94,7 +94,9 @@
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  /* `clip` keeps the rounded corners without creating a scroll container,
+     which would break the sticky section headers inside. */
+  overflow: clip;
 }
 
 .stage {
@@ -108,7 +110,12 @@
 }
 
 .index {
+  position: sticky;
+  top: var(--space-2);
+  align-self: start;
+  z-index: 2;
   padding-top: 3px;
+  background: var(--color-surface);
   color: var(--color-muted);
   font-family: var(--font-mono);
   font-size: var(--text-micro-size);
@@ -129,15 +136,19 @@
 }
 
 .head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: var(--space-2) 0;
   border: 0;
-  background: transparent;
+  background: var(--color-surface);
+  box-shadow: 0 1px 0 var(--color-line-soft);
   color: inherit;
   font: inherit;
   text-align: left;

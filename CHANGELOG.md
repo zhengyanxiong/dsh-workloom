@@ -66,7 +66,8 @@ the entries below will be released together.
   the Diff action. Task-detail sections are collapsible.
 - The right-side workspace Diff opens in a 680px rail and uses a side-by-side
   tree/hunks layout; dragging the rail below 620px switches it to the stacked
-  layout. The task summary stays pinned while the context aside scrolls.
+  layout. The task summary stays pinned while the context aside scrolls, and
+  each numbered task-detail section header sticks while that section scrolls.
 - Manual review requests stay disabled while the bound Agent Session is running
   or before a stage artifact exists.
 
