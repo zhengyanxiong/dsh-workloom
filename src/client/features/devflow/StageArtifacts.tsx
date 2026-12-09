@@ -5,33 +5,26 @@
  * as submitted ones. Expanded content is rendered as Markdown and can open the
  * attempt's workspace diff without leaving the task.
  */
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { StageArtifact, TaskRecord } from 'dsh-workloom/types'
 import { Button, IconBranchOutlineRegular, Tag } from '../../ui/primitives.ts'
 import { LoomMarkdown } from '../../ui/LoomMarkdown.tsx'
 import { formatTimestamp } from '../../shared/format.ts'
 import type { LoomKey } from '../../shared/locales.ts'
-import { LoomDiff, type LoadWorkspaceChanges } from '../preview/LoomDiff.tsx'
 import { stageLabelKey, stageStatusKey } from './labels.ts'
 import classes from './StageArtifacts.module.css'
 
 type Translate = (key: LoomKey) => string
 
-/** Workspace context that enables the per-stage diff action. */
-export interface StageArtifactDiff {
-  readonly workspaceId: string
-  readonly attemptId?: string | undefined
-  readonly loadChanges: LoadWorkspaceChanges
-  readonly wrap: boolean
-  readonly onToggleWrap: () => void
-}
-
 /** Inputs for the artifact trace. */
 export interface StageArtifactsProps {
   readonly t: Translate
   readonly task: TaskRecord
-  /** Present when the task has a workspace the reader may compare. */
-  readonly diff?: StageArtifactDiff | undefined
+  /**
+   * Opens the workspace comparison in the right-side preview. Omitted when the
+   * workspace was cleaned and can no longer answer a diff.
+   */
+  readonly onOpenDiff?: (() => void) | undefined
 }
 
 /** First Markdown heading or text line, used as a compact artifact label. */
@@ -59,8 +52,7 @@ const STATUS_GLYPH: Readonly<Record<string, string>> = {
  * @param props - translator, task carrying artifacts and optional workspace context.
  * @returns the artifact trace, or a hint when the task has no flow.
  */
-export function StageArtifacts({ t, task, diff }: StageArtifactsProps): ReactNode {
-  const [openDiff, setOpenDiff] = useState<string>()
+export function StageArtifacts({ t, task, onOpenDiff }: StageArtifactsProps): ReactNode {
   const flow = task.flow
   const state = task.flowState
   if (flow === undefined || state === undefined) return <p className={classes.empty}>{t('stage.noFlow')}</p>
@@ -90,28 +82,17 @@ export function StageArtifacts({ t, task, diff }: StageArtifactsProps): ReactNod
           <div className={classes.summary}>{summaryBody}</div>
         </div>
       }
-      const canDiff = diff !== undefined
       return <details key={`${extensionId}:${String(index)}`} className={classes.card} data-status={status} open={status === 'awaiting_review' || undefined}>
         <summary className={classes.summary}>{summaryBody}</summary>
         <div className={classes.detail}>
           <div className={classes.provenance}>
             <span>{t('stage.artifactBy').replace('{actor}', artifact.by)}</span>
             <code title={artifact.filePath ?? artifact.externalRef}>{artifact.filePath ?? artifact.externalRef}</code>
-            {canDiff && <Button size="sm" variant="ghost" icon={<IconBranchOutlineRegular size={12} />} onClick={() => { setOpenDiff(current => current === extensionId ? undefined : extensionId) }}>
-              {openDiff === extensionId ? t('stage.artifactDiffHide') : t('stage.artifactDiff')}
+            {onOpenDiff !== undefined && <Button size="sm" variant="ghost" icon={<IconBranchOutlineRegular size={12} />} onClick={onOpenDiff}>
+              {t('stage.artifactDiff')}
             </Button>}
           </div>
           <LoomMarkdown t={t} text={artifact.content} className={classes.markdown} />
-          {canDiff && openDiff === extensionId && <div className={classes.diff}>
-            <LoomDiff
-              t={t}
-              workspaceId={diff.workspaceId}
-              {...diff.attemptId === undefined ? {} : { attemptId: diff.attemptId }}
-              loadChanges={diff.loadChanges}
-              wrap={diff.wrap}
-              onToggleWrap={diff.onToggleWrap}
-            />
-          </div>}
         </div>
       </details>
     })}

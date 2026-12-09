@@ -4,8 +4,11 @@ export interface LoomPreviewTarget {
   readonly sessionId?: string
   /** Workspace-relative or absolute path of the file to show. */
   readonly path: string
-  /** Initial tab: a conversation link opens the file, a Diff row opens its changes. */
-  readonly mode?: 'diff' | 'file'
+  /**
+   * Initial view: a conversation link opens the file, a Diff row opens its
+   * changes, and `changes` shows the whole workspace comparison.
+   */
+  readonly mode?: 'diff' | 'file' | 'changes'
 }
 
 /** One turn's changed files selected from a native `changes-review` address. */

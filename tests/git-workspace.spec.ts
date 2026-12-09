@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, realpath, rm, writeFile, access } from 'node:
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { commitWorkingTree, ensureWorkspaceTempDirectory, prepareWorkspace, reconcileWorkspaceBranches, repositoryBranches, resolveCommit, workingTreeStatus, WorkspacePreparationError } from '../src/git/workspace.ts'
+import { commitWorkingTree, ensureWorkspaceTempDirectory, prepareWorkspace, reconcileWorkspaceBranches, repositoryBranches, resolveCommit, workingTreeChangeCount, workingTreeChanges, workingTreeStatus, WorkspacePreparationError } from '../src/git/workspace.ts'
 
 const exec = promisify(execFile)
 const roots: string[] = []
@@ -33,6 +33,21 @@ afterEach(async () => {
     await rm(base, { recursive: true, force: true })
   }
 })
+it('falls back to the working tree when the Lock commit is missing', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'loom-git-test-'))
+  roots.push(base)
+  const repo = join(base, 'direct')
+  await mkdir(repo)
+  await exec('git', ['init', '--quiet', '-b', 'main', repo])
+  await exec('git', ['-C', repo, 'config', 'user.name', 'Loom Test'])
+  await exec('git', ['-C', repo, 'config', 'user.email', 'loom@example.invalid'])
+  await writeFile(join(repo, 'new.txt'), 'new file')
+  const missing = 'f'.repeat(40)
+  const changes = await workingTreeChanges([{ repo, directory: repo, commit: missing }])
+  expect(changes[0]?.files.some(file => file.path === 'new.txt' && file.added > 0)).toBe(true)
+  expect(await workingTreeChangeCount([{ repo, directory: repo, commit: missing }])).toBe(1)
+})
+
 it('prepares two detached worktrees under nested directories and reports changes', async () => {
   const f = await fixture()
   const one = await resolveCommit(f.first, 'HEAD')

@@ -115,6 +115,8 @@ export interface LoomRouteContentProps {
   readonly setExtensionEnabled: LoomHostPort['setExtensionEnabled']
   readonly ouroborosConfig: LoomHostPort['ouroborosConfig']
   readonly updateOuroborosConfig: LoomHostPort['updateOuroborosConfig']
+  /** Show the selected task's workspace comparison in the aside. */
+  readonly onOpenWorkspaceDiff?: (() => void) | undefined
 }
 
 /**
@@ -123,7 +125,7 @@ export interface LoomRouteContentProps {
  * @returns the route content.
  */
 export function LoomRouteContent(props: LoomRouteContentProps): JSX.Element {
-  const { t, agentPresets, route, view, snapshot, preferences, setPreferences, activeCount, pinnedProjects, updatePreferences, displayProject, displayVersion, displayVersionProject, detailTask, detailAttemptRows, detailModules, headerTitle, detailPriority, selected, available, failure, held, executionSession, liveTaskIds, filter, filterProject, filterVersion, filterStatus, filterPriority, filterModule, kbSearch, kbMode, currentProject, currentVersion, auditRows, execution, loadTaskChanges, generateLock, workspaceStatus, openPath, restoreWorkspaceArtifact, versionContext, SessionProvider, renderSlot, setProject, setVersion, setTask, setSelected, setExecutionSession, setPinnedProjects, setFilterProject, setFilterVersion, setFilterStatus, setFilterPriority, setFilterModule, setKbSearch, setKbMode, setAttempt, setCreate, selectTask, selectSession, openAttemptSession, openCreate, openEdit, navigate, moveTask, createVersionFor, createTaskForVersion, togglePreviewWrap, showArchivedSessions, archivedSessionIds, archiveBlockedIds, archiveBusySessionId, onToggleArchivedSessions, onArchiveSession, onUnarchiveSession, extensionCatalog, listExtensions, setExtensionEnabled, ouroborosConfig, updateOuroborosConfig } = props
+  const { t, agentPresets, route, view, snapshot, preferences, setPreferences, activeCount, pinnedProjects, updatePreferences, displayProject, displayVersion, displayVersionProject, detailTask, detailAttemptRows, detailModules, headerTitle, detailPriority, selected, available, failure, held, executionSession, liveTaskIds, filter, filterProject, filterVersion, filterStatus, filterPriority, filterModule, kbSearch, kbMode, currentProject, currentVersion, auditRows, execution, loadTaskChanges, generateLock, workspaceStatus, openPath, restoreWorkspaceArtifact, versionContext, SessionProvider, renderSlot, setProject, setVersion, setTask, setSelected, setExecutionSession, setPinnedProjects, setFilterProject, setFilterVersion, setFilterStatus, setFilterPriority, setFilterModule, setKbSearch, setKbMode, setAttempt, setCreate, selectTask, selectSession, openAttemptSession, openCreate, openEdit, navigate, moveTask, createVersionFor, createTaskForVersion, togglePreviewWrap, showArchivedSessions, archivedSessionIds, archiveBlockedIds, archiveBusySessionId, onToggleArchivedSessions, onArchiveSession, onUnarchiveSession, extensionCatalog, listExtensions, setExtensionEnabled, ouroborosConfig, updateOuroborosConfig, onOpenWorkspaceDiff } = props
   const note: CSSProperties = { padding: 12, borderRadius: 8, color: 'var(--loom-text)', background: 'var(--loom-surface-2)', lineHeight: 1.6, margin: 0 }
   return <>
       {route === 'home'
@@ -232,6 +234,7 @@ export function LoomRouteContent(props: LoomRouteContentProps): JSX.Element {
                     selectedSessionId={executionSession}
                     onSelectSession={id => setExecutionSession(id as SessionId)}
                     onOpenSession={openAttemptSession}
+                    {...onOpenWorkspaceDiff === undefined ? {} : { onOpenWorkspaceDiff }}
                     onBack={() => navigate('board')}
                   />
                 : displayVersion !== undefined && snapshot !== undefined

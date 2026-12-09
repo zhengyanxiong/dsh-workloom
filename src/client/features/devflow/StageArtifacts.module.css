@@ -256,15 +256,6 @@ details[open] > .summary .chevron {
   color: var(--color-muted);
 }
 
-.diff {
-  height: 340px;
-  min-height: 0;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--color-surface);
-}
-
 @media (max-width: 760px) {
   .summary {
     grid-template-columns: 18px minmax(3.5em, max-content) minmax(0, 1fr) max-content 14px;

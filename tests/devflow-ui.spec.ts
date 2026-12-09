@@ -88,10 +88,15 @@ describe('dev-flow UI', () => {
       by: 'agent',
       externalRef: 'loom:task-1/requirement',
     }
-    const html = renderToStaticMarkup(createElement(StageArtifacts, { t: translate, task: taskWith([artifact]) }))
+    const html = renderToStaticMarkup(createElement(StageArtifacts, {
+      t: translate,
+      task: taskWith([artifact]),
+      onOpenDiff: () => undefined,
+    }))
     expect(html).toContain('loom:task-1/requirement')
     expect(html).toContain('<h2>边界</h2>')
     expect(html).toContain('不做 X')
+    expect(html).toContain('stage.artifactDiff')
   })
 })
 

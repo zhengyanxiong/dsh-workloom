@@ -108,6 +108,11 @@ interface LoomDiffProps {
   readonly onOpenInRight?: (path: string) => void
   /** Reports the changed-file count only after this pane reads the changes. */
   readonly onChangesCount?: (count: number) => void
+  /**
+   * `split` puts the file tree beside the hunks (bottom panel); `stacked` puts
+   * the tree above the hunks for a narrow right aside.
+   */
+  readonly layout?: 'split' | 'stacked'
 }
 
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, width: '100%', minWidth: 0, border: 'none', borderRadius: 4, padding: '3px 6px', background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit', fontSize: 'var(--text-small-size)', textAlign: 'left' }
@@ -143,14 +148,16 @@ function TreeBranch({ t, node, depth, expanded, selectedKey, onToggle, onSelectF
  * @param props - selected workspace, its changes read, and the native factory renderer.
  * @returns the tree and comparison, or the state that stands in for them.
  */
-export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggleWrap, onOpenInRight, onChangesCount }: LoomDiffProps): ReactNode {
+export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggleWrap, onOpenInRight, onChangesCount, layout = 'split' }: LoomDiffProps): ReactNode {
   const [changes, setChanges] = useState<readonly WorkspaceRepositoryChangesRecord[] | 'loading' | 'error'>('loading')
+  const [failure, setFailure] = useState<string>()
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [selectedKey, setSelectedKey] = useState<string | undefined>(undefined)
+  const stacked = layout === 'stacked'
   useEffect(() => {
     if (workspaceId === undefined) return
     let live = true
-    setChanges('loading'); setSelectedKey(undefined); setExpanded(new Set())
+    setChanges('loading'); setFailure(undefined); setSelectedKey(undefined); setExpanded(new Set())
     void loadChanges({ workspaceId, ...(attemptId === undefined ? {} : { attemptId }) }).then((result) => {
       if (!live) return
       if (result.ok) {
@@ -158,16 +165,27 @@ export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggl
         onChangesCount?.(result.value.repositories.reduce((total, repository) => total + repository.files.length, 0))
       } else {
         setChanges('error')
+        setFailure(result.error.message)
         onChangesCount?.(0)
       }
-    }).catch(() => {
-      if (live) { setChanges('error'); onChangesCount?.(0) }
+    }).catch((error: unknown) => {
+      if (live) {
+        setChanges('error')
+        setFailure(error instanceof Error ? error.message : String(error))
+        onChangesCount?.(0)
+      }
     })
     return () => { live = false }
   }, [workspaceId, attemptId, loadChanges, onChangesCount])
+  // The stacked view has no side-by-side tree, so open the repositories once
+  // the changes arrive; the reader can still collapse them afterwards.
+  useEffect(() => {
+    if (!stacked || !Array.isArray(changes)) return
+    setExpanded(new Set(buildDiffTrees(changes).map(tree => tree.path)))
+  }, [changes, stacked])
   if (workspaceId === undefined) return <p style={{ margin: 0, padding: 8 }}>{t('diff.workspace')}</p>
   if (changes === 'loading') return <p style={{ margin: 0, padding: 8 }} role="status">{t('diff.loading')}</p>
-  if (changes === 'error') return <p style={{ margin: 0, padding: 8 }} role="alert">{t('state.error')}</p>
+  if (changes === 'error') return <p style={{ margin: 0, padding: 8 }} role="alert">{t('state.error')}{failure === undefined ? '' : `: ${failure}`}</p>
   const trees = buildDiffTrees(changes)
   const files = diffTreeFiles(trees)
   if (files.length === 0) return <p style={{ margin: 0, padding: 8 }}>{t('diff.empty')}</p>
@@ -178,8 +196,26 @@ export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggl
       : { kind: 'text', path: file.path, display: file.path, before: file.before, after: file.after, coarse: false, hunks: file.hunks }
   const added = files.reduce((total, entry) => total + entry.file.added, 0)
   const deleted = files.reduce((total, entry) => total + entry.file.deleted, 0)
-  return <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 340px) 1fr', gap: 12, padding: 8, minHeight: 0, height: '100%', boxSizing: 'border-box', fontSize: 'var(--text-small-size)', lineHeight: 1.5 }}>
-    <div aria-label={t('diff.files')} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', borderRight: '0.5px solid var(--dsw-alias-border-l4)' }}>
+  return <div style={{
+    display: 'grid',
+    gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : 'minmax(240px, 340px) 1fr',
+    gridTemplateRows: stacked ? 'minmax(120px, 38%) minmax(0, 1fr)' : undefined,
+    gap: 12,
+    padding: 8,
+    minHeight: 0,
+    height: '100%',
+    boxSizing: 'border-box',
+    fontSize: 'var(--text-small-size)',
+    lineHeight: 1.5,
+  }}>
+    <div aria-label={t('diff.files')} style={{
+      display: 'flex',
+      flexDirection: 'column',
+      minHeight: 0,
+      overflow: 'hidden',
+      borderRight: stacked ? undefined : '0.5px solid var(--dsw-alias-border-l4)',
+      borderBottom: stacked ? '0.5px solid var(--dsw-alias-border-l4)' : undefined,
+    }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, rowGap: 4, flexWrap: 'wrap', padding: '7px 8px 6px', color: 'var(--dsw-alias-label-secondary)', fontSize: 'var(--text-small-size)' }}>
         <span style={{ flex: 'none', whiteSpace: 'nowrap' }}>{t('diff.files')} {String(files.length)}</span>
         <span style={{ marginLeft: 'auto', flex: 'none' }}><LoomFileCounts file={{ display: '', added, deleted }} t={t} /></span>
@@ -195,6 +231,19 @@ export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggl
       </div>
     </div>
     <div data-loom-diff-viewport style={diffViewport}>
+      {stacked && <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        flex: 'none',
+        padding: '2px 8px 6px',
+        borderBottom: '0.5px solid var(--dsw-alias-border-l4)',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontSize: 'var(--text-small-size)',
+      }}>
+        <span title={file.path} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'ui-monospace, monospace' }}>{file.path}</span>
+        <span style={{ marginLeft: 'auto', flex: 'none' }}><LoomFileCounts file={{ ...file, display: file.path }} t={t} /></span>
+      </div>}
       <LoomHunks state={state} wrap={wrap} t={t} />
     </div>
   </div>

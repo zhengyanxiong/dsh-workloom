@@ -89,6 +89,20 @@ function gitDetail(error: unknown): string | undefined {
   return line === undefined ? undefined : line.slice(0, 300)
 }
 
+/**
+ * Whether a diff failed because the Lock commit is not present in this
+ * repository. Direct workspaces may point at a source checkout that never
+ * received the pinned commit; comparing against the working tree keeps the
+ * change view usable instead of failing the whole panel.
+ *
+ * @param error - Git invocation failure.
+ * @returns true when Git could not resolve the baseline object.
+ */
+function missingBaseline(error: unknown): boolean {
+  const detail = gitDetail(error) ?? ''
+  return /bad object|unknown revision|invalid object name|ambiguous argument|not a valid object name/iu.test(detail)
+}
+
 function safeRelativePath(path: string): string {
   if (path === '.') return '.'
   if (path.length === 0 || isAbsolute(path) || path.includes('\\') || path.includes(':') || /[\x00-\x1f]/u.test(path)
@@ -956,6 +970,15 @@ export async function workingTreeChanges(worktrees: readonly { repo: string; dir
     let status: string
     try {
       tracked = (await execFile('git', ['-C', directory, 'diff', '--no-color', '--unified=3', commit], { windowsHide: true })).stdout
+    } catch (error) {
+      if (!missingBaseline(error)) throw new WorkspacePreparationError('diff_failed', [], error)
+      try {
+        tracked = (await execFile('git', ['-C', directory, 'diff', '--no-color', '--unified=3'], { windowsHide: true })).stdout
+      } catch (fallback) {
+        throw new WorkspacePreparationError('diff_failed', [], fallback)
+      }
+    }
+    try {
       status = (await execFile('git', ['-C', directory, 'status', '--porcelain=v1', '-z', '--untracked-files=all'], { windowsHide: true })).stdout
     } catch (error) { throw new WorkspacePreparationError('diff_failed', [], error) }
     const files = parseDiff(tracked)
@@ -991,7 +1014,13 @@ export async function workingTreeChangeCount(worktrees: readonly { repo: string;
   for (const { directory, commit } of worktrees) {
     if (!COMMIT.test(commit)) throw new WorkspacePreparationError('invalid_commit')
     try {
-      const tracked = (await execFile('git', ['-C', directory, 'diff', '--name-only', '-z', commit], { windowsHide: true })).stdout
+      let tracked: string
+      try {
+        tracked = (await execFile('git', ['-C', directory, 'diff', '--name-only', '-z', commit], { windowsHide: true })).stdout
+      } catch (error) {
+        if (!missingBaseline(error)) throw error
+        tracked = (await execFile('git', ['-C', directory, 'diff', '--name-only', '-z'], { windowsHide: true })).stdout
+      }
       total += tracked.split('\u0000').filter(Boolean).length
       const status = (await execFile('git', ['-C', directory, 'status', '--porcelain=v1', '-z', '--untracked-files=all'], { windowsHide: true })).stdout
       for (const entry of status.split('\u0000')) if (entry.startsWith('?? ')) total += 1

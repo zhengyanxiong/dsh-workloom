@@ -55,6 +55,11 @@ Startup backfills the file and path for artifacts recorded before this storage
 existed. A missing or read-only data directory does not block startup; the
 catalog copy remains readable.
 
+The task page renders artifact content as Markdown. `查看代码 Diff` opens the
+whole-workspace comparison in the right aside (the same `LoomDiff` component as
+the bottom panel, in its stacked layout); it is hidden when the workspace was
+cleaned. The numbered task-detail sections can be collapsed.
+
 ## Workloom Settings
 
 `Settings → Ouroboros` maintains the test extension's base URL, environment,

@@ -61,8 +61,9 @@ the entries below will be released together.
   acceptance form remains for tasks without a flow.
 - The task form separates the Agent preset from the development-flow choice and
   describes the two flow options as cards instead of variant chips.
-- Artifact content renders as Markdown, shows its on-disk path and can open the
-  workspace Diff; a cleaned workspace hides the Diff action.
+- Artifact content renders as Markdown, shows its on-disk path and opens the
+  workspace comparison in the right-side preview; a cleaned workspace hides
+  the Diff action. Task-detail sections are collapsible.
 - Manual review requests stay disabled while the bound Agent Session is running
   or before a stage artifact exists.
 
@@ -108,6 +109,8 @@ the entries below will be released together.
   stage gate; only non-flow tasks use the legacy running→review transition.
 - Approving a stage now sends the next-stage instruction to the bound Session,
   so the Agent continues without a manual "continue" message.
+- A direct workspace whose Lock commit is absent now falls back to the working
+  tree for its Diff instead of failing the whole change read.
 - The Session header's "Task details" button now opens the task workbench from
   the Sessions tab instead of only closing the session panel and returning to
   the session list.

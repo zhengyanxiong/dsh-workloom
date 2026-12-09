@@ -1,5 +1,5 @@
 /** Task-centred document: brief, execution sessions and the human acceptance decision. */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { IconCheckOutlineRegular, IconChevronLeftOutlineRegular, Tag, type TagTone, extractMarkdownPlainText } from '../../ui/primitives.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { AuditEntry, CatalogSnapshot, ProjectRecord, TaskRecord, VersionRecord } from 'dsh-workloom/types'
@@ -59,22 +59,24 @@ function lastSegment(value: string | undefined): string | undefined {
   return parts.at(-1)
 }
 
-/** One numbered stage with its index column and vertical track. */
+/** One numbered, collapsible section with its index column and vertical track. */
 function Stage({ index, title, hint, children }: {
   readonly index: string
   readonly title: string
   readonly hint: string | undefined
   readonly children: ReactNode
 }): ReactNode {
-  return <section className={classes.stage} aria-label={title}>
+  const [open, setOpen] = useState(true)
+  return <section className={classes.stage} data-open={open ? 'true' : 'false'} aria-label={title}>
     <span className={classes.index} aria-hidden>{index}</span>
     <span className={classes.rail} aria-hidden />
     <div className={classes.body}>
-      <div className={classes.head}>
-        <h2 className={classes.headTitle}>{title}</h2>
+      <button type="button" className={classes.head} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        <span className={classes.headTitle}>{title}</span>
         {hint !== undefined && <span className={classes.headHint}>{hint}</span>}
-      </div>
-      <div className={classes.stageContent}>{children}</div>
+        <span aria-hidden className={classes.headChevron} />
+      </button>
+      {open && <div className={classes.stageContent}>{children}</div>}
     </div>
   </section>
 }
@@ -100,6 +102,8 @@ export interface LoomTaskWorkbenchProps {
   readonly selectedSessionId?: string | undefined
   readonly onSelectSession?: ((sessionId: string) => void) | undefined
   readonly onOpenSession: (sessionId: string) => void
+  /** Open the task workspace comparison in the right-side preview. */
+  readonly onOpenWorkspaceDiff?: (() => void) | undefined
   /** Return to the board; rendered as the document's back affordance. */
   readonly onBack?: (() => void) | undefined
 }
@@ -111,7 +115,7 @@ export interface LoomTaskWorkbenchProps {
  * @returns the task document.
  */
 export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
-  const { t, task, project, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onBack, listExtensions, setExtensionEnabled } = props
+  const { t, task, project, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onOpenWorkspaceDiff, onBack, listExtensions, setExtensionEnabled } = props
   const status = STATUS_META[task.status]
   const priority = PRIORITY_META[task.priority ?? 'normal']
   const items = acceptanceItems(task.description ?? '')
@@ -147,15 +151,9 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
   />
   // A cleaned workspace can no longer answer a diff; hide the action instead of
   // opening an empty comparison panel.
-  const artifactDiff = latestAttempt === undefined || latestWorkspace?.cleaned === true
+  const openWorkspaceDiff = latestAttempt === undefined || latestWorkspace?.cleaned === true
     ? undefined
-    : {
-        workspaceId: latestAttempt.workspaceId,
-        attemptId: latestAttempt.attemptId,
-        loadChanges,
-        wrap,
-        onToggleWrap,
-      }
+    : onOpenWorkspaceDiff
   return <div className={classes.root}>
     <header className={classes.header}>
       <nav className={classes.crumb} aria-label={t('nav.tasks')}>
@@ -183,7 +181,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
       </div>
     </header>
     <div className={classes.scroll}>
-      <div className={classes.paper}>
+      <div key={String(task.id)} className={classes.paper}>
         <Stage index="01" title={t('workbench.description')} hint={undefined}>
           {body !== '' && <LoomMarkdown t={t} text={body} className={classes.description} />}
           {items.length > 0 && <ul className={classes.items}>{items.map((item, index) => <li key={`${String(index)}-${item.text}`} className={`${classes.item} ${item.done ? classes.itemDone : ''}`}>
@@ -216,7 +214,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
           />
         </Stage>
         <Stage index="03" title={t('workbench.flowArtifacts')} hint={t('workbench.flowArtifactsHint')}>
-          <StageArtifacts t={t} task={task} {...artifactDiff === undefined ? {} : { diff: artifactDiff }} />
+          <StageArtifacts t={t} task={task} {...openWorkspaceDiff === undefined ? {} : { onOpenDiff: openWorkspaceDiff }} />
         </Stage>
         <Stage index="04" title={task.flow === undefined ? t('workbench.decision') : t('workbench.stageReview')} hint={undefined}>
           {outcomeCard}
