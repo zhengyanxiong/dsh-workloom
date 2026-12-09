@@ -11,12 +11,16 @@
 }
 
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   flex: none;
   width: 100%;
   max-width: var(--container-narrow);
   box-sizing: border-box;
   margin: 0 auto;
   padding: var(--space-11) var(--space-8) var(--space-4);
+  background: var(--color-bg);
 }
 
 .crumb {

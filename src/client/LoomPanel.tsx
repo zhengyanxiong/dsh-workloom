@@ -357,6 +357,10 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
   function openWorkspaceChanges(): void {
     openFilePreview({ path: '', mode: 'changes' })
     setAsideOpen(true)
+    // The comparison is useful side by side; widen the preview rail unless the
+    // window cannot afford it. The reader can still drag it narrower to stack.
+    const target = Math.min(720, Math.max(preferences.previewWidth, 680))
+    if (target !== preferences.previewWidth) updatePreferences({ ...preferences, previewWidth: target })
   }
   function closePreview(): void {
     workspacePreview.close()

@@ -57,8 +57,10 @@ catalog copy remains readable.
 
 The task page renders artifact content as Markdown. `查看代码 Diff` opens the
 whole-workspace comparison in the right aside (the same `LoomDiff` component as
-the bottom panel, in its stacked layout); it is hidden when the workspace was
-cleaned. The numbered task-detail sections can be collapsed.
+the bottom panel). The Diff opens in a 680px rail with the file tree beside the
+hunks; below 620px it switches to the stacked layout. It is hidden when the
+workspace was cleaned. The numbered task-detail sections can be collapsed, and
+the task summary stays pinned in the scrolling context aside.
 
 ## Workloom Settings
 

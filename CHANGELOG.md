@@ -64,6 +64,9 @@ the entries below will be released together.
 - Artifact content renders as Markdown, shows its on-disk path and opens the
   workspace comparison in the right-side preview; a cleaned workspace hides
   the Diff action. Task-detail sections are collapsible.
+- The right-side workspace Diff opens in a 680px rail and uses a side-by-side
+  tree/hunks layout; dragging the rail below 620px switches it to the stacked
+  layout. The task summary stays pinned while the context aside scrolls.
 - Manual review requests stay disabled while the bound Agent Session is running
   or before a stage artifact exists.
 

@@ -94,7 +94,7 @@ export function LoomChangesPreview({
         loadChanges={loadChanges}
         wrap={wrap}
         onToggleWrap={onToggleWrap}
-        layout="stacked"
+        layout="auto"
       />
     </div>
   </div>
