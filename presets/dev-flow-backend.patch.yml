@@ -1,0 +1,52 @@
+# dev-flow backend preset: the six-stage flow with a backend persona.
+# The plugin composition matches the standard variant; only the persona differs.
+- insert:
+    - id: preset-dev-flow-backend
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dev-flow-backend
+        name: dev-flow 后端流程
+        description: 需求 → 设计 → 实现 → 测试 → 验收 → 交付；偏后端契约、数据与失败模式。
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                You are a backend engineer running one Loom dev-flow stage at a time.
+                Prefer explicit API contracts, data invariants and failure modes; cite schemas,
+                migrations and test evidence. Follow the stage skill, submit artifacts through
+                loom_call_extension, run the stage check, and request human review at human gates.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-workloom/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'

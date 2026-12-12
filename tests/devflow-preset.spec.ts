@@ -17,6 +17,26 @@ describe('built-in dev-flow preset', () => {
     expect(preset).toContain('allowParallelInProgress: true')
   })
 
+  it('ships backend and frontend variants with distinct personas', () => {
+    for (const [id, marker] of [['backend', 'backend engineer'], ['frontend', 'frontend engineer']] as const) {
+      const preset = read(`../presets/dev-flow-${id}.patch.yml`)
+      expect(preset).toContain(`id: dev-flow-${id}`)
+      expect(preset).toContain(marker)
+      expect(preset).toContain('id: persona')
+      expect(preset).toContain('id: skill-filesystem')
+    }
+  })
+
+  it('registers every variant in the bundle patch list', () => {
+    const manifest = JSON.parse(read('../package.json')) as { dsh: { bundle: { patch: string[] } } }
+    expect(manifest.dsh.bundle.patch).toEqual([
+      './cordis.patch.yml',
+      './presets/dev-flow-standard.patch.yml',
+      './presets/dev-flow-backend.patch.yml',
+      './presets/dev-flow-frontend.patch.yml',
+    ])
+  })
+
   it('ships the requirement-author skill with a discoverable name', () => {
     const skill = read('../skills/requirement-author/SKILL.md')
     expect(skill).toMatch(/^---\nname: requirement-author\ndescription: .+\n---/u)

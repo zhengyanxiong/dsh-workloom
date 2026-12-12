@@ -22,6 +22,16 @@ const SERVICE_ERROR_DESCRIPTION: Readonly<Record<string, string>> = {
   extension_binding_required: 'the Session is not trusted for the requested Task',
   extension_input_invalid: 'the extension call payload is not valid JSON',
   extension_call_failed: 'the extension call was refused',
+  devflow_preset_invalid: 'the dev-flow preset declaration is invalid',
+  devflow_preset_missing: 'the dev-flow preset is not declared in this profile',
+  devflow_preset_readonly: 'persona editing needs the profile config editor',
+  devflow_persona_invalid: 'the persona text is invalid',
+  devflow_revision_conflict: 'the dev-flow preset changed since this page loaded',
+  devflow_preset_failed: 'the dev-flow preset write failed',
+  stage_playbook_invalid: 'the stage playbook is invalid',
+  stage_playbook_missing: 'the stage playbook is not registered',
+  stage_playbook_revision_conflict: 'the stage playbook changed since this page loaded',
+  stage_playbook_failed: 'the stage playbook write failed',
 }
 export function serviceError(code: string, detail?: string): Error {
   const description = SERVICE_ERROR_DESCRIPTION[code] ?? 'the Loom operation failed'

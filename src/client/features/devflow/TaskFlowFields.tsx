@@ -39,6 +39,8 @@ export interface TaskFlowFieldsProps {
   readonly onStagesChange: (stages: readonly TaskFlowStageDraft[]) => void
   /** Hide the enable switch when the host page already owns the toggle. */
   readonly showSwitch?: boolean | undefined
+  /** Open the maintained playbook for one stage when the host supports it. */
+  readonly onOpenPlaybook?: ((extensionId: string) => void) | undefined
 }
 
 /**
@@ -47,7 +49,7 @@ export interface TaskFlowFieldsProps {
  * @param props - translator, current draft and change callbacks.
  * @returns the stage-card editor.
  */
-export function TaskFlowFields({ t, enabled, stages, onEnabledChange, onStagesChange, showSwitch = true }: TaskFlowFieldsProps): ReactNode {
+export function TaskFlowFields({ t, enabled, stages, onEnabledChange, onStagesChange, showSwitch = true, onOpenPlaybook }: TaskFlowFieldsProps): ReactNode {
   const used = new Set(stages.map((stage) => stage.extensionId))
   const nextStage = DEV_FLOW_STAGE_IDS.find((id) => !used.has(id))
   function update(index: number, patch: Partial<TaskFlowStageDraft>): void {
@@ -78,6 +80,12 @@ export function TaskFlowFields({ t, enabled, stages, onEnabledChange, onStagesCh
             <span className={classes.product}>{t(PRODUCT_LABEL[stage.extensionId] ?? 'task.flowStage')}</span>
           </div>
           <div className={classes.controls}>
+            {onOpenPlaybook !== undefined && <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => onOpenPlaybook(stage.extensionId)}
+            >{t('settings.stagePlaybook')}</Button>}
             <LoomSegmented
               ariaLabel={t('task.flowGate')}
               value={stage.gate}

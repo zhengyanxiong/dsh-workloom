@@ -12,10 +12,12 @@ import type { Catalog } from '../catalog.ts'
 import type { LoomExtensionHost } from '../../api/extensions.ts'
 import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../../api/ouroboros.ts'
 import type { LoomAgentRegistry } from '../events.ts'
+import DevFlowConfigService from '../devflow-config-service.ts'
 import { createLoomExtensionHost } from '../extension-host.ts'
 import { registerBuiltinExtensions } from '../extensions/builtin.ts'
 import { createOuroborosExtension } from '../extensions/ouroboros/index.ts'
 import { loadOuroborosConfig, mergeOuroborosConfig, ouroborosConfigView, saveOuroborosConfig } from './ouroboros-config.ts'
+import { StagePlaybookStore } from './stage-playbook-store.ts'
 import { StageRuntime } from './stage-runtime.ts'
 import type { SessionPrompter } from './session-prompt.ts'
 
@@ -70,6 +72,12 @@ export function createFlowHost(input: FlowHostInput): FlowHost {
       },
     },
   })
+  const playbookFile = join(dirname(input.catalogFile), 'stage-playbooks.json')
+  input.ctx.plugin(DevFlowConfigService, {
+    historyFile: join(dirname(input.catalogFile), 'devflow-revisions.json'),
+    playbookFile,
+  })
+  const playbooks = new StagePlaybookStore(playbookFile)
   const configFile = join(dirname(input.catalogFile), 'ouroboros.json')
   let config = loadOuroborosConfig(configFile)
   let disposeOuroboros = registerBuiltinExtensions(extensionHost, config).disposeOuroboros
@@ -80,6 +88,7 @@ export function createFlowHost(input: FlowHostInput): FlowHost {
     refresh: input.refresh,
     artifactsDir: input.artifactsDir,
     promptSession: input.promptSession,
+    stagePlaybook: async extensionId => playbooks.read(extensionId),
     warn: message => input.ctx.logger.warn(message),
   })
   return {

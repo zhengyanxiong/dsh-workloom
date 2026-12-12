@@ -92,6 +92,8 @@ export interface LoomTaskWorkbenchProps {
   /** Registry listing for the task-scoped extension overrides. */
   readonly listExtensions: LoomHostPort['listExtensions']
   readonly setExtensionEnabled: LoomHostPort['setExtensionEnabled']
+  /** Re-read the catalog after a task-scoped extension toggle. */
+  readonly onCatalogChanged?: (() => void) | undefined
   readonly agentPresets?: readonly AgentPresetOption[] | undefined
   readonly actions: ExecutionActions
   readonly loadChanges: LoadWorkspaceChanges
@@ -115,7 +117,7 @@ export interface LoomTaskWorkbenchProps {
  * @returns the task document.
  */
 export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
-  const { t, task, project, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onOpenWorkspaceDiff, onBack, listExtensions, setExtensionEnabled } = props
+  const { t, task, project, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onOpenWorkspaceDiff, onBack, listExtensions, setExtensionEnabled, onCatalogChanged } = props
   const status = STATUS_META[task.status]
   const priority = PRIORITY_META[task.priority ?? 'normal']
   const items = acceptanceItems(task.description ?? '')
@@ -227,6 +229,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
             taskId={String(task.id)}
             listExtensions={listExtensions}
             setExtensionEnabled={setExtensionEnabled}
+            onChanged={onCatalogChanged}
           />
         </Stage>
       </div>

@@ -22,6 +22,8 @@ import type {
   WorkspaceRepositoryChangesRecord, WorkspaceStatusResult, InspectWorkspaceRequest, DeleteWorkspaceRequest,
   WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlan, WorkspacePlanRequest,
   LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest,
+  DevFlowPersonaResult, DevFlowVariantsView, RollbackDevFlowPersonaRequest, SaveDevFlowPersonaRequest,
+  ResetStagePlaybookRequest, RestoreStagePlaybookRequest, SaveStagePlaybookRequest, StagePlaybookResult, StagePlaybookView,
 } from '../api/index.ts'
 import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
 import type { AgentPresetOption } from '../api/agent.ts'
@@ -41,6 +43,19 @@ export type LoomSessionArchiveOutcome =
     readonly code: string
     readonly message: string
   }
+
+/**
+ * Dev-flow preset variants and persona writes over the active profile patch.
+ */
+export interface LoomDevFlowPort {
+  variants(): Promise<RemoteResult<DevFlowVariantsView>>
+  savePersona(request: SaveDevFlowPersonaRequest): Promise<RemoteResult<DevFlowPersonaResult>>
+  rollbackPersona(request: RollbackDevFlowPersonaRequest): Promise<RemoteResult<DevFlowPersonaResult>>
+  stagePlaybooks(): Promise<RemoteResult<readonly StagePlaybookView[]>>
+  saveStagePlaybook(request: SaveStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>>
+  resetStagePlaybook(request: ResetStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>>
+  restoreStagePlaybook(request: RestoreStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>>
+}
 
 /**
  * Host catalog and native runtime capabilities owned by the registration context.
@@ -82,6 +97,8 @@ export interface LoomHostPort {
   ouroborosConfig(): Promise<RemoteResult<OuroborosConfigView>>
   /** Persist and activate new Ouroboros settings. */
   updateOuroborosConfig(request: UpdateOuroborosConfigRequest): Promise<RemoteResult<OuroborosConfigView>>
+  /** Dev-flow preset variants and persona writes over the active profile patch. */
+  readonly devFlow: LoomDevFlowPort
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
   /** Apply one dev-flow stage action (approve, reject, retry, fallback, takeover, resume). */
   stageAction(request: StageActionRequest): Promise<RemoteResult<TaskRecord>>

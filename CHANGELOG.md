@@ -24,8 +24,27 @@ the entries below will be released together.
   remove and gate toggles.
 - Stage checks now require concrete evidence: code file/command, test run id or
   report link, acceptance matrix/blockers, and delivery CI status.
-- Settings gains a Dev-flow overview with the built-in preset, read-only Persona
-  note, and a browser-local default flow used by new dev-flow tasks.
+- Stage playbooks add a maintained per-stage goal, how-to, additional done
+  criteria and output descriptions. Six shipped defaults cover requirement
+  through delivery; overrides live in `<DSH_HOME>/loom/stage-playbooks.json`
+  with revision locking, history, reset and restore.
+- The Host injects the effective stage playbook as the Agent's stage
+  instruction when a Session joins a running stage and when a human gate
+  advances, retries, falls back or resumes.
+- The Dev-flow overview marks a variant with an amber "extensions off" badge
+  when any stage in that variant's bound flow uses a disabled extension; the
+  orchestration tab lists the affected stage ids.
+- Settings gains a two-level Dev-flow section: full-width variant cards open a
+  detail page with a back action and two tabs. The role tab edits prefix,
+  suffix, complete and runtime context with revision locking and a 20-entry
+  timeline with restore. The orchestration tab edits that variant's own stage
+  order and gates, stored per preset in the browser. New tasks use the default
+  variant's flow.
+- Preset persona writes go through DSH's `configEditor.edit()`; Workloom keeps
+  the atomic write, HMR reconciliation and failure rollback in the Host and
+  stores revision snapshots in `<DSH_HOME>/loom/devflow-revisions.json`.
+- `dev-flow-backend` and `dev-flow-frontend` variants ship beside the standard
+  preset, with distinct personas and the same tools and skills.
 - Dev-flow stage model: tasks may declare `flow.stages`, carry a seven-state
   `flowState`, and store Host-owned `artifacts`. A new `stageAction` Remote
   approves, rejects, retries, falls back, takes over and resumes the current
@@ -107,6 +126,17 @@ the entries below will be released together.
 
 ### Fixed
 
+- Extension toggles now re-read the catalog as soon as the write succeeds, so
+  the dev-flow preset warning badges update immediately instead of waiting for
+  the next snapshot poll or a page refresh.
+- Turning an extension off now fails a running stage that depends on it with an
+  `extension_disabled` failure instead of leaving the Task waiting for a call
+  that can never succeed. Re-enabling and retrying resumes the stage; pending
+  and awaiting-review stages are left untouched, and a task-level override can
+  keep one Task running.
+- The Ouroboros Tests tab now keeps `externalRef` and `triggeredBy` when it
+  decodes run summaries, so runs started for the task no longer render as
+  "unattributed" even though the task filter lists them.
 - The built-in dev-flow preset now supplies the required `tool-fs-search` and
   `tool-todo` composition fields, so a real Agent Session can mount it.
 - A flow task keeps its `running` status when `loom_request_review` records a

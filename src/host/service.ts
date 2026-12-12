@@ -326,12 +326,15 @@ export default class LoomService extends TypertRemoteService {
    * @returns nothing; the next call resolves against the committed catalog.
    */
   @Remote
-  setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<void> {
-    return this.run(catalog => catalog.setExtensionEnabled(
+  async setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<void> {
+    await this.run(catalog => catalog.setExtensionEnabled(
       request.extensionId,
       request.enabled,
       request.taskId === undefined ? undefined : brandString<Branded<'loom.task'>>(request.taskId),
     ))
+    // Availability is live: a running stage that just lost its extension must
+    // surface a failure instead of waiting forever for a submission.
+    await this.stageRuntime.onExtensionDisabled(request.extensionId, request.taskId)
   }
 
   @Remote
@@ -418,7 +421,11 @@ export default class LoomService extends TypertRemoteService {
   }
 
   @Remote
-  attachSession(request: AttachSessionRequest): Promise<TaskRecord> { return this.operations.attachSession(operation => this.run(operation), request) }
+  async attachSession(request: AttachSessionRequest): Promise<TaskRecord> {
+    const task = await this.operations.attachSession(operation => this.run(operation), request)
+    await this.stageRuntime.onSessionAttached(String(task.id), request.sessionId)
+    return task
+  }
 
   @Remote
   registerTemporarySession(request: RegisterTemporarySessionRequest): Promise<TemporarySessionRecord> { return this.operations.registerTemporarySession(operation => this.run(operation), request) }

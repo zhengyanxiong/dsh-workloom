@@ -32,6 +32,8 @@ function readSummary(value: unknown): OuroborosRunSummary | undefined {
     status: value.status as OuroborosRunSummary['status'],
     remoteStatus: typeof value.remoteStatus === 'string' ? value.remoteStatus : undefined,
     envName: typeof value.envName === 'string' ? value.envName : '',
+    triggeredBy: typeof value.triggeredBy === 'string' ? value.triggeredBy : undefined,
+    externalRef: typeof value.externalRef === 'string' ? value.externalRef : undefined,
     startedAt: typeof value.startedAt === 'string' ? value.startedAt : '',
     finishedAt: typeof value.finishedAt === 'string' ? value.finishedAt : undefined,
     durationMs: typeof value.durationMs === 'number' ? value.durationMs : undefined,

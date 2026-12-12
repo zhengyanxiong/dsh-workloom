@@ -19,6 +19,8 @@ export interface LoomExtensionsSectionProps {
   readonly taskId?: string | undefined
   readonly listExtensions: () => Promise<RemoteResult<readonly LoomExtensionInfo[]>>
   readonly setExtensionEnabled: (request: SetExtensionEnabledRequest) => Promise<RemoteResult<void>>
+  /** Re-read the catalog after a successful write so badges and flows agree. */
+  readonly onChanged?: (() => void) | undefined
 }
 
 /**
@@ -48,7 +50,7 @@ function capabilityDetail(capability: ExtensionCapability): string {
  * @param props - translator, catalog state, optional task scope and the Host calls.
  * @returns the extension rows, or one message when none exist.
  */
-export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listExtensions, setExtensionEnabled }: LoomExtensionsSectionProps): JSX.Element {
+export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listExtensions, setExtensionEnabled, onChanged }: LoomExtensionsSectionProps): JSX.Element {
   const [registered, setRegistered] = useState<readonly LoomExtensionInfo[] | undefined>(undefined)
   const [overrides, setOverrides] = useState<Readonly<Record<string, boolean>>>({})
   const [taskState, setTaskState] = useState<Readonly<Record<string, boolean | null>>>({})
@@ -71,6 +73,7 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
     try {
       const result = await setExtensionEnabled({ extensionId: id, enabled: next })
       if (!result.ok) throw new Error(result.error.message)
+      onChanged?.()
     } catch {
       setOverrides(current => {
         const reverted = { ...current }
@@ -87,6 +90,7 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
     try {
       const result = await setExtensionEnabled({ extensionId: id, enabled: next, ...(taskId === undefined ? {} : { taskId }) })
       if (!result.ok) throw new Error(result.error.message)
+      onChanged?.()
     } catch {
       setTaskState(current => {
         const reverted = { ...current }
@@ -102,6 +106,7 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
   if (registered.length === 0) return <p className={classes.hint}>{t('settings.extensionsEmpty')}</p>
 
   return <div className={classes.panel}>
+    <p className={classes.hint}>{t('settings.extensionsToggleHint')}</p>
     {registered.map((info, index) => {
       const id = String(info.extensionId)
       const open = expanded === id

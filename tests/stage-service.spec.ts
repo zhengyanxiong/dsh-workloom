@@ -167,3 +167,21 @@ it('runs the five additional stage extensions through the gateway', async () => 
     }
   }
 })
+
+it('fails a running stage when its extension is switched off and recovers after re-enable', async () => {
+  const { call, createTask } = await setup()
+  const taskId = await createTask('Toggle stage')
+  await call('setExtensionEnabled', { request: { extensionId: 'requirement', enabled: false } })
+  const failed = await call('snapshot') as {
+    tasks: { id: string; status: string; flowState: { stages: { status: string; failures?: { id: string; message: string }[] }[] } }[]
+  }
+  const task = failed.tasks.find(entry => entry.id === taskId)
+  expect(task?.status).toBe('running')
+  expect(task?.flowState.stages[0]?.status).toBe('failed')
+  expect(task?.flowState.stages[0]?.failures?.[0]).toMatchObject({ id: 'extension_disabled' })
+  await call('setExtensionEnabled', { request: { extensionId: 'requirement', enabled: true } })
+  const retried = await call('stageAction', { request: { taskId, action: 'retry' } }) as {
+    flowState: { stages: { status: string }[] }
+  }
+  expect(retried.flowState.stages[0]?.status).toBe('running')
+})

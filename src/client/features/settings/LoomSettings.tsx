@@ -46,8 +46,21 @@ export interface LoomPreferences {
   readonly collapseSidebar: boolean
   /** Whether the native sidebar collapses while Workloom is the active panel. */
   readonly autoCollapseSidebar: boolean
-  /** Default stage order/gates used when a new dev-flow task is created. */
-  readonly devFlowStages: readonly TaskFlowStageDraft[]
+  /** Per-variant stage order/gates; each dev-flow preset owns its own flow. */
+  readonly devFlowStagesByPreset: Readonly<Record<string, readonly TaskFlowStageDraft[]>>
+  /** Dev-flow preset variant preselected for a new task without a project preset. */
+  readonly devFlowVariant: string
+}
+
+/** The six-stage flow every variant starts from. */
+export const DEFAULT_DEV_FLOW_STAGES: readonly TaskFlowStageDraft[] = DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const }))
+
+/** Preset ids shipped with Workloom; unknown variants use the default stages. */
+export const DEV_FLOW_VARIANT_IDS = ['dev-flow-standard', 'dev-flow-backend', 'dev-flow-frontend'] as const
+
+/** One independent default flow per shipped variant. */
+function defaultStagesByPreset(): Record<string, readonly TaskFlowStageDraft[]> {
+  return Object.fromEntries(DEV_FLOW_VARIANT_IDS.map(presetId => [presetId, DEFAULT_DEV_FLOW_STAGES]))
 }
 
 /** Defaults used when storage is empty or malformed. */
@@ -56,7 +69,8 @@ export const DEFAULT_PREFERENCES: LoomPreferences = {
   fontSize: 14, reducedMotion: false, contextOpen: true, sidebarWidth: 240, asideWidth: 344, previewWidth: 560, // design-allow: preference defaults, not CSS declarations
   bottomHeight: 220, sessionLimit: 5, previewWrap: true, wipLimit: 3, openOnLoad: false,
   collapseSidebar: false, autoCollapseSidebar: true,
-  devFlowStages: DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const })),
+  devFlowStagesByPreset: defaultStagesByPreset(),
+  devFlowVariant: 'dev-flow-standard',
 }
 const STORAGE_KEY = 'loom.preferences'
 
@@ -67,6 +81,29 @@ export const SESSION_LIMITS: readonly number[] = Array.from({ length: 20 }, (_va
 
 /** WIP limits offered by the settings page. */
 export const WIP_LIMITS: readonly number[] = Array.from({ length: 10 }, (_value, index) => index + 1)
+
+/**
+ * Parse one persisted stage list, dropping unusable rows.
+ * @param value - untrusted stored value.
+ * @returns admitted stages, or undefined when the value is not a stage list.
+ */
+function parseFlowStages(value: unknown): readonly TaskFlowStageDraft[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const knownStages = new Set<string>(DEV_FLOW_STAGE_IDS)
+  const seenStages = new Set<string>()
+  const parsed = value.flatMap((item): TaskFlowStageDraft[] => {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return []
+    const entry = item as Record<string, unknown>
+    if (typeof entry.extensionId !== 'string' || !knownStages.has(entry.extensionId)) return []
+    const gate = entry.gate
+    if (gate !== 'auto' && gate !== 'human') return []
+    if (seenStages.has(entry.extensionId)) return []
+    seenStages.add(entry.extensionId)
+    return [{ extensionId: entry.extensionId, gate }]
+  })
+  if (parsed.length === 0 && value.length > 0) return undefined
+  return parsed
+}
 
 /**
  * Read preferences from localStorage without letting malformed values break the workbench.
@@ -94,27 +131,24 @@ export function readPreferences(): LoomPreferences {
       return typeof raw === 'number' && Number.isFinite(raw) ? Math.min(Math.max(Math.round(raw), min), max) : fallback
     }
     const fontSize = FONT_SIZES.find(candidate => candidate === record.fontSize) ?? 14
-    const knownStages = new Set<string>(DEV_FLOW_STAGE_IDS)
-    const seenStages = new Set<string>()
-    const parsedStages: readonly TaskFlowStageDraft[] | undefined = Array.isArray(record.devFlowStages)
-      ? (record.devFlowStages as unknown[]).flatMap((item): TaskFlowStageDraft[] => {
-        if (typeof item !== 'object' || item === null || Array.isArray(item)) return []
-        const entry = item as Record<string, unknown>
-        if (typeof entry.extensionId !== 'string' || !knownStages.has(entry.extensionId)) return []
-        const gate = entry.gate
-        if (gate !== 'auto' && gate !== 'human') return []
-        if (seenStages.has(entry.extensionId)) return []
-        seenStages.add(entry.extensionId)
-        return [{ extensionId: entry.extensionId, gate }]
-      })
-      : undefined
-    const rawStages = record.devFlowStages
-    const devFlowStages = parsedStages !== undefined && (parsedStages.length > 0 || (Array.isArray(rawStages) && rawStages.length === 0))
-      ? parsedStages
-      : DEFAULT_PREFERENCES.devFlowStages
+    const devFlowVariant = typeof record.devFlowVariant === 'string' && /^dev-flow-[a-z0-9-]{1,80}$/u.test(record.devFlowVariant)
+      ? record.devFlowVariant
+      : DEFAULT_PREFERENCES.devFlowVariant
+    const parsedByPreset: Record<string, readonly TaskFlowStageDraft[]> = {}
+    const rawByPreset = record.devFlowStagesByPreset
+    if (typeof rawByPreset === 'object' && rawByPreset !== null && !Array.isArray(rawByPreset)) {
+      for (const [presetId, value] of Object.entries(rawByPreset)) {
+        if (!/^dev-flow-[a-z0-9-]{1,80}$/u.test(presetId)) continue
+        const parsed = parseFlowStages(value)
+        if (parsed !== undefined) parsedByPreset[presetId] = parsed
+      }
+    }
+    const legacyStages = parseFlowStages(record.devFlowStages)
+    if (Object.keys(parsedByPreset).length === 0 && legacyStages !== undefined) parsedByPreset[devFlowVariant] = legacyStages
+    const devFlowStagesByPreset = { ...DEFAULT_PREFERENCES.devFlowStagesByPreset, ...parsedByPreset }
     return {
       view, kanbanMode, boardView, theme, density, fontSize, reducedMotion, contextOpen, previewWrap,
-      openOnLoad, collapseSidebar, autoCollapseSidebar, devFlowStages,
+      openOnLoad, collapseSidebar, autoCollapseSidebar, devFlowStagesByPreset, devFlowVariant,
       sidebarWidth: size('sidebarWidth', DEFAULT_PREFERENCES.sidebarWidth, 200, 420),
       asideWidth: size('asideWidth', DEFAULT_PREFERENCES.asideWidth, 320, 460),
       previewWidth: size('previewWidth', DEFAULT_PREFERENCES.previewWidth, 300, 720),

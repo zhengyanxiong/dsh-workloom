@@ -9,6 +9,9 @@
 import type { StageActionRequest } from '../../api/core-requests.ts'
 import type { TaskRecord } from '../../api/records.ts'
 import type { TaskStatus } from '../../domain/task.ts'
+import type { StagePlaybook } from '../../api/stage-playbook.ts'
+import { formatStagePlaybookPrompt } from '../../shared/stage-playbook.ts'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import {
   approveStage, completeStage, degradeToHuman, failStage, fallbackStage, pauseStage,
   rejectStage, requestReview, resolveGate, resumeStage, retryStage, startFlowState,
@@ -31,6 +34,12 @@ export interface StageMachineStore {
   updateFlow(taskId: string, input: StageMachineFlowUpdate): Promise<TaskRecord>
   extensionChecks(extensionId: FlowExtensionId): Promise<readonly GateCheck[]>
   latestArtifact(taskId: string, stageId: FlowExtensionId): Promise<StageArtifact | undefined>
+  /** Resolve live availability for this task, including task overrides. */
+  isExtensionEnabled(taskId: string, extensionId: FlowExtensionId): Promise<boolean>
+  /** Tasks to inspect when a catalog-wide extension is turned off. */
+  listTasks(): Promise<readonly TaskRecord[]>
+  /** Effective playbook for one stage, when one is maintained. */
+  stagePlaybook?(extensionId: FlowExtensionId): Promise<StagePlaybook | undefined>
 }
 
 /** Delivers a rejection draft into the bound Session, when one is live. */
@@ -64,6 +73,16 @@ function readCheckResult(value: unknown): CheckResult | undefined {
     failures.push(failure)
   }
   return { ok: value.ok, failures }
+}
+
+function disabledFailure(extensionId: FlowExtensionId, detail?: string): StageFailure {
+  return {
+    id: 'extension_disabled',
+    severity: 'error',
+    message: detail === undefined || detail === ''
+      ? `Extension "${String(extensionId)}" is disabled; enable it and retry, or fall back/take over this stage.`
+      : detail,
+  }
 }
 
 function latestSessionId(task: TaskRecord): string | undefined {
@@ -111,11 +130,88 @@ export class StageMachine {
   async start(taskId: string): Promise<TaskRecord | undefined> {
     const task = await this.store.readTask(taskId)
     if (task?.flow === undefined || task.flowState === undefined) return task
-    const flowState = startFlowState(task.flow, task.flowState)
-    if (flowState === task.flowState) return task
-    return this.store.updateFlow(taskId, {
+    const started = startFlowState(task.flow, task.flowState)
+    if (started === task.flowState) return task
+    const flowState = await this.failWhenDisabled(task, started)
+    const updated = await this.store.updateFlow(taskId, {
       flowState, actor: 'agent', audit: 'task.transitioned', detail: 'flow started',
     })
+    await this.followupInstruction(updated)
+    return updated
+  }
+
+  /**
+   * Fail the current running stage when its extension is unavailable.
+   *
+   * @param task - task owning the flow.
+   * @param state - state to inspect; the current stage must be running.
+   * @returns the original state when enabled, or a failed state with the reason.
+   */
+  private async instruction(extensionId: FlowExtensionId): Promise<string | undefined> {
+    const playbook = await this.store.stagePlaybook?.(extensionId)
+    if (playbook === undefined) return undefined
+    return formatStagePlaybookPrompt(playbook, await this.store.extensionChecks(extensionId))
+  }
+
+  /**
+   * Send one stage brief to the task's latest Session.
+   *
+   * @param task - updated task.
+   * @param prefix - optional human-gate transition text.
+   */
+  private async followupInstruction(task: TaskRecord, prefix?: string): Promise<void> {
+    const flow = task.flow
+    const state = task.flowState
+    const sessionId = latestSessionId(task)
+    if (flow === undefined || state === undefined || sessionId === undefined) return
+    if (state.stages[state.current]?.status !== 'running') return
+    const stage = flow.stages[state.current]
+    if (stage === undefined) return
+    const instruction = await this.instruction(stage.extensionId)
+    if (instruction === undefined) return
+    this.followup(sessionId, prefix === undefined ? instruction : `${prefix}\n\n${instruction}`)
+  }
+
+  private async failWhenDisabled(task: TaskRecord, state: TaskFlowState): Promise<TaskFlowState> {
+    const flow = task.flow
+    if (flow === undefined) return state
+    const stage = flow.stages[state.current]
+    if (stage === undefined) return state
+    if (await this.store.isExtensionEnabled(task.id, stage.extensionId)) return state
+    return failStage(flow, state, [disabledFailure(stage.extensionId)], 'machine')
+  }
+
+  /**
+   * Fail running stages that depend on a newly disabled extension.
+   *
+   * @param extensionId - extension whose availability changed.
+   * @param taskId - optional task scope; omitted scans every task.
+   * @param detail - optional Host error detail for the failure message.
+   * @returns the number of stages moved to `failed`.
+   */
+  async onExtensionDisabled(extensionId: string, taskId?: string, detail?: string): Promise<number> {
+    const id = brandString<FlowExtensionId>(extensionId)
+    const tasks = await this.store.listTasks()
+    let changed = 0
+    for (const task of tasks) {
+      if (taskId !== undefined && task.id !== taskId) continue
+      const flow = task.flow
+      const state = task.flowState
+      if (flow === undefined || state === undefined) continue
+      const stage = flow.stages[state.current]
+      const record = state.stages[state.current]
+      if (stage?.extensionId !== id || record?.status !== 'running') continue
+      if (await this.store.isExtensionEnabled(task.id, id)) continue
+      const flowState = failStage(flow, state, [disabledFailure(id, detail)], 'machine')
+      await this.store.updateFlow(task.id, {
+        flowState,
+        actor: 'human',
+        audit: 'task.transitioned',
+        detail: `extension disabled: ${extensionId}`,
+      })
+      changed += 1
+    }
+    return changed
   }
 
   /**
@@ -239,8 +335,9 @@ export class StageMachine {
       case 'request_review':
         return this.onReviewRequested({ taskId: request.taskId, sessionId: latestSessionId(task) ?? '' })
       case 'approve': {
-        const flowState = approveStage(flow, state, 'user')
+        const approved = approveStage(flow, state, 'user')
         const last = index === flow.stages.length - 1
+        const flowState = last ? approved : await this.failWhenDisabled(task, approved)
         const updated = await this.store.updateFlow(request.taskId, {
           flowState,
           targetStatus: last ? 'completed' : 'running',
@@ -252,8 +349,10 @@ export class StageMachine {
         // Session must also receive that instruction or the Agent stays idle.
         const next = flow.stages[flowState.current]
         const sessionId = latestSessionId(updated)
-        if (!last && next !== undefined && sessionId !== undefined) {
-          this.followup(sessionId, approvalText(current.extensionId, next.extensionId))
+        if (!last && next !== undefined && sessionId !== undefined && flowState.stages[flowState.current]?.status === 'running') {
+          const instruction = await this.instruction(next.extensionId)
+          const transition = `阶段「${String(current.extensionId)}」已由人工批准，任务已自动进入下一阶段「${String(next.extensionId)}」。`
+          this.followup(sessionId, instruction === undefined ? approvalText(current.extensionId, next.extensionId) : `${transition}\n\n${instruction}`)
         }
         return updated
       }
@@ -271,26 +370,38 @@ export class StageMachine {
         }
         return updated
       }
-      case 'retry':
-        return this.store.updateFlow(request.taskId, {
-          flowState: retryStage(flow, state, 'user'),
-          actor: 'human', audit: 'task.transitioned', detail: 'stage retried',
+      case 'retry': {
+        const retried = retryStage(flow, state, 'user')
+        const flowState = await this.failWhenDisabled(task, retried)
+        const updated = await this.store.updateFlow(request.taskId, {
+          flowState, actor: 'human', audit: 'task.transitioned', detail: 'stage retried',
         })
-      case 'fallback':
-        return this.store.updateFlow(request.taskId, {
-          flowState: fallbackStage(flow, state, 'user'),
-          actor: 'human', audit: 'task.transitioned', detail: 'stage fell back',
+        await this.followupInstruction(updated)
+        return updated
+      }
+      case 'fallback': {
+        const fallen = fallbackStage(flow, state, 'user')
+        const flowState = await this.failWhenDisabled(task, fallen)
+        const updated = await this.store.updateFlow(request.taskId, {
+          flowState, actor: 'human', audit: 'task.transitioned', detail: 'stage fell back',
         })
+        await this.followupInstruction(updated)
+        return updated
+      }
       case 'takeover':
         return this.store.updateFlow(request.taskId, {
           flowState: pauseStage(flow, state, 'user'),
           actor: 'human', audit: 'task.transitioned', detail: 'stage paused for takeover',
         })
-      case 'resume':
-        return this.store.updateFlow(request.taskId, {
-          flowState: resumeStage(flow, state, 'user'),
-          actor: 'human', audit: 'task.transitioned', detail: 'stage resumed',
+      case 'resume': {
+        const resumed = resumeStage(flow, state, 'user')
+        const flowState = await this.failWhenDisabled(task, resumed)
+        const updated = await this.store.updateFlow(request.taskId, {
+          flowState, actor: 'human', audit: 'task.transitioned', detail: 'stage resumed',
         })
+        await this.followupInstruction(updated)
+        return updated
+      }
     }
   }
 

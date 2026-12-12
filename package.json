@@ -50,7 +50,9 @@
     "bundle": {
       "patch": [
         "./cordis.patch.yml",
-        "./presets/dev-flow-standard.patch.yml"
+        "./presets/dev-flow-standard.patch.yml",
+        "./presets/dev-flow-backend.patch.yml",
+        "./presets/dev-flow-frontend.patch.yml"
       ]
     },
     "client": {

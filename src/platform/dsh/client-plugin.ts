@@ -23,7 +23,7 @@ export function installLoomClient(ctx: ClientContext): void {
   // "without inject" when it is omitted, even though api-remotes mounts it.
   ctx.inject([
     'slots', 'locale', 'sessions', 'workspaces', 'sidebarRight', 'layout',
-    'remote.loom', 'remote.session', 'remote.workspaceFiles', 'remote.agentPresets', 'remote.directoryPicker',
+    'remote.loom', 'remote.loomDevFlow', 'remote.session', 'remote.workspaceFiles', 'remote.agentPresets', 'remote.directoryPicker',
   ], (ui) => {
     ui.effect(() => ui.locale.register(NS, { en, zh }), 'loom: dictionary')
     const t = ui.locale.bind(NS)

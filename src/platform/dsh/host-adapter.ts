@@ -19,7 +19,9 @@ import type {
   UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest, WorkspaceChangesRequest, WorkspaceStatusResult,
   DeleteWorkspaceRequest, WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest,
   LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest, WorkspacePlan, WorkspacePlanRequest,
-  UpdateOuroborosConfigRequest,
+  UpdateOuroborosConfigRequest, DevFlowPersonaResult, DevFlowVariantsView, RollbackDevFlowPersonaRequest,
+  SaveDevFlowPersonaRequest, ResetStagePlaybookRequest, RestoreStagePlaybookRequest, SaveStagePlaybookRequest,
+  StagePlaybookResult, StagePlaybookView,
 } from '../../api/index.ts'
 import type { LoomHostPort, LoomSessionArchiveOutcome } from '../../ports/loom-host.ts'
 import type { LoomJobsFace } from '../../ports/loom-jobs.ts'
@@ -88,6 +90,15 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     setExtensionEnabled: (request: SetExtensionEnabledRequest) => notified(ui.remote.loom.setExtensionEnabled(request)),
     ouroborosConfig: () => ui.remote.loom.ouroborosConfig(),
     updateOuroborosConfig: (request: UpdateOuroborosConfigRequest) => ui.remote.loom.updateOuroborosConfig(request),
+    devFlow: {
+      variants: (): Promise<RemoteResult<DevFlowVariantsView>> => ui.remote.loomDevFlow.variants(),
+      savePersona: (request: SaveDevFlowPersonaRequest): Promise<RemoteResult<DevFlowPersonaResult>> => ui.remote.loomDevFlow.savePersona(request),
+      rollbackPersona: (request: RollbackDevFlowPersonaRequest): Promise<RemoteResult<DevFlowPersonaResult>> => ui.remote.loomDevFlow.rollbackPersona(request),
+      stagePlaybooks: (): Promise<RemoteResult<readonly StagePlaybookView[]>> => ui.remote.loomDevFlow.stagePlaybooks(),
+      saveStagePlaybook: (request: SaveStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>> => ui.remote.loomDevFlow.saveStagePlaybook(request),
+      resetStagePlaybook: (request: ResetStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>> => ui.remote.loomDevFlow.resetStagePlaybook(request),
+      restoreStagePlaybook: (request: RestoreStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>> => ui.remote.loomDevFlow.restoreStagePlaybook(request),
+    },
     transitionTask: (request: TransitionTaskRequest) => notified(ui.remote.loom.transitionTask(request), 'notice.taskMoved'),
     stageAction: (request: StageActionRequest) => notified(ui.remote.loom.stageAction(request), 'notice.taskMoved'),
     workspaceChanges: (request: WorkspaceChangesRequest) => ui.remote.loom.workspaceChanges(request),

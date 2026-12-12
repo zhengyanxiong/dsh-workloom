@@ -8,6 +8,7 @@ import {
   type FlowExtensionId, type TaskFlowConfig,
 } from '../src/domain/flow.ts'
 import type { TaskRecord } from '../src/api/records.ts'
+import { BUILTIN_STAGE_PLAYBOOKS } from '../src/host/extensions/stage-playbook-defaults.ts'
 
 const requirement = brandString<FlowExtensionId>('requirement')
 const design = brandString<FlowExtensionId>('design')
@@ -53,7 +54,12 @@ describe('stage runtime follow-up', () => {
         return task
       },
     } as unknown as Catalog
-    const host = { listExtensions: () => [] } as unknown as LoomExtensionHost
+    const host = {
+      listExtensions: () => [
+        { extensionId: requirement, defaultEnabled: true },
+        { extensionId: design, defaultEnabled: true },
+      ],
+    } as unknown as LoomExtensionHost
     const promptSession = vi.fn().mockResolvedValue(undefined)
     const runtime = new StageRuntime({
       catalog: async () => catalog,
@@ -67,5 +73,35 @@ describe('stage runtime follow-up', () => {
     await vi.waitFor(() => {
       expect(promptSession).toHaveBeenCalledWith('session-1', expect.stringContaining('design'))
     })
+  })
+
+  it('sends the current stage playbook when a Session joins a running stage', async () => {
+    let task: TaskRecord = { ...reviewedTask(), flowState: startFlowState(flow, initialFlowState(flow)) }
+    const catalog = {
+      snapshot: () => ({ tasks: [task] }),
+      applyStageState: async (_taskId: string, input: { flowState: TaskRecord['flowState'] }) => {
+        task = { ...task, flowState: input.flowState }
+        return task
+      },
+    } as unknown as Catalog
+    const host = {
+      listExtensions: () => [
+        { extensionId: requirement, defaultEnabled: true, gateChecks: [{ id: 'verifiable', label: '需求可验证' }] },
+        { extensionId: design, defaultEnabled: true, gateChecks: [] },
+      ],
+    } as unknown as LoomExtensionHost
+    const promptSession = vi.fn().mockResolvedValue(undefined)
+    const runtime = new StageRuntime({
+      catalog: async () => catalog,
+      extensionHost: host,
+      getAgent: () => undefined,
+      refresh: () => undefined,
+      artifactsDir: '/tmp/loom-test-artifacts',
+      promptSession,
+      stagePlaybook: async extensionId => extensionId === 'requirement' ? BUILTIN_STAGE_PLAYBOOKS.requirement?.playbook : undefined,
+    })
+    await runtime.onSessionAttached(String(taskId), 'session-1')
+    expect(promptSession).toHaveBeenCalledWith('session-1', expect.stringContaining('当前阶段：requirement'))
+    expect(promptSession).toHaveBeenCalledWith('session-1', expect.stringContaining('## 验收标准'))
   })
 })

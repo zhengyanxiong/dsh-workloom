@@ -633,3 +633,90 @@ it('lists why an existing workspace cannot be reused yet', async () => {
   await click(en['form.next'])
   expect(container.textContent).toContain(en['version.workspaceReuseUnavailable'])
 })
+
+it('preselects the Loom default dev-flow variant and enables its six-stage flow', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const project: ProjectRecord = {
+    id: brandString<ProjectRecord['id']>('p-default'),
+    config: { name: 'Shop', sources: [{ id: brandString<'loom.source'>('web'), repo: '/repo/shop', path: 'shop' }], modules: [] },
+  }
+  const version: VersionRecord = { id: brandString<VersionRecord['id']>('v-default'), projectId: project.id, name: 'v1', sources: [] }
+  const task: TaskRecord = { id: brandString<TaskRecord['id']>('t-default'), projectId: project.id, versionId: version.id, title: 'Ship', status: 'pending' }
+  let created: { agentPreset?: string; flow?: { stages: unknown[] } } | undefined
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root?.render(createElement(TaskForm, {
+      t, open: true, project, version,
+      agentPresets: [
+        { id: 'dev-flow-standard', isDefault: false, name: 'Standard' },
+        { id: 'dev-flow-backend', isDefault: false, name: 'Backend' },
+      ],
+      defaultAgentPreset: 'dev-flow-backend',
+      create: async request => { created = request; return { ok: true, value: task } },
+      onCreated: () => undefined,
+    }))
+  })
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  const input = container.querySelector<HTMLInputElement>(`input[aria-label="${en['task.name']}"]`)
+  await act(async () => {
+    setter?.call(input, 'Ship backend')
+    input?.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const click = async (label: string) => {
+    const target = [...(container?.querySelectorAll('button') ?? [])].find(button => button.textContent === label)
+    expect(target).toBeDefined()
+    await act(async () => { target?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
+  }
+  await click(en['form.next'])
+  await click(en['form.next'])
+  await click(en['form.create'])
+  expect(created?.agentPreset).toBe('dev-flow-backend')
+  expect(created?.flow?.stages).toHaveLength(6)
+})
+
+it('uses the per-variant flow bound to the default preset', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const project: ProjectRecord = {
+    id: brandString<ProjectRecord['id']>('p-variant-flow'),
+    config: { name: 'Shop', sources: [{ id: brandString<'loom.source'>('web'), repo: '/repo/shop', path: 'shop' }], modules: [] },
+  }
+  const version: VersionRecord = { id: brandString<VersionRecord['id']>('v-variant-flow'), projectId: project.id, name: 'v1', sources: [] }
+  const task: TaskRecord = { id: brandString<TaskRecord['id']>('t-variant-flow'), projectId: project.id, versionId: version.id, title: 'Ship', status: 'pending' }
+  let created: { flow?: { stages: { extensionId: string }[] } } | undefined
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root?.render(createElement(TaskForm, {
+      t, open: true, project, version,
+      agentPresets: [
+        { id: 'dev-flow-standard', isDefault: false, name: 'Standard' },
+        { id: 'dev-flow-backend', isDefault: false, name: 'Backend' },
+      ],
+      defaultAgentPreset: 'dev-flow-backend',
+      devFlowStagesByPreset: {
+        'dev-flow-standard': DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const })),
+        'dev-flow-backend': [{ extensionId: 'requirement', gate: 'human' }, { extensionId: 'design', gate: 'auto' }],
+      },
+      create: async request => { created = request; return { ok: true, value: task } },
+      onCreated: () => undefined,
+    }))
+  })
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  const input = container.querySelector<HTMLInputElement>(`input[aria-label="${en['task.name']}"]`)
+  await act(async () => {
+    setter?.call(input, 'Ship backend flow')
+    input?.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const click = async (label: string) => {
+    const target = [...(container?.querySelectorAll('button') ?? [])].find(button => button.textContent === label)
+    expect(target).toBeDefined()
+    await act(async () => { target?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
+  }
+  await click(en['form.next'])
+  await click(en['form.next'])
+  await click(en['form.create'])
+  expect(created?.flow?.stages.map(stage => stage.extensionId)).toEqual(['requirement', 'design'])
+})

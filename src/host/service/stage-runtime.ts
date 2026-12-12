@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import type { StageActionRequest } from '../../api/core-requests.ts'
 import type { TaskRecord } from '../../api/records.ts'
+import type { StagePlaybook } from '../../api/stage-playbook.ts'
 import type {
   LoomArtifactAccess,
   LoomExtensionCaller,
@@ -19,6 +20,7 @@ import type {
 } from '../../api/extensions.ts'
 import type { Catalog } from '../catalog.ts'
 import type { LoomAgent } from '../events.ts'
+import { formatStagePlaybookPrompt } from '../../shared/stage-playbook.ts'
 import { createStageArtifactAccess } from './stage-artifacts.ts'
 import { StageMachine } from './stage-machine.ts'
 import type { SessionPrompter } from './session-prompt.ts'
@@ -33,6 +35,8 @@ export interface StageRuntimeDeps {
   readonly artifactsDir: string
   /** Native controller prompt, which resumes an idle persisted Session. */
   readonly promptSession?: SessionPrompter | undefined
+  /** Effective stage playbook used for stage instructions. */
+  readonly stagePlaybook?: ((extensionId: string) => Promise<StagePlaybook | undefined>) | undefined
   /** Host log sink for a follow-up that could not be delivered. */
   readonly warn?: ((message: string) => void) | undefined
 }
@@ -56,6 +60,17 @@ export class StageRuntime {
         const task = (await this.deps.catalog()).snapshot().tasks.find(candidate => candidate.id === taskId)
         return task?.artifacts?.filter(artifact => artifact.stageId === stageId).at(-1)
       },
+      isExtensionEnabled: async (taskId, extensionId) => {
+        const snapshot = (await this.deps.catalog()).snapshot()
+        const id = String(extensionId)
+        const task = snapshot.tasks.find(candidate => candidate.id === taskId)
+        const explicit = task?.extensions?.[id]?.enabled ?? snapshot.extensions?.[id]?.enabled
+        if (explicit !== undefined) return explicit
+        return this.deps.extensionHost.listExtensions()
+          .find(info => String(info.extensionId) === id)?.defaultEnabled ?? false
+      },
+      listTasks: async () => (await this.deps.catalog()).snapshot().tasks,
+      stagePlaybook: async extensionId => this.deps.stagePlaybook?.(String(extensionId)),
     }, (sessionId, text) => { this.followup(sessionId, text) })
   }
 
@@ -157,6 +172,42 @@ export class StageRuntime {
       extensionId: brandString<LoomExtensionId>(extensionId),
       message,
     })
+  }
+
+  /**
+   * Fail running stages that depend on a newly disabled extension.
+   *
+   * @param extensionId - extension whose availability changed.
+   * @param taskId - optional task scope; omitted scans every task.
+   * @param detail - optional Host error detail.
+   * @returns the number of failed stages.
+   */
+  async onExtensionDisabled(extensionId: string, taskId?: string, detail?: string): Promise<number> {
+    return this.machine.onExtensionDisabled(extensionId, taskId, detail)
+  }
+
+  /**
+   * Send the current stage's playbook when a Session joins a running stage.
+   *
+   * A task attempt starts before its Session exists, so this is the first point
+   * where the Agent can receive the maintained stage brief.
+   *
+   * @param taskId - task whose running stage should be described.
+   * @param sessionId - Session that just joined the task.
+   */
+  async onSessionAttached(taskId: string, sessionId: string): Promise<void> {
+    const task = (await this.deps.catalog()).snapshot().tasks.find(candidate => candidate.id === taskId)
+    const flow = task?.flow
+    const state = task?.flowState
+    if (flow === undefined || state === undefined) return
+    const stage = flow.stages[state.current]
+    const record = state.stages[state.current]
+    if (stage === undefined || record?.status !== 'running') return
+    const playbook = await this.deps.stagePlaybook?.(stage.extensionId)
+    if (playbook === undefined) return
+    const checks = this.deps.extensionHost.listExtensions()
+      .find(info => String(info.extensionId) === stage.extensionId)?.gateChecks ?? []
+    this.followup(sessionId, formatStagePlaybookPrompt(playbook, checks))
   }
 
   /**

@@ -7,6 +7,7 @@ import {
 } from '../src/domain/flow.ts'
 import type { TaskRecord } from '../src/api/records.ts'
 import type { Lock } from '../src/domain/task.ts'
+import { BUILTIN_STAGE_PLAYBOOKS } from '../src/host/extensions/stage-playbook-defaults.ts'
 
 const requirement = brandString<FlowExtensionId>('requirement')
 const taskId = brandString<TaskRecord['id']>('task-1')
@@ -69,6 +70,8 @@ function fakeStore(flow: TaskFlowConfig, checks: readonly { id: string; label: s
     },
     extensionChecks: async () => checks,
     latestArtifact: async () => artifact,
+    isExtensionEnabled: async () => true,
+    listTasks: async () => [task],
   }
   return store
 }
@@ -191,4 +194,93 @@ describe('stage machine', () => {
     const resumed = await machine.action({ taskId, action: 'resume' })
     expect(resumed.flowState?.stages[0]?.status).toBe('running')
   })
+})
+
+describe('stage machine extension availability', () => {
+  it('fails the first stage when its extension is disabled before start', async () => {
+    const base = makeTask(humanFlow)
+    let task: TaskRecord = { ...base, flowState: initialFlowState(humanFlow) }
+    const store: StageMachineStore = {
+      readTask: async () => task,
+      updateFlow: async (_taskId, input) => { task = { ...task, flowState: input.flowState }; return task },
+      extensionChecks: async () => stageChecks,
+      latestArtifact: async () => artifact,
+      isExtensionEnabled: async () => false,
+      listTasks: async () => [task],
+    }
+    const machine = new StageMachine(store, vi.fn())
+    const started = await machine.start(taskId)
+    expect(started?.flowState?.stages[0]?.status).toBe('failed')
+    expect(started?.flowState?.stages[0]?.failures?.[0]).toMatchObject({ id: 'extension_disabled', severity: 'error' })
+  })
+
+  it('fails the next stage when approval enters a disabled extension', async () => {
+    const design = brandString<FlowExtensionId>('design')
+    const twoStageFlow: TaskFlowConfig = {
+      presetId: 'dev-flow-standard',
+      stages: [
+        { extensionId: requirement, gate: { kind: 'human' } },
+        { extensionId: design, gate: { kind: 'human' } },
+      ],
+    }
+    const store = fakeStore(twoStageFlow, stageChecks)
+    store.isExtensionEnabled = async (_taskId, extensionId) => extensionId !== design
+    const followup = vi.fn()
+    const machine = new StageMachine(store, followup)
+    await machine.onReviewRequested({ taskId, sessionId: 'session-1' })
+    const approved = await machine.action({ taskId, action: 'approve' })
+    expect(approved.status).toBe('running')
+    expect(approved.flowState?.current).toBe(1)
+    expect(approved.flowState?.stages[1]?.status).toBe('failed')
+    expect(approved.flowState?.stages[1]?.failures?.[0]?.id).toBe('extension_disabled')
+    expect(followup).not.toHaveBeenCalled()
+  })
+
+  it('fails a running current stage when the catalog disables its extension', async () => {
+    const store = fakeStore(humanFlow, stageChecks)
+    store.isExtensionEnabled = async () => false
+    const machine = new StageMachine(store, vi.fn())
+    const changed = await machine.onExtensionDisabled('requirement')
+    expect(changed).toBe(1)
+    expect(store.current().flowState?.stages[0]?.status).toBe('failed')
+  })
+
+  it('leaves an awaiting-review stage untouched when availability changes', async () => {
+    const store = fakeStore(humanFlow, stageChecks)
+    const machine = new StageMachine(store, vi.fn())
+    await machine.onReviewRequested({ taskId, sessionId: 'session-1' })
+    store.isExtensionEnabled = async () => false
+    const changed = await machine.onExtensionDisabled('requirement')
+    expect(changed).toBe(0)
+    expect(store.current().flowState?.stages[0]?.status).toBe('awaiting_review')
+  })
+
+  it('fails immediately when retrying a disabled stage', async () => {
+    const store = fakeStore(humanFlow, stageChecks)
+    store.isExtensionEnabled = async () => false
+    const machine = new StageMachine(store, vi.fn())
+    await machine.onExtensionDisabled('requirement')
+    const retried = await machine.action({ taskId, action: 'retry' })
+    expect(retried.flowState?.stages[0]?.status).toBe('failed')
+    expect(retried.flowState?.stages[0]?.failures?.[0]?.id).toBe('extension_disabled')
+  })
+})
+
+it('sends the next stage playbook after approval', async () => {
+  const design = brandString<FlowExtensionId>('design')
+  const twoStageFlow: TaskFlowConfig = {
+    presetId: 'dev-flow-standard',
+    stages: [
+      { extensionId: requirement, gate: { kind: 'human' } },
+      { extensionId: design, gate: { kind: 'human' } },
+    ],
+  }
+  const store = fakeStore(twoStageFlow, stageChecks)
+  store.stagePlaybook = async () => BUILTIN_STAGE_PLAYBOOKS.design?.playbook
+  const followup = vi.fn()
+  const machine = new StageMachine(store, followup)
+  await machine.onReviewRequested({ taskId, sessionId: 'session-1' })
+  await machine.action({ taskId, action: 'approve' })
+  expect(followup).toHaveBeenCalledWith('session-1', expect.stringContaining('当前阶段：design'))
+  expect(followup).toHaveBeenCalledWith('session-1', expect.stringContaining('## 决策'))
 })

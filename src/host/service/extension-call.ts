@@ -58,6 +58,17 @@ export async function callExtensionWithStages(input: ExtensionCallInput): Promis
       input.warn(`loom: ${input.request.extensionId}.${input.request.method} refused for session ${input.request.sessionId}`)
       throw serviceError('extension_binding_required')
     }
+    if (error instanceof ExtensionHostError && error.code === 'extension_disabled') {
+      try {
+        await input.stage.onExtensionDisabled(
+          input.request.extensionId,
+          input.request.taskId,
+          error.message,
+        )
+      } catch (stageError) {
+        input.warn(`loom: disabled-extension observation failed: ${String(stageError)}`)
+      }
+    }
     if (input.request.method.endsWith('.check')) {
       try {
         await input.stage.onCheckFailure(

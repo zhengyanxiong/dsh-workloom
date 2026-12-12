@@ -1,5 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences } from '../../../src/client/features/settings/LoomSettings.tsx'
+import type { LoomDevFlowPort } from '../../../src/ports/loom-host.ts'
+
+const devFlow: LoomDevFlowPort = {
+  variants: async () => ({ ok: true, value: { variants: [], writable: true } }),
+  savePersona: async () => ({ ok: false, error: { code: 'unused', message: 'unused' } }),
+  rollbackPersona: async () => ({ ok: false, error: { code: 'unused', message: 'unused' } }),
+}
 
 const storage = new Map<string, string>()
 afterEach(() => { vi.unstubAllGlobals(); storage.clear() })
@@ -40,6 +47,7 @@ it('accepts and exposes the 16px text size', async () => {
     onChange: () => {},
     onUnpin: () => {},
     onBack: () => {},
+    devFlow,
   }))
   expect(html).toContain('>16</button>')
   expect(html).toContain('loom-settings-devflow')
@@ -59,6 +67,7 @@ it('shows the plugin version and an update check in the About section', async ()
     onChange: () => {},
     onUnpin: () => {},
     onBack: () => {},
+    devFlow,
   }))
   expect(html).toContain('loom-settings-about')
   expect(html).toContain(en['settings.about'].replace('&', '&amp;'))
@@ -76,15 +85,35 @@ it('clamps the stored left-sidebar width', () => {
   expect(readPreferences().sidebarWidth).toBe(DEFAULT_PREFERENCES.sidebarWidth)
 })
 
-it('round-trips a custom default dev-flow order and gate', () => {
-  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ devFlowStages: [{ extensionId: 'design', gate: 'auto' }, { extensionId: 'requirement', gate: 'human' }] }), setItem: () => {} })
-  expect(readPreferences().devFlowStages).toEqual([
+it('round-trips a per-variant dev-flow order and gate', () => {
+  vi.stubGlobal('localStorage', {
+    getItem: () => JSON.stringify({ devFlowStagesByPreset: { 'dev-flow-backend': [{ extensionId: 'design', gate: 'auto' }, { extensionId: 'requirement', gate: 'human' }] } }),
+    setItem: () => {},
+  })
+  expect(readPreferences().devFlowStagesByPreset['dev-flow-backend']).toEqual([
     { extensionId: 'design', gate: 'auto' },
     { extensionId: 'requirement', gate: 'human' },
   ])
+  expect(readPreferences().devFlowStagesByPreset['dev-flow-standard']).toEqual(DEFAULT_PREFERENCES.devFlowStagesByPreset['dev-flow-standard'])
 })
 
-it('falls back to the built-in six stages for unknown default stages', () => {
-  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ devFlowStages: [{ extensionId: 'unknown', gate: 'auto' }] }), setItem: () => {} })
-  expect(readPreferences().devFlowStages).toEqual(DEFAULT_PREFERENCES.devFlowStages)
+it('falls back to the built-in six stages for an unusable per-variant flow', () => {
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ devFlowStagesByPreset: { 'dev-flow-backend': [{ extensionId: 'unknown', gate: 'auto' }] } }), setItem: () => {} })
+  expect(readPreferences().devFlowStagesByPreset['dev-flow-backend']).toEqual(DEFAULT_PREFERENCES.devFlowStagesByPreset['dev-flow-backend'])
+})
+
+it('migrates the legacy global flow to the selected default variant', () => {
+  vi.stubGlobal('localStorage', {
+    getItem: () => JSON.stringify({ devFlowVariant: 'dev-flow-frontend', devFlowStages: [{ extensionId: 'design', gate: 'auto' }] }),
+    setItem: () => {},
+  })
+  expect(readPreferences().devFlowStagesByPreset['dev-flow-frontend']).toEqual([{ extensionId: 'design', gate: 'auto' }])
+  expect(readPreferences().devFlowStagesByPreset['dev-flow-standard']).toEqual(DEFAULT_PREFERENCES.devFlowStagesByPreset['dev-flow-standard'])
+})
+
+it('round-trips the default dev-flow variant and rejects malformed ids', () => {
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ devFlowVariant: 'dev-flow-frontend' }), setItem: () => {} })
+  expect(readPreferences().devFlowVariant).toBe('dev-flow-frontend')
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ devFlowVariant: 'not-a-dev-flow' }), setItem: () => {} })
+  expect(readPreferences().devFlowVariant).toBe(DEFAULT_PREFERENCES.devFlowVariant)
 })
