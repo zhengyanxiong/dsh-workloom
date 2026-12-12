@@ -60,10 +60,12 @@ describe('dev profile settings UI', () => {
       devFlow: port,
       projects: [project],
       profiles: [],
+      disabledExtensions: new Set(['test']),
     }))
     expect(html).toContain('Shop')
     expect(html).toContain(en['settings.profileRefs'])
     expect(html).toContain(en['settings.profileBindingSave'])
+    expect(html).toContain(en['settings.profileExtensionBlockedHint'].replace('{names}', 'Test'))
   })
 
   it('renders the profile library shell', () => {
@@ -71,6 +73,8 @@ describe('dev profile settings UI', () => {
       t,
       devFlow: port,
       projects: [project],
+      extensionCatalog: {},
+      listExtensions: async () => ({ ok: true, value: [] }),
     }))
     expect(html).toContain(en['settings.devProfiles'])
     expect(html).toContain(en['settings.profileLibrary'])

@@ -27,6 +27,8 @@ export interface LoomDevProfileBindingProps {
   readonly devFlow: LoomDevFlowPort
   readonly projects: readonly ProjectRecord[]
   readonly profiles: readonly DevProfileSummary[]
+  /** Stage extension ids the Host currently cannot run. */
+  readonly disabledExtensions: ReadonlySet<string>
 }
 
 function conflictKey(stageId: string, ruleKind: string, ruleId?: string): string {
@@ -39,7 +41,7 @@ function conflictKey(stageId: string, ruleKind: string, ruleId?: string): string
  * @param props - translator, Host port, projects and the profile library.
  * @returns the binding page.
  */
-export function LoomDevProfileBinding({ t, devFlow, projects, profiles }: LoomDevProfileBindingProps): ReactNode {
+export function LoomDevProfileBinding({ t, devFlow, projects, profiles, disabledExtensions }: LoomDevProfileBindingProps): ReactNode {
   const [projectId, setProjectId] = useState<string>(projects[0]?.id ?? '')
   const [view, setView] = useState<ProjectDevBindingView>()
   const [refs, setRefs] = useState<readonly DevProfileRef[]>([])
@@ -124,8 +126,12 @@ export function LoomDevProfileBinding({ t, devFlow, projects, profiles }: LoomDe
   }
 
   if (projects.length === 0) return <p className={classes.hint}>{t('settings.profileNoProjects')}</p>
+  const blockedStages = STAGE_IDS.filter(stageId => disabledExtensions.has(stageId))
 
   return <div className={classes.devFlowDetailMain}>
+    {blockedStages.length > 0 && <p className={classes.notice} data-tone="warning">
+      {t('settings.profileExtensionBlockedHint').replace('{names}', blockedStages.map(stageId => t(stageLabelKey(stageId))).join(', '))}
+    </p>}
     <section className={classes.devFlowCard}>
       <div className={classes.devFlowCardHead}>
         <h4 className={classes.devFlowCardTitle}>{t('settings.profileProjectPick')}</h4>
@@ -241,9 +247,11 @@ export function LoomDevProfileBinding({ t, devFlow, projects, profiles }: LoomDe
         {STAGE_IDS.map(stageId => {
           const policy = view?.resolved.stages[stageId]
           if (policy === undefined) return null
+          const blocked = disabledExtensions.has(stageId)
           return <li key={stageId} className={classes.stagePlaybookCheck}>
             <span>{t(stageLabelKey(stageId))}</span>
             <span className={classes.devFlowHistoryRevision}>{policy.playbook.outputs.length} · {policy.checks.length}</span>
+            {blocked && <Tag tone="warning">{t('settings.profileStageDisabled')}</Tag>}
           </li>
         })}
       </ol>

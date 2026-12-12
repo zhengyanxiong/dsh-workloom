@@ -267,7 +267,13 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
         </section>
         <section id="loom-settings-devprofiles" className={classes.section} aria-label={t('settings.devProfiles')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.devProfiles')}</h2><span className={classes.sectionHint}>{t('settings.devProfilesHint')}</span></div>
-          <LoomDevProfilesSection t={t} devFlow={devFlow} projects={projects} />
+          <LoomDevProfilesSection
+            t={t}
+            devFlow={devFlow}
+            projects={projects}
+            extensionCatalog={extensionCatalog}
+            listExtensions={listExtensions}
+          />
         </section>
         <section id="loom-settings-extensions" className={classes.section} aria-label={t('settings.extensions')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.extensions')}</h2><span className={classes.sectionHint}>{t('settings.extensionsHint')}</span></div>

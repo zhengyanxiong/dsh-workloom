@@ -10,6 +10,7 @@ import type { TaskFlowStageDraft } from '../devflow/index.ts'
 import type { LoomDevFlowPort } from '../../../ports/loom-host.ts'
 import { DEFAULT_DEV_FLOW_STAGES, type LoomPreferences } from './LoomSettings.tsx'
 import { LoomDevFlowVariantList } from './LoomDevFlowVariantList.tsx'
+import { disabledExtensionIds } from './extension-availability.ts'
 import { LoomDevFlowVariantDetail } from './LoomDevFlowVariantDetail.tsx'
 import type { LoomKey } from '../../shared/locales.ts'
 import classes from './LoomSettingsPage.module.css'
@@ -82,26 +83,11 @@ export function LoomDevFlowSection({ t, preferences, onChange, devFlow, extensio
 
   useEffect(() => {
     let live = true
-    void listExtensions().then(result => {
-      if (!live) return
-      const disabled = new Set<string>()
-      const registered = new Set<string>()
-      if (result.ok) {
-        for (const info of result.value) {
-          const id = String(info.extensionId)
-          registered.add(id)
-          const override = extensionCatalog?.[id]?.enabled
-          if ((override ?? info.defaultEnabled) === false) disabled.add(id)
-        }
-      }
-      for (const [id, config] of Object.entries(extensionCatalog ?? {})) {
-        if (config.enabled === false) disabled.add(id)
-      }
-      for (const stages of Object.values(preferences.devFlowStagesByPreset)) {
-        for (const stage of stages) if (!registered.has(stage.extensionId)) disabled.add(stage.extensionId)
-      }
-      setDisabledExtensions(disabled)
-    }).catch(() => undefined)
+    const referenced = Object.values(preferences.devFlowStagesByPreset)
+      .flatMap(stages => stages.map(stage => stage.extensionId))
+    void disabledExtensionIds({ listExtensions, catalog: extensionCatalog, referenced }).then(disabled => {
+      if (live) setDisabledExtensions(disabled)
+    })
     return () => { live = false }
   }, [extensionCatalog, listExtensions, preferences.devFlowStagesByPreset])
 

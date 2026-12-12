@@ -5,13 +5,17 @@
  * profiles into one effective stage policy.
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import type { DevProfile, DevProfileSummary, ProjectRecord } from 'dsh-workloom/types'
+import type {
+  DevProfile, DevProfileSummary, LoomExtensionInfo, LoomExtensionTaskConfig, ProjectRecord,
+} from 'dsh-workloom/types'
+import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { Button, Tag } from '../../ui/primitives.ts'
 import type { LoomDevFlowPort } from '../../../ports/loom-host.ts'
 import { formatTimestamp } from '../../shared/format.ts'
 import type { LoomKey } from '../../shared/locales.ts'
 import { LoomDevProfileEditor } from './LoomDevProfileEditor.tsx'
 import { LoomDevProfileBinding } from './LoomDevProfileBinding.tsx'
+import { disabledExtensionIds } from './extension-availability.ts'
 import classes from './LoomSettingsPage.module.css'
 
 type Translate = (key: LoomKey, params?: Readonly<Record<string, string>>) => string
@@ -21,6 +25,8 @@ export interface LoomDevProfilesSectionProps {
   readonly t: Translate
   readonly devFlow: LoomDevFlowPort
   readonly projects: readonly ProjectRecord[]
+  readonly extensionCatalog: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
+  readonly listExtensions: () => Promise<RemoteResult<readonly LoomExtensionInfo[]>>
 }
 
 type Page =
@@ -41,12 +47,13 @@ function scopeLabel(t: Translate, scope: DevProfileSummary['scope']): string {
  * @param props - translator, Host port and the projects a binding may target.
  * @returns the development-profile section.
  */
-export function LoomDevProfilesSection({ t, devFlow, projects }: LoomDevProfilesSectionProps): ReactNode {
+export function LoomDevProfilesSection({ t, devFlow, projects, extensionCatalog, listExtensions }: LoomDevProfilesSectionProps): ReactNode {
   const [tab, setTab] = useState<Tab>('library')
   const [page, setPage] = useState<Page>({ kind: 'list' })
   const [rows, setRows] = useState<readonly DevProfileSummary[]>()
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState<string>()
+  const [disabledExtensions, setDisabledExtensions] = useState<ReadonlySet<string>>(new Set())
 
   async function reload(): Promise<void> {
     setLoading(true)
@@ -64,6 +71,15 @@ export function LoomDevProfilesSection({ t, devFlow, projects }: LoomDevProfiles
 
   useEffect(() => { void reload() }, [])
 
+  useEffect(() => {
+    let live = true
+    const referenced = (rows ?? []).flatMap(row => row.stageIds)
+    void disabledExtensionIds({ listExtensions, catalog: extensionCatalog, referenced }).then(disabled => {
+      if (live) setDisabledExtensions(disabled)
+    })
+    return () => { live = false }
+  }, [rows, extensionCatalog, listExtensions])
+
   if (page.kind === 'editor') {
     return <div className={classes.panel}>
       <LoomDevProfileEditor
@@ -71,6 +87,7 @@ export function LoomDevProfilesSection({ t, devFlow, projects }: LoomDevProfiles
         devFlow={devFlow}
         {...(page.profileId === undefined ? {} : { profileId: page.profileId })}
         {...(page.copyFrom === undefined ? {} : { copyFrom: page.copyFrom })}
+        disabledExtensions={disabledExtensions}
         onBack={() => setPage({ kind: 'list' })}
         onSaved={() => { void reload() }}
       />
@@ -99,13 +116,16 @@ export function LoomDevProfilesSection({ t, devFlow, projects }: LoomDevProfiles
           : (rows?.length ?? 0) === 0
             ? <p className={classes.hint}>{t('settings.profileEmpty')}</p>
             : <div className={classes.devFlowVariants} role="list">
-              {rows?.map(row => <article key={row.id} className={classes.devFlowVariant} role="listitem">
+              {rows?.map(row => {
+                const blocked = row.stageIds.filter(stageId => disabledExtensions.has(stageId))
+                return <article key={row.id} className={classes.devFlowVariant} role="listitem">
                 <button type="button" className={classes.devFlowVariantMain} onClick={() => setPage({ kind: 'editor', profileId: row.id })}>
                   <span className={classes.devFlowVariantText}>
                     <span className={classes.devFlowVariantHead}>
                       <span className={classes.devFlowVariantName}>{row.name}</span>
                       <Tag tone="quiet">{scopeLabel(t, row.scope)}</Tag>
                       {!row.editable && <Tag tone="quiet">{t('settings.profileReadonly')}</Tag>}
+                      {blocked.length > 0 && <Tag tone="warning">{t('settings.profileExtensionBlockedCount').replace('{count}', String(blocked.length))}</Tag>}
                     </span>
                     <span className={classes.devFlowVariantId}>{row.id}</span>
                     <span className={classes.devFlowVariantDescription}>{row.description}</span>
@@ -126,9 +146,15 @@ export function LoomDevProfilesSection({ t, devFlow, projects }: LoomDevProfiles
                     })()
                   }}>{t('settings.profileCopy')}</button>
                 </div>
-              </article>)}
-            </div>
-        : <LoomDevProfileBinding t={t} devFlow={devFlow} projects={projects} profiles={rows ?? []} />}
+              </article>
+              })}</div>
+        : <LoomDevProfileBinding
+          t={t}
+          devFlow={devFlow}
+          projects={projects}
+          profiles={rows ?? []}
+          disabledExtensions={disabledExtensions}
+        />}
     </div>
   </div>
 }

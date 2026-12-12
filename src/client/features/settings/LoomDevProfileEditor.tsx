@@ -30,6 +30,8 @@ export interface LoomDevProfileEditorProps {
   readonly profileId?: string | undefined
   /** Source profile when copying an existing one into a new profile. */
   readonly copyFrom?: DevProfile | undefined
+  /** Stage extension ids the Host currently cannot run. */
+  readonly disabledExtensions: ReadonlySet<string>
   readonly onBack: () => void
   readonly onSaved?: (() => void) | undefined
 }
@@ -45,7 +47,7 @@ interface Message {
  * @param props - translator, Host port, optional profile and back action.
  * @returns the editor page.
  */
-export function LoomDevProfileEditor({ t, devFlow, profileId, copyFrom, onBack, onSaved }: LoomDevProfileEditorProps): ReactNode {
+export function LoomDevProfileEditor({ t, devFlow, profileId, copyFrom, disabledExtensions, onBack, onSaved }: LoomDevProfileEditorProps): ReactNode {
   const [view, setView] = useState<DevProfileView>()
   const [name, setName] = useState(copyFrom?.name ?? '')
   const [description, setDescription] = useState(copyFrom?.description ?? '')
@@ -192,15 +194,26 @@ export function LoomDevProfileEditor({ t, devFlow, profileId, copyFrom, onBack, 
           </label>
         </section>
         <div className={classes.devFlowTabs} role="tablist" aria-label={t('settings.devFlowStagesAndGates')}>
-          {STAGE_IDS.map(id => <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={id === stageId}
-            className={`${classes.devFlowTab} ${id === stageId ? classes.devFlowTabActive : ''}`}
-            onClick={() => setStageId(id)}
-          >{t(stageLabelKey(id))}</button>)}
+          {STAGE_IDS.map(id => {
+            const blocked = disabledExtensions.has(id)
+            const label = t(stageLabelKey(id))
+            return <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={id === stageId}
+              aria-label={blocked ? `${label} · ${t('settings.profileStageDisabled')}` : label}
+              className={`${classes.devFlowTab} ${id === stageId ? classes.devFlowTabActive : ''}`}
+              onClick={() => setStageId(id)}
+            >
+              {label}
+              {blocked && <span aria-hidden className={classes.devFlowTabAlert} />}
+            </button>
+          })}
         </div>
+        {disabledExtensions.has(stageId) && <p className={classes.notice} data-tone="warning">
+          {t('settings.profileExtensionBlockedHint').replace('{names}', t(stageLabelKey(stageId)))}
+        </p>}
         {current === undefined
           ? <p className={classes.hint}>{t('settings.profileEmpty')}</p>
           : <LoomDevProfileStageForm

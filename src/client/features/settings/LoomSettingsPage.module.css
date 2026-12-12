@@ -1047,3 +1047,13 @@
 .devFlowLink {
   white-space: nowrap;
 }
+
+.devFlowTabAlert {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: var(--space-1);
+  border-radius: 50%;
+  background: var(--color-warning);
+  vertical-align: middle;
+}
