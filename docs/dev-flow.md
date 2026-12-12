@@ -222,6 +222,13 @@ unreachable/unconfigured Ouroboros is reported, with infrastructure failures
 degrading to human review. Projects that do not opt in keep the text-only report
 contract.
 
+Both paths were verified against a configured local Ouroboros Master
+(`127.0.0.1:8000`, environment `self_local`): a real passed run
+`run_20261209015536_16347f` satisfied `test.check`, while
+`run_does_not_exist` produced a structured `real-run` failure. The isolated
+smoke also executes a real code command that exits `7` and asserts the check
+reports `command_test` with `exit 7`.
+
 ## Extension availability during a flow
 
 Extension availability is resolved live, not snapshotted at task creation.
