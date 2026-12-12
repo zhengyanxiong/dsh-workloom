@@ -152,7 +152,10 @@ export function LoomDevProfileBindingEditor({
       <div className={classes.devFlowDetailHeadText}>
         <p className={classes.devFlowDetailEyebrow}>{t('settings.profileBindings')}</p>
         <h3 className={classes.devFlowDetailTitle}>{projectName}</h3>
-        <p className={classes.devFlowDetailSub}>{projectId}</p>
+        <p className={classes.devFlowDetailSub}>
+          {projectId}
+          {view === undefined ? '' : ` · ${view.isDefault ? t('settings.profileUnbound') : t('settings.profileBindingRefCount').replace('{count}', String(refs.length))}`}
+        </p>
       </div>
       <div className={classes.devFlowDetailActions}>
         {view !== undefined && view.isDefault === false && <Button variant="ghost" size="sm" onClick={() => { void unbind() }} disabled={saving}>{t('settings.profileUnbind')}</Button>}
@@ -170,7 +173,7 @@ export function LoomDevProfileBindingEditor({
           <section className={classes.devFlowCard}>
             <div className={classes.devFlowCardHead}>
               <h4 className={classes.devFlowCardTitle}>{t('settings.profileRefs')}</h4>
-              <p className={classes.devFlowCardHint}>{t('settings.profileResolvedHint')}</p>
+              <p className={classes.devFlowCardHint}>{t('settings.profileRefsHint')}</p>
             </div>
             {refs.length === 0 && <p className={classes.hint}>{t('settings.profileBindingEmpty')}</p>}
             <ol className={classes.stagePlaybookChecks}>
@@ -239,7 +242,7 @@ export function LoomDevProfileBindingEditor({
               <p className={classes.devFlowCardHint}>{t('settings.profileConflictExplain')}</p>
             </div>
             {(view?.resolved.conflicts.length ?? 0) === 0
-              ? <p className={classes.hint}>{t('settings.profileResolved')}</p>
+              ? <p className={classes.hint}>{t('settings.profileNoConflicts')}</p>
               : view?.resolved.conflicts.map(conflict => <div key={conflictKey(conflict.stageId, conflict.ruleKind, conflict.ruleId)} className={classes.profileConflict}>
                 <div className={classes.profileConflictTitle}>
                   <Tag tone="warning">{t(stageLabelKey(conflict.stageId))}</Tag>
@@ -264,15 +267,19 @@ export function LoomDevProfileBindingEditor({
           <section className={classes.devFlowCard}>
             <div className={classes.devFlowCardHead}>
               <h4 className={classes.devFlowCardTitle}>{t('settings.profileResolved')}</h4>
-              <span className={classes.devFlowCardHint}>{view?.resolved.status === 'conflicted' ? t('settings.profileConflicts') : view?.resolved.revision.slice(0, 8)}</span>
+              <span className={classes.devFlowHistoryRevision}>{view?.resolved.status === 'conflicted' ? t('settings.profileConflicts') : view?.resolved.revision.slice(0, 8)}</span>
             </div>
+            <p className={classes.devFlowCardHint}>{t('settings.profileResolvedPreviewHint')}</p>
+            <p className={classes.devFlowCardHint}>{t('settings.profileResolvedHint')}</p>
             <ol className={classes.stagePlaybookChecks}>
               {STAGE_IDS.map(stageId => {
                 const policy = view?.resolved.stages[stageId]
                 if (policy === undefined) return null
                 return <li key={stageId} className={classes.stagePlaybookCheck}>
                   <span>{t(stageLabelKey(stageId))}</span>
-                  <span className={classes.devFlowHistoryRevision}>{policy.playbook.outputs.length} · {policy.checks.length}</span>
+                  <span className={classes.devFlowHistoryRevision}>{t('settings.profileResolvedCounts')
+                    .replace('{outputs}', String(policy.playbook.outputs.length))
+                    .replace('{checks}', String(policy.checks.length))}</span>
                   {disabledExtensions.has(stageId) && <Tag tone="warning">{t('settings.profileStageDisabled')}</Tag>}
                 </li>
               })}
