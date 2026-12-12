@@ -21,6 +21,7 @@ import type { StagePolicy } from '../../api/dev-profile.ts'
 import { parseCheckInput, parseSubmitInput, validateEmptyProfileConfig, type CheckInput, type SubmitInput } from './artifact-input.ts'
 import { builtinStagePolicy } from './stage-policy-defaults.ts'
 import { sectionEvidence } from './section-evidence.ts'
+import { checkCodeEvidence, checkTestEvidence } from './stage-evidence-check.ts'
 
 /** Escape a Markdown heading for a section-presence check. */
 function headingPattern(heading: string): RegExp {
@@ -73,11 +74,17 @@ const checkApi = (stageId: string): ControlledApiDefinition<CheckInput, CheckRes
   parse: parseCheckInput,
   handle: async (input, _caller, services) => {
     const items = await services.artifacts.list()
+    const content = input.content ?? items.at(-1)?.content ?? ''
     const policy = await services.stagePolicy?.() ?? builtinStagePolicy(stageId)
     if (policy === undefined) {
       return { ok: false, failures: [{ id: 'policy_missing', severity: 'error', message: '缺少阶段规范，无法校验产物' }] }
     }
-    return checkStagePolicy(stageId, input.content ?? items.at(-1)?.content ?? '', policy)
+    const sections = checkStagePolicy(stageId, content, policy)
+    // Spend command/Ouroboros time only once the artifact contract is met.
+    if (!sections.ok) return sections
+    if (stageId === 'code') return checkCodeEvidence(policy, services.evidence)
+    if (stageId === 'test') return checkTestEvidence(content, policy, services.evidence)
+    return sections
   },
 })
 

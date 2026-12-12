@@ -31,7 +31,9 @@
 | 移除 `LoomExtensionInfo.gateChecks` | `src/api/extensions.ts` | 完成 |
 | 旧阶段手册迁移 | `migrateLegacy()` 导入为 `legacy-custom` | 完成 |
 | SQLite Repository | 仅保留接口与关系型文件结构 | 未实现（P1） |
-| code 阶段执行真实命令 | 只校验产物中的命令与结果 | 未实现（P1） |
+| code 阶段执行真实命令 | 通过 `ctx.shell` 沙箱同步执行 `commands.lint/typecheck/test`，带超时与 human 降级 | 完成（同步版） |
+| test 阶段校验真实 run | 读取报告章节的 run id，查询 Ouroboros 并要求 `passed` | 完成 |
+| 长检查后台 job 化 | 当前同步阻塞 ACP 调用，最长约 300s | 未实现（P1） |
 
 实现偏差：
 
@@ -47,6 +49,9 @@
    每个阶段保留最近 10 次。没有新增独立 `stageRuns` Remote，任务快照即读取入口。
 6. **Task 快照时机**：在任务创建时解析并冻结；旧任务在首次进入阶段时按当前绑定解析，
    不再回写。
+7. **检查执行模型**：code/test 的真实证据在 `*.check` 内同步执行，命令超时 120s、
+   总预算 300s；基础设施不可用抛 `evidence_unavailable` 并由阶段机降级 human。
+   设计中的“长任务交给 DSH 后台 job、返回 job id 再结算”尚未实现。
 
 ---
 

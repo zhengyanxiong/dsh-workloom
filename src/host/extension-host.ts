@@ -101,11 +101,13 @@ const toApiEntry = <Input, Output>(
   extensionId,
   invoke: async (input, caller) => {
     const policies = ports?.policies
+    const evidence = ports?.evidence
     const services: LoomExtensionCallServices = {
       artifacts: ports === undefined ? NULL_ARTIFACTS : ports.artifacts.access({ extensionId, caller }),
       ...(policies === undefined
         ? {}
         : { stagePolicy: () => policies.stagePolicy({ extensionId, caller }) }),
+      ...(evidence === undefined ? {} : { evidence: evidence.access({ extensionId, caller }) }),
     }
     return definition.handle(definition.parse(input), caller, services)
   },

@@ -19,8 +19,10 @@ import DevProfileService from '../dev-profile-service.ts'
 import { createLoomExtensionHost } from '../extension-host.ts'
 import { registerBuiltinExtensions } from '../extensions/builtin.ts'
 import { createOuroborosExtension } from '../extensions/ouroboros/index.ts'
+import { createOuroborosClient } from '../extensions/ouroboros/provider.ts'
 import { loadOuroborosConfig, mergeOuroborosConfig, ouroborosConfigView, saveOuroborosConfig } from './ouroboros-config.ts'
 import { DevProfileStore } from './dev-profile-store.ts'
+import type { ShellExecutorPort } from './shell-port.ts'
 import { StageRuntime } from './stage-runtime.ts'
 import type { SessionPrompter } from './session-prompt.ts'
 
@@ -75,6 +77,18 @@ export function createFlowHost(input: FlowHostInput): FlowHost {
           return stageRuntime.artifactAccess(request)
         },
       },
+      evidence: {
+        access: request => {
+          if (stageRuntime === undefined) throw new Error('flow host is not ready')
+          return stageRuntime.evidenceAccess(request.caller)
+        },
+      },
+      policies: {
+        stagePolicy: request => {
+          if (stageRuntime === undefined) throw new Error('flow host is not ready')
+          return stageRuntime.stagePolicy(String(request.caller.taskId), String(request.extensionId))
+        },
+      },
     },
   })
   const playbookFile = join(dirname(input.catalogFile), 'stage-playbooks.json')
@@ -94,6 +108,15 @@ export function createFlowHost(input: FlowHostInput): FlowHost {
   }
   const configFile = join(dirname(input.catalogFile), 'ouroboros.json')
   let config = loadOuroborosConfig(configFile)
+  // The shell executor is a sibling composition row. An inject fiber resolves
+  // it without making Loom depend on a shell being present; the structural port
+  // keeps the DSH runtime package out of host modules.
+  let shell: ShellExecutorPort | undefined
+  input.ctx.inject(['shell'], shellCtx => {
+    shell = (shellCtx as unknown as { shell: ShellExecutorPort }).shell
+    input.ctx.logger.info('loom: shell executor resolved for stage evidence')
+    return () => { shell = undefined }
+  })
   let disposeOuroboros = registerBuiltinExtensions(extensionHost, config).disposeOuroboros
   stageRuntime = new StageRuntime({
     catalog: input.catalog,
@@ -103,6 +126,8 @@ export function createFlowHost(input: FlowHostInput): FlowHost {
     artifactsDir: input.artifactsDir,
     promptSession: input.promptSession,
     stagePolicy: async (taskId, stageId) => stagePolicyFor(input, profiles, taskId, stageId),
+    getShell: () => shell,
+    ouroborosClient: () => createOuroborosClient(config),
     warn: message => input.ctx.logger.warn(message),
   })
   return {

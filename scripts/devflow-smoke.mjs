@@ -86,14 +86,14 @@ async function startServer() {
   throw new Error(`server did not print a token within 90s\n${output.slice(-6000)}`)
 }
 
-async function remoteCall(cookie, method, args) {
-  const response = await fetch(`http://127.0.0.1:${String(port)}/api/loom/${method}`, {
+async function remoteCall(cookie, method, args, service = 'loom') {
+  const response = await fetch(`http://127.0.0.1:${String(port)}/api/${service}/${method}`, {
     method: 'POST',
     headers: { cookie, 'content-type': 'application/json' },
     body: JSON.stringify({
       type: 'client-request',
-      rpcId: `devflow-${method}-${String(Date.now())}`,
-      method: `loom/${method}`,
+      rpcId: `devflow-${service}-${method}-${String(Date.now())}`,
+      method: `${service}/${method}`,
       payload: { args },
     }),
   })
@@ -280,6 +280,77 @@ async function checkBrowser(url) {
   }
 }
 
+async function createCodeEvidenceCase(call, callProfile) {
+  const suffix = 'code-evidence'
+  const repo = join(smokeHome, `repo-${suffix}`)
+  const workspacePath = join(smokeHome, `workspace-${suffix}`)
+  const profile = await callProfile('saveProfile', {
+    request: {
+      name: 'Smoke code evidence',
+      description: 'code stage runs a configured command',
+      scope: 'shared',
+      stages: {
+        code: {
+          playbook: {
+            extensionId: 'code',
+            goal: '证明 code 阶段真的执行了项目命令',
+            instructions: '',
+            doneCriteria: [],
+            outputs: [
+              { id: 'change', label: '改动', required: true, description: '' },
+              { id: 'tests', label: '测试', required: true, description: '' },
+              { id: 'checks', label: '验证', required: true, description: '' },
+              { id: 'scope', label: '影响', required: true, description: '' },
+            ],
+          },
+          checks: [{ id: 'checks', label: '命令已执行' }],
+          requiredInputs: [],
+          commands: { test: 'node -e "process.exit(7)"' },
+          references: [],
+          examples: [],
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      expectedRevision: '',
+    },
+  })
+  const profileId = profile.view.profile.id
+  await mkdir(repo)
+  await run('git', ['init', '--quiet', repo], false)
+  await writeFile(join(repo, 'README.md'), 'dev-flow code evidence\n')
+  await run('git', ['-C', repo, 'add', 'README.md'], false)
+  await run('git', ['-C', repo, '-c', 'user.name=Loom Smoke', '-c', 'user.email=loom@example.invalid', 'commit', '-qm', 'initial'], false)
+  const project = await call('createProject', { request: { name: `dev-flow ${suffix}`, sources: [{ id: 'web', repo, path: 'web' }], modules: [] } })
+  const version = await call('createVersion', { request: { projectId: project.id, name: `v-${suffix}`, sources: [{ sourceId: 'web', ref: 'HEAD' }] } })
+  const lock = await call('generateLock', { request: { versionId: version.id } })
+  const workspace = await call('prepareWorkspace', {
+    request: { path: workspacePath, versionId: version.id, lockId: lock.id, branches: { web: `loom/${suffix}/devflow` } },
+  })
+  const rows = await callProfile('bindings', { projectIds: [project.id] })
+  await callProfile('saveBinding', {
+    request: {
+      projectId: project.id,
+      profileRefs: [{ profileId }],
+      expectedRevision: rows[0].revision,
+    },
+  })
+  const task = await call('createTask', {
+    request: {
+      versionId: version.id,
+      title: `Task ${suffix}`,
+      agentPreset: 'dev-flow-standard',
+      flow: {
+        presetId: 'dev-flow-standard',
+        stages: [{ extensionId: 'code', gate: { kind: 'human' } }],
+      },
+    },
+  })
+  await call('startAttempt', { request: { taskId: task.id, workspaceId: workspace.id } })
+  const sessionId = `devflow-session-${suffix}`
+  await call('attachSession', { request: { taskId: task.id, sessionId } })
+  return { task, sessionId }
+}
+
 const CONTENT = ['## 背景', '结算。', '', '## 目标', '用户可以提交订单。', '', '## 边界', '不做退款。', '', '## 验收标准', '- 订单可提交', '- 状态可查询'].join('\n')
 
 async function main() {
@@ -296,6 +367,7 @@ async function main() {
     if (setCookie === null) throw new Error('token login did not provide an authenticated cookie')
     const cookie = setCookie.split(';', 1)[0]
     const call = (method, args = {}) => remoteCall(cookie, method, args)
+    const callProfile = (method, args = {}) => remoteCall(cookie, method, args, 'loomDevProfiles')
     console.log('4/6 extension inventory')
     const extensions = await call('extensions')
     const requirement = extensions.find(entry => entry.extensionId === 'requirement')
@@ -348,7 +420,37 @@ async function main() {
     assert.equal(rejected.status, 'running')
     assert.equal(rejected.flowState.stages[0].status, 'running')
     assert.equal(rejected.flowState.stages[0].feedback, '边界不清')
-    console.log('7/7 pending approval browser check')
+    console.log('7/8 code command evidence')
+    const codeCase = await createCodeEvidenceCase(call, callProfile)
+    const codeContent = [
+      '## 改动', '- README.md',
+      '## 测试', '- smoke command',
+      '## 验证', 'pnpm test (simulated): exit 7',
+      '## 影响', 'none',
+    ].join('\n')
+    await call('callExtension', {
+      request: {
+        sessionId: codeCase.sessionId,
+        taskId: codeCase.task.id,
+        extensionId: 'code',
+        method: 'code.submit',
+        input: JSON.stringify({ content: codeContent }),
+      },
+    })
+    const codeCheck = await call('callExtension', {
+      request: {
+        sessionId: codeCase.sessionId,
+        taskId: codeCase.task.id,
+        extensionId: 'code',
+        method: 'code.check',
+        input: JSON.stringify({ content: codeContent }),
+      },
+    })
+    const codeResult = JSON.parse(codeCheck.value)
+    assert.equal(codeResult.ok, false)
+    assert.equal(codeResult.failures[0].id, 'command_test')
+    assert.match(codeResult.failures[0].message, /exit 7/u)
+    console.log('8/8 pending approval browser check')
     const third = await createBinding(call, 'review')
     await call('callExtension', {
       request: {

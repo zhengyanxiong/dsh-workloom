@@ -35,6 +35,15 @@ the entries below will be released together.
   run; the task stage pane shows the current run and the run history.
 - Legacy global stage playbooks are imported once into the `legacy-custom`
   shared profile and remain the implicit binding for unbound projects.
+- Code stage evidence: `commands.lint/typecheck/test` now really run in the task
+  workspace through the Host's sandboxed shell executor, with a 120s
+  per-command and 300s total budget; failures carry the exit code and output
+  tail, and missing shell/workspace degrades to human review.
+- Test stage evidence: `requireRealRun` now queries Ouroboros for the run id in
+  the report section and requires a real `passed` run; failed, running, missing
+  or unreachable runs are reported instead of trusting the text.
+- Stage checks now receive the task's resolved policy through the extension
+  host; previously they silently fell back to the shipped built-in sections.
 - The project binding tab is an overview: every project shows its referenced
   profiles, conflicts, override count and revision, with explicit edit and
   unbind actions. Unbinding deletes the stored binding so the project falls back

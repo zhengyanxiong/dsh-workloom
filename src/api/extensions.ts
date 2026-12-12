@@ -61,6 +61,37 @@ export interface LoomArtifactAccess {
   read(input: { readonly id: string }): Promise<StageArtifact | undefined>
 }
 
+/** One project command a stage check may execute. */
+export interface StageCommandSpec {
+  readonly name: string
+  readonly command: string
+}
+
+/** Outcome of one executed project command. */
+export interface StageCommandOutcome {
+  readonly name: string
+  readonly command: string
+  readonly exitCode: number | null
+  readonly timedOut: boolean
+  /** Tail of the combined output, bounded by the Host. */
+  readonly output: string
+  readonly sandboxMode?: string | undefined
+  readonly sandboxDenied?: boolean | undefined
+}
+
+/** Host verdict for one Ouroboros run the artifact claims. */
+export interface OuroborosRunVerification {
+  readonly runId: string
+  readonly status: 'passed' | 'failed' | 'running' | 'not_found' | 'unknown'
+  readonly detail?: string | undefined
+}
+
+/** Host-owned evidence a stage check may collect. */
+export interface StageEvidenceAccess {
+  runCommands(commands: readonly StageCommandSpec[]): Promise<readonly StageCommandOutcome[]>
+  verifyOuroborosRun(runId: string): Promise<OuroborosRunVerification>
+}
+
 /** Host services an extension handler may use without reading the catalog. */
 export interface LoomExtensionCallServices {
   readonly artifacts: LoomArtifactAccess
@@ -71,6 +102,13 @@ export interface LoomExtensionCallServices {
    * falls back to the shipped section contract.
    */
   readonly stagePolicy?: (() => Promise<StagePolicy | undefined>) | undefined
+  /**
+   * Command and Ouroboros evidence for the caller's workspace.
+   *
+   * Absent when the Host runs without a shell or Ouroboros provider; a check
+   * that needs evidence then degrades to human review instead of pretending.
+   */
+  readonly evidence?: StageEvidenceAccess | undefined
 }
 
 /** A validated, Loom-controlled API method exposed by an extension. */
@@ -274,6 +312,13 @@ export interface LoomExtensionPorts {
       readonly extensionId: LoomExtensionId
       readonly caller: LoomExtensionCaller
     }): Promise<StagePolicy | undefined>
+  } | undefined
+  /** Workspace command and Ouroboros evidence; omitted makes it unavailable. */
+  readonly evidence?: {
+    access(input: {
+      readonly extensionId: LoomExtensionId
+      readonly caller: LoomExtensionCaller
+    }): StageEvidenceAccess
   } | undefined
 }
 

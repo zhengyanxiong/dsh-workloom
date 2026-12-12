@@ -12,6 +12,8 @@ import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import type { StageActionRequest } from '../../api/core-requests.ts'
 import type { TaskRecord } from '../../api/records.ts'
 import type { StagePolicy } from '../../api/dev-profile.ts'
+import type { OuroborosProvider } from '../../api/ouroboros.ts'
+import type { StageEvidenceAccess } from '../../api/extensions.ts'
 import type {
   LoomArtifactAccess,
   LoomExtensionCaller,
@@ -21,6 +23,8 @@ import type {
 import type { Catalog } from '../catalog.ts'
 import type { LoomAgent } from '../events.ts'
 import { createStageArtifactAccess } from './stage-artifacts.ts'
+import { createStageEvidence } from './stage-evidence.ts'
+import type { ShellExecutorPort } from './shell-port.ts'
 import { StageMachine } from './stage-machine.ts'
 import type { SessionPrompter } from './session-prompt.ts'
 
@@ -36,6 +40,10 @@ export interface StageRuntimeDeps {
   readonly promptSession?: SessionPrompter | undefined
   /** Effective stage policy used for stage instructions and checks. */
   readonly stagePolicy?: ((taskId: string, stageId: string) => Promise<StagePolicy | undefined>) | undefined
+  /** Resolve the sandboxed shell lazily; the composition may load it later. */
+  readonly getShell?: (() => ShellExecutorPort | undefined) | undefined
+  /** Ouroboros client factory; resolved lazily so Settings changes apply. */
+  readonly ouroborosClient?: (() => OuroborosProvider) | undefined
   /** Host log sink for a follow-up that could not be delivered. */
   readonly warn?: ((message: string) => void) | undefined
 }
@@ -137,6 +145,32 @@ export class StageRuntime {
       },
       stageId: input.extensionId,
       externalRef: `loom:${String(taskId)}/${String(input.extensionId)}`,
+    })
+  }
+
+  /**
+   * Resolve the policy one stage check should validate against.
+   *
+   * @param taskId - owning task.
+   * @param stageId - stage extension id.
+   * @returns the task snapshot policy, or undefined when none is known.
+   */
+  stagePolicy(taskId: string, stageId: string): Promise<StagePolicy | undefined> {
+    return this.deps.stagePolicy?.(taskId, stageId) ?? Promise.resolve(undefined)
+  }
+
+  /**
+   * Build command and Ouroboros evidence for one controlled API call.
+   *
+   * @param caller - trusted Session→Task binding.
+   * @returns the evidence scope for the caller's workspace.
+   */
+  evidenceAccess(caller: LoomExtensionCaller): StageEvidenceAccess {
+    return createStageEvidence({
+      catalog: this.deps.catalog,
+      caller,
+      shell: this.deps.getShell?.(),
+      ouroboros: this.deps.ouroborosClient,
     })
   }
 

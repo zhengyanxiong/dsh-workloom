@@ -47,6 +47,13 @@ remaining work below is what the implementation still lacks.
   artifacts and check outcome, shown in the task stage pane.
 - Stage prompt budget: only the current stage is injected, capped at 12k
   characters, with examples/references/instructions trimmed before the cap.
+- Code evidence: the code stage really runs `commands.lint/typecheck/test`
+  through the Host's sandboxed shell executor, in the task workspace, with a
+  120s per-command and 300s total budget; failures carry the exit code and an
+  output tail, and infrastructure failures degrade to human review.
+- Test evidence: when the policy sets `requireRealRun`, the check reads the run
+  id from the report section and asks Ouroboros whether it really passed;
+  missing, running, failed or unverifiable runs fail or degrade accordingly.
 - `typecheck`, `test`, `build`, `smoke` and `devflow:smoke` pass.
 
 ## Remaining
@@ -64,14 +71,14 @@ remaining work below is what the implementation still lacks.
 
 ### P1 — design completeness
 
-2. **Real evidence for code and test**
-   - code: v1 validates the commands and results the Agent submits. Running
-     `commands.lint/typecheck/test` through DSH jobs and sandbox, with timeouts and
-     human-gate degradation, is still missing.
-   - test: `requireRealRun` is stored and injected, and the report chapter must
-     contain a run id or link, but the Host does not yet query Ouroboros to prove
-     that run exists and passed. Unreachable Ouroboros should degrade to a human
-     gate.
+2. **Long checks as DSH background jobs**
+   - Current: the check runs project commands synchronously through the
+     sandboxed shell, bounded at 120s per command and 300s total. The Agent's
+     call blocks until it settles; output is summarized in the failure message.
+   - Remaining: start a DSH job, return an accepted check with a job id, stream
+     progress, settle the stage on completion, and expose the job log in the
+     stage run. Timeout/cancel must degrade to a human gate.
+   - Also missing: `commands.smoke` is defined but no stage runs it yet.
    - Effort: L. Risk: long checks, credentials, non-deterministic CI.
 
 3. **Project override editor coverage**

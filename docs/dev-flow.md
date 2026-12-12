@@ -197,6 +197,31 @@ Submitted artifacts record their `runId`, and checks record their status and
 summary on the current run. The task stage pane shows the current run number, the
 policy revision, the artifact count and the per-stage run list.
 
+## Real evidence for code and test
+
+Sections prove the artifact shape; two checks now prove the claims. Both read
+the task's frozen `devPolicy` stage snapshot — not a shipped fallback — because
+the extension host now receives the resolved policy port alongside artifacts.
+
+**Code.** When the active policy defines `commands.lint`, `typecheck` or `test`,
+the check runs them in order through the Host's sandboxed shell executor
+(`ctx.shell`) in the task workspace. Each command has a 120s deadline and the
+whole run a 300s budget; the sandbox policy comes from the Host composition, not
+from the project. A nonzero exit, a denied sandbox operation or a timeout is
+reported with the command, exit code and an output tail. If the Host has no shell
+service or the task has no prepared workspace, the check fails as
+`evidence_unavailable` and the stage degrades to human review instead of
+pretending.
+
+`commands.smoke` is stored but not executed by any stage yet.
+
+**Test.** When the policy sets `ouroboros.requireRealRun`, the check takes the
+last run id in the report section (`run_...`) and asks Ouroboros for that run.
+Only `passed` satisfies the check; `failed`, `running`, `not_found` or an
+unreachable/unconfigured Ouroboros is reported, with infrastructure failures
+degrading to human review. Projects that do not opt in keep the text-only report
+contract.
+
 ## Extension availability during a flow
 
 Extension availability is resolved live, not snapshotted at task creation.
