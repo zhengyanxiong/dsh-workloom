@@ -22,6 +22,7 @@ import type {
 } from '../../types.ts'
 import type { Lock } from '../../domain/task.ts'
 import type { FlowExtensionId, TaskFlowConfig } from '../../domain/flow.ts'
+import type { ResolvedDevPolicy } from '../../api/dev-profile.ts'
 import type {
   TemporarySessionRecord, WorkspaceArchiveProgress, WorkspaceArtifactRecord,
 } from '../../api/records.ts'
@@ -41,6 +42,31 @@ import {
 import { serviceError } from './errors.ts'
 import { archiveWorkspaceTemp, isWorkspaceArchivePath, pruneWorkspaceArchives, restoreWorkspaceArtifact } from './artifacts.ts'
 import type { VersionContextRegistry } from './version-context.ts'
+
+/**
+ * Resolve the project policy a new task must freeze.
+ *
+ * A conflicted policy blocks creation: the user has to settle which rule wins
+ * before a stage can execute against an ambiguous contract.
+ */
+async function resolvePolicyFor(
+  catalog: Catalog,
+  versionId: string,
+  resolve: ((projectId: string) => Promise<ResolvedDevPolicy> | ResolvedDevPolicy) | undefined,
+): Promise<ResolvedDevPolicy | undefined> {
+  if (resolve === undefined) return undefined
+  const version = catalog.snapshot().versions.find(candidate => candidate.id === versionId)
+  if (version === undefined) return undefined
+  const policy = await resolve(String(version.projectId))
+  if (policy.status === 'conflicted') {
+    const summary = policy.conflicts
+      .slice(0, 3)
+      .map(conflict => `${conflict.stageId}.${conflict.ruleKind}${conflict.ruleId === undefined ? '' : `.${conflict.ruleId}`}`)
+      .join(', ')
+    throw serviceError('dev_profile_conflict', summary)
+  }
+  return policy
+}
 
 /** Owner-checked catalog runner supplied by the service facade. */
 export type RunCatalog = <T>(operation: (catalog: Catalog) => T | Promise<T>) => Promise<T>
@@ -164,10 +190,15 @@ export class RemoteOperations {
   }
 
   /** Create a pending task. @param request - fixed version and title. @returns persisted task. */
-  createTask(run: RunCatalog, request: CreateTaskRequest): Promise<TaskRecord> {
-    return run(catalog => {
+  createTask(
+    run: RunCatalog,
+    request: CreateTaskRequest,
+    resolveDevPolicy?: ((projectId: string) => Promise<ResolvedDevPolicy> | ResolvedDevPolicy) | undefined,
+  ): Promise<TaskRecord> {
+    return run(async catalog => {
       const parsed = taskRequest.parse(request)
       const flow = admitFlow(parsed.flow, parsed.agentPreset)
+      const devPolicy = await resolvePolicyFor(catalog, parsed.versionId, resolveDevPolicy)
       return catalog.createTask(brandString<VersionRecord['id']>(parsed.versionId), parsed.title, {
         ...(parsed.workspaceId === undefined ? {} : { workspaceId: brandString<WorkspaceRecord['id']>(parsed.workspaceId) }),
         ...(parsed.agentPreset === undefined ? {} : { agentPreset: parsed.agentPreset }),
@@ -175,6 +206,7 @@ export class RemoteOperations {
         ...(parsed.moduleIds === undefined ? {} : { moduleIds: parsed.moduleIds.map(moduleId => brandString<Branded<'loom.module'>>(moduleId)) }),
         ...(parsed.priority === undefined ? {} : { priority: parsed.priority }),
         ...(flow === undefined ? {} : { flow }),
+        ...(devPolicy === undefined ? {} : { devPolicy }),
       })
     })
   }

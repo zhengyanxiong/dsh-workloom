@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import type { StageActionRequest } from '../../api/core-requests.ts'
 import type { TaskRecord } from '../../api/records.ts'
-import type { StagePlaybook } from '../../api/stage-playbook.ts'
+import type { StagePolicy } from '../../api/dev-profile.ts'
 import type {
   LoomArtifactAccess,
   LoomExtensionCaller,
@@ -20,7 +20,6 @@ import type {
 } from '../../api/extensions.ts'
 import type { Catalog } from '../catalog.ts'
 import type { LoomAgent } from '../events.ts'
-import { formatStagePlaybookPrompt } from '../../shared/stage-playbook.ts'
 import { createStageArtifactAccess } from './stage-artifacts.ts'
 import { StageMachine } from './stage-machine.ts'
 import type { SessionPrompter } from './session-prompt.ts'
@@ -35,8 +34,8 @@ export interface StageRuntimeDeps {
   readonly artifactsDir: string
   /** Native controller prompt, which resumes an idle persisted Session. */
   readonly promptSession?: SessionPrompter | undefined
-  /** Effective stage playbook used for stage instructions. */
-  readonly stagePlaybook?: ((extensionId: string) => Promise<StagePlaybook | undefined>) | undefined
+  /** Effective stage policy used for stage instructions and checks. */
+  readonly stagePolicy?: ((taskId: string, stageId: string) => Promise<StagePolicy | undefined>) | undefined
   /** Host log sink for a follow-up that could not be delivered. */
   readonly warn?: ((message: string) => void) | undefined
 }
@@ -54,8 +53,8 @@ export class StageRuntime {
         this.deps.refresh(catalog)
         return updated
       },
-      extensionChecks: async extensionId =>
-        this.deps.extensionHost.listExtensions().find(info => info.extensionId === extensionId)?.gateChecks ?? [],
+      stagePolicy: async (taskId, stageId) =>
+        this.deps.stagePolicy?.(taskId, String(stageId)),
       latestArtifact: async (taskId, stageId) => {
         const task = (await this.deps.catalog()).snapshot().tasks.find(candidate => candidate.id === taskId)
         return task?.artifacts?.filter(artifact => artifact.stageId === stageId).at(-1)
@@ -70,7 +69,6 @@ export class StageRuntime {
           .find(info => String(info.extensionId) === id)?.defaultEnabled ?? false
       },
       listTasks: async () => (await this.deps.catalog()).snapshot().tasks,
-      stagePlaybook: async extensionId => this.deps.stagePlaybook?.(String(extensionId)),
     }, (sessionId, text) => { this.followup(sessionId, text) })
   }
 
@@ -114,6 +112,7 @@ export class StageRuntime {
   }): LoomArtifactAccess {
     const taskId = brandString<Branded<'loom.task'>>(String(input.caller.taskId))
     return createStageArtifactAccess({
+      runId: () => this.machine.activeRunId(String(taskId)),
       store: {
         list: async () => {
           const catalog = await this.deps.catalog()
@@ -129,7 +128,11 @@ export class StageRuntime {
           )
           await mkdir(dirname(filePath), { recursive: true })
           await writeFile(filePath, artifact.content, { encoding: 'utf8', mode: 0o600 })
-          return (await this.deps.catalog()).addStageArtifact(taskId, { ...artifact, filePath })
+          const catalog = await this.deps.catalog()
+          const stored = await catalog.addStageArtifact(taskId, { ...artifact, filePath })
+          if (stored.id === artifact.id) await catalog.recordStageRunArtifact(taskId, stored.id)
+          this.deps.refresh(catalog)
+          return stored
         },
       },
       stageId: input.extensionId,
@@ -196,18 +199,7 @@ export class StageRuntime {
    * @param sessionId - Session that just joined the task.
    */
   async onSessionAttached(taskId: string, sessionId: string): Promise<void> {
-    const task = (await this.deps.catalog()).snapshot().tasks.find(candidate => candidate.id === taskId)
-    const flow = task?.flow
-    const state = task?.flowState
-    if (flow === undefined || state === undefined) return
-    const stage = flow.stages[state.current]
-    const record = state.stages[state.current]
-    if (stage === undefined || record?.status !== 'running') return
-    const playbook = await this.deps.stagePlaybook?.(stage.extensionId)
-    if (playbook === undefined) return
-    const checks = this.deps.extensionHost.listExtensions()
-      .find(info => String(info.extensionId) === stage.extensionId)?.gateChecks ?? []
-    this.followup(sessionId, formatStagePlaybookPrompt(playbook, checks))
+    await this.machine.onSessionAttached(taskId, sessionId)
   }
 
   /**

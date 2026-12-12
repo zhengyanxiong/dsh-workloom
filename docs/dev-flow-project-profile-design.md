@@ -1,6 +1,6 @@
 # Dev-flow 项目规范与阶段执行设计
 
-状态：**设计稿，基于当前 0.3.6 代码，未实现**。
+状态：**已实现（0.3.6 开发分支，P0 范围）**。实现与设计的偏差见第 0 节。
 
 本文取代此前 `dev-flow-v2-design.md` 中 Catalog / Round / Router 的复杂方案，只解决当前真正的问题：
 
@@ -11,6 +11,42 @@
 - 测试阶段需要从需求/设计推导冒烟和边界用例，并通过 Ouroboros 真实执行。
 - 一个阶段可能执行多次，每次执行都要可观察。
 - 项目规范可以被其他项目复用。
+
+---
+
+## 0. 实现状态
+
+| 设计项 | 实现位置 | 状态 |
+|---|---|---|
+| DevProfile / StagePolicy / binding 类型 | `src/api/dev-profile.ts` | 完成 |
+| 内置规范与 backend-standard | `src/host/extensions/stage-policy-defaults.ts`、`backend-standard-profile.ts` | 完成 |
+| 合并 / 冲突解析 | `src/shared/dev-policy.ts` | 完成 |
+| 规范库 Repository | `src/host/service/dev-profile-store.ts`（接口 `dev-profile-repository.ts`） | 完成 |
+| 规范库 / 绑定 Remote | `src/host/dev-profile-service.ts`（`loomDevProfiles`） | 完成 |
+| 规范库 / 绑定 UI | `src/client/features/settings/LoomDevProfiles*.tsx` | 完成 |
+| Task.devPolicy 快照 | 任务创建时由 `RemoteOperations.createTask` 解析并写入 catalog | 完成 |
+| 阶段 prompt 注入与预算 | `src/shared/dev-profile-prompt.ts`、`src/host/service/stage-instruction.ts` | 完成 |
+| 策略驱动检查 | `stage-extension.ts`、`section-evidence.ts` | 完成 |
+| StageRun | `src/domain/stage-run.ts`、`stage-machine.ts` | 完成 |
+| 移除 `LoomExtensionInfo.gateChecks` | `src/api/extensions.ts` | 完成 |
+| 旧阶段手册迁移 | `migrateLegacy()` 导入为 `legacy-custom` | 完成 |
+| SQLite Repository | 仅保留接口与关系型文件结构 | 未实现（P1） |
+| code 阶段执行真实命令 | 只校验产物中的命令与结果 | 未实现（P1） |
+
+实现偏差：
+
+1. **存储位置**：规范存在 `<DSH_HOME>/loom/dev-profiles.json`，不再放进 catalog JSON。
+   `catalog.ts` 已接近文件行数上限，而现有 `stage-playbooks.json` 也采用同目录独立文件；
+   关系型结构已按 SQLite 目标表设计。
+2. **快速失败**：绑定和解析是同步文件仓库；SQLite 版本若为同步驱动可直接替换实现。
+3. **冲突人工值**：`manualValue` 仅支持文本和布尔；章节 / 检查项冲突通过“采用哪一侧”解决，
+   不在 UI 内自由编辑结构。
+4. **项目覆盖 UI**：支持目标、做法两个字段；章节、检查项、命令等覆盖已通过数据模型和
+   Remote 支持，编辑界面留到后续版本。
+5. **StageRun 存储**：存放在 `task.flowState.stages[].runs`，随 catalog 持久化；
+   每个阶段保留最近 10 次。没有新增独立 `stageRuns` Remote，任务快照即读取入口。
+6. **Task 快照时机**：在任务创建时解析并冻结；旧任务在首次进入阶段时按当前绑定解析，
+   不再回写。
 
 ---
 

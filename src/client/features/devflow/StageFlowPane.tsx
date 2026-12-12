@@ -58,11 +58,15 @@ export function StageFlowPane({ t, task }: StageFlowPaneProps): ReactNode {
   const failures = state.stages.reduce((total, stage) => total + (stage.failures?.length ?? 0), 0)
   const awaiting = state.stages.filter((stage) => stage.status === 'awaiting_review').length
   const history = state.history
+  const run = current?.runs?.find(item => item.id === current.currentRunId)
+  const runs = current?.runs ?? []
   return <div className={classes.pane}>
     <header className={classes.header} data-status={current?.status ?? 'pending'}>
       <span aria-hidden className={classes.statusDot} />
       <span className={classes.title}>{t('stage.title').replace('{stage}', stageName)}</span>
       <span className={classes.status}>{statusText}</span>
+      {run !== undefined && <span className={classes.stat}>{t('stage.run').replace('{iteration}', String(run.iteration))}</span>}
+      {run?.devPolicyRevision !== undefined && <span className={classes.stat}>{t('stage.runPolicy').replace('{revision}', run.devPolicyRevision.slice(0, 8))}</span>}
       <span aria-hidden className={classes.sep} />
       {awaiting > 0 && <span className={classes.stat} data-tone="warning">{t('stage.pendingCount').replace('{count}', String(awaiting))}</span>}
       <span className={classes.stat} data-tone={failures > 0 ? 'danger' : 'quiet'}>
@@ -120,6 +124,23 @@ export function StageFlowPane({ t, task }: StageFlowPaneProps): ReactNode {
               </span>
             </span>
           </li>)}</ol>}
+      </section>
+
+      <section className={classes.runsSection}>
+        <div className={classes.timelineHead}>
+          <span className={classes.sectionLabel}>{t('stage.runHistory')}</span>
+          <span className={classes.timelineCount}>{String(runs.length)}</span>
+        </div>
+        {runs.length === 0
+          ? <p className={classes.empty}>{t('stage.runEmpty')}</p>
+          : <ol className={classes.runs}>
+            {runs.map(item => <li key={item.id} className={classes.run} data-status={item.status}>
+              <span className={classes.runIteration}>#{String(item.iteration)}</span>
+              <span className={classes.runStatus}>{t(stageStatusKey(item.status === 'cancelled' ? 'skipped' : item.status === 'awaiting_review' ? 'awaiting_review' : item.status))}</span>
+              {item.devPolicyRevision !== undefined && <span className={classes.runMeta}>{item.devPolicyRevision.slice(0, 8)}</span>}
+              {item.artifactIds.length > 0 && <span className={classes.runMeta}>{item.artifactIds.length} artifacts</span>}
+            </li>)}
+          </ol>}
       </section>
     </div>
   </div>

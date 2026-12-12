@@ -29,8 +29,6 @@ export interface LoomDevFlowVariantDetailProps {
   readonly stages: readonly TaskFlowStageDraft[]
   /** Stage extension ids that are currently disabled. */
   readonly disabledExtensions: ReadonlySet<string>
-  /** Open the maintained playbook for one stage. */
-  readonly onOpenPlaybook: (extensionId: string) => void
   readonly onBack: () => void
   readonly onDraftChange: (persona: DevFlowPersona) => void
   readonly onSave: () => void
@@ -51,7 +49,7 @@ type DetailTab = 'role' | 'flow'
  * @param props - selected variant, draft, this variant's stages and callbacks.
  * @returns the variant detail page, or an explanatory state before a variant exists.
  */
-export function LoomDevFlowVariantDetail({ t, variant, draft, saving, message, isLocalDefault, stages, disabledExtensions, onOpenPlaybook, onBack, onDraftChange, onSave, onReload, onRollback, onStagesChange, onResetStages, initialTab }: LoomDevFlowVariantDetailProps): ReactNode {
+export function LoomDevFlowVariantDetail({ t, variant, draft, saving, message, isLocalDefault, stages, disabledExtensions, onBack, onDraftChange, onSave, onReload, onRollback, onStagesChange, onResetStages, initialTab }: LoomDevFlowVariantDetailProps): ReactNode {
   const [tab, setTab] = useState<DetailTab>(initialTab ?? 'role')
   if (variant === undefined) return <p className={classes.hint}>{t('settings.devFlowVariantPick')}</p>
   if (draft === undefined) {
@@ -208,7 +206,6 @@ export function LoomDevFlowVariantDetail({ t, variant, draft, saving, message, i
               stages={stages}
               onEnabledChange={() => undefined}
               onStagesChange={onStagesChange}
-              onOpenPlaybook={onOpenPlaybook}
             />
             <p className={classes.hint}>{t('settings.devFlowExtensionsHint')}</p>
           </section>

@@ -13,9 +13,32 @@ the entries below will be released together.
 
 ### Added
 
+- Reusable development profiles (`Settings → 开发规范`). A profile owns one
+  contract per stage: goal, how-to, done criteria, output sections, reviewer
+  checks, required inputs, project commands, Ouroboros settings, references and
+  examples. Two profiles ship: `builtin-default` (generated from the stage
+  playbook defaults) and `backend-standard` (the fuller requirement, design, code
+  and real-test contract). User profiles live in
+  `<DSH_HOME>/loom/dev-profiles.json` (mode `0600`) with revision locking, a
+  20-entry history, restore and usage counts.
+- Project bindings reference profiles in priority order, support project
+  overrides and resolve them per rule. A more specific layer wins; within a scope
+  the newest edit wins; a newer broader edit becomes a user-decided conflict that
+  blocks new task creation until resolved.
+- Tasks freeze the resolved policy at creation. Stage briefs and reviewer checks
+  read only that snapshot, so later profile edits never rewrite an in-flight task.
+- Stage briefs are budgeted: only the current stage is injected, capped at
+  12,000 characters, dropping examples, references, then instructions before the
+  hard cap. The profile editor shows the rendered brief and its size.
+- Stage runs: every execution of a stage records an iteration, session, attempt,
+  policy revision, artifact ids and check outcome. Retrying a stage appends a new
+  run; the task stage pane shows the current run and the run history.
+- Legacy global stage playbooks are imported once into the `legacy-custom`
+  shared profile and remain the implicit binding for unbound projects.
+
 - Built-in design, code, test, accept and delivery stage extensions with shared
-  `submit`/`list`/`check` APIs, section validation and static gate checks. The
-  test stage reuses the Ouroboros capability.
+  `submit`/`list`/`check` APIs; the check contract now comes from the resolved
+  project policy. The test stage reuses the Ouroboros capability.
 - The `dev-flow-standard` task default now declares all six stages, and the
   stage author skill documents each stage's required sections and APIs.
 - Stage nodes expose a hover/focus card with the current status, gate checks and
@@ -26,11 +49,11 @@ the entries below will be released together.
   report link, acceptance matrix/blockers, and delivery CI status.
 - Stage playbooks add a maintained per-stage goal, how-to, additional done
   criteria and output descriptions. Six shipped defaults cover requirement
-  through delivery; overrides live in `<DSH_HOME>/loom/stage-playbooks.json`
-  with revision locking, history, reset and restore.
-- The Host injects the effective stage playbook as the Agent's stage
-  instruction when a Session joins a running stage and when a human gate
-  advances, retries, falls back or resumes.
+  through delivery. The old global overrides moved to the `legacy-custom`
+  development profile.
+- The Host injects the effective stage policy as the Agent's stage instruction
+  when a Session joins a running stage and when a human gate advances, retries,
+  falls back or resumes.
 - The Dev-flow overview marks a variant with an amber "extensions off" badge
   when any stage in that variant's bound flow uses a disabled extension; the
   orchestration tab lists the affected stage ids.
@@ -67,6 +90,16 @@ the entries below will be released together.
   file beside the catalog, and falls back to `OURO_MASTER_PASSWORD`.
 
 ### Changed
+
+- Stage checks now read the resolved project policy: required output sections come
+  from the stage policy, while content-evidence patterns stay code-owned. The
+  hardcoded per-stage section lists and `requirement-parse` are gone.
+- `LoomExtensionInfo` no longer returns `gateChecks`; the reviewer checklist is
+  project-policy data, not extension metadata.
+- The Settings dev-flow page no longer links to a global stage-playbook editor;
+  stage contracts are edited inside a development profile.
+- Stage summaries in the task pane show the current run number and policy
+  revision.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved

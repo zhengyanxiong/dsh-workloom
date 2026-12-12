@@ -19,7 +19,7 @@ import { acquireExecution, beginTakeover, cancelExecution, finishTakeover, relea
 import { attachSession, forgetTemporarySession, registerTemporarySession, startAttempt, suggestTaskOutcome, transitionTask } from './catalog/task-lifecycle.ts'
 import { createProject, createVersion, deleteProject, deleteVersion, generateLock, updateProject, updateVersion } from './catalog/project-version-ops.ts'
 import { createTask, deleteTask, updateTask } from './catalog/task-crud.ts'
-import { addStageArtifact, applyStageState, attachStageArtifactFile, startFlow } from './catalog/task-flow.ts'
+import { addStageArtifact, applyStageState, attachStageArtifactFile, recordStageRunArtifact, startFlow } from './catalog/task-flow.ts'
 import { setExtensionEnabled } from './catalog/extension-settings.ts'
 import type { Catalog } from './catalog/contract.ts'
 export type { Catalog, CreateTaskOptions, PrepareWorkspaceInput, RegisterPreparedWorkspaceInput, TaskConfirmation, TaskSuggestion, WorkspaceCommitRepository, WorkspaceCommitResult, WorkspaceStatusRepository } from './catalog/contract.ts'
@@ -219,6 +219,7 @@ export async function createCatalog(file: string, resolveCommit: (repo: string, 
     addStageArtifact: (taskId, input) => addStageArtifact(taskFlow, taskId, input),
     attachStageArtifactFile: (taskId, artifactId, filePath) =>
       attachStageArtifactFile(taskFlow, taskId, artifactId, filePath),
+    recordStageRunArtifact: (taskId, artifactId) => recordStageRunArtifact(taskFlow, taskId, artifactId),
     suggestTaskOutcome: (taskId, suggestion) => suggestTaskOutcome(taskLifecycle, taskId, suggestion),
     acquireExecution: (workspaceId, sessionId) => acquireExecution(executionQueue, workspaceId, sessionId),
     releaseExecution: (workspaceId, expected) => releaseExecution(executionQueue, workspaceId, expected),

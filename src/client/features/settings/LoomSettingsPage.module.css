@@ -1007,3 +1007,34 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.profileConflict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-warning, var(--color-line));
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.profileConflictTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.profileConflictSide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.profileConflictActions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}

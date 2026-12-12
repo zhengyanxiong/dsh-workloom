@@ -14,6 +14,7 @@ import type { WorkspaceMode, WorkspaceRepositoryBinding } from '../domain/worksp
 import type { AuditEntry } from '../domain/audit.ts'
 import type { ExecutionState } from '../domain/execution.ts'
 import type { LoomExtensionTaskConfig } from './extensions.ts'
+import type { ResolvedDevPolicy } from './dev-profile.ts'
 
 export interface ProjectRecord { id: Branded<'loom.project'>; config: ProjectConfig }
 /**
@@ -78,6 +79,13 @@ export interface TaskRecord extends Task {
   flowState?: TaskFlowState | undefined
   /** Host-owned stage artifacts, newest last; bounded by the catalog. */
   artifacts?: readonly StageArtifact[] | undefined
+  /**
+   * Project dev profile resolved when the task was created.
+   *
+   * A snapshot so later profile edits never rewrite an in-flight task; absent
+   * on records created before profiles existed, which resolve on demand.
+   */
+  devPolicy?: ResolvedDevPolicy | undefined
 }
 /**
  * Aggregate progress of one multi-repository workspace preparation.

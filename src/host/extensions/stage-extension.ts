@@ -1,6 +1,11 @@
 /**
- * Generic stage extension factory for the built-in dev-flow stages that share
- * the submit/list/check artifact contract.
+ * Generic stage extension factory.
+ *
+ * Every built-in dev-flow stage exposes the same controlled API surface:
+ * `<stage>.submit`, `<stage>.list` and `<stage>.check`. What the stage requires
+ * is not hardcoded here; the check reads the resolved project policy for the
+ * caller's task, so a project profile can change the output contract without a
+ * code change.
  */
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type {
@@ -12,26 +17,10 @@ import type {
   StageArtifact,
   StageFailure,
 } from '../../api/extensions.ts'
+import type { StagePolicy } from '../../api/dev-profile.ts'
 import { parseCheckInput, parseSubmitInput, validateEmptyProfileConfig, type CheckInput, type SubmitInput } from './artifact-input.ts'
-
-/** One required Markdown section for a stage artifact. */
-export interface StageSection {
-  readonly id: string
-  readonly heading: string
-  readonly message: string
-  /** Optional content evidence required after the heading is present. */
-  readonly evidence?: {
-    readonly pattern: RegExp
-    readonly message: string
-  } | undefined
-}
-
-/** Static declaration of one built-in stage extension. */
-export interface StageExtensionSpec {
-  readonly id: string
-  readonly gateChecks: readonly { readonly id: string; readonly label: string }[]
-  readonly sections: readonly StageSection[]
-}
+import { builtinStagePolicy } from './stage-policy-defaults.ts'
+import { sectionEvidence } from './section-evidence.ts'
 
 /** Escape a Markdown heading for a section-presence check. */
 function headingPattern(heading: string): RegExp {
@@ -40,70 +29,75 @@ function headingPattern(heading: string): RegExp {
 }
 
 /**
- * Check a stage artifact against its required sections.
+ * Check one artifact against the required outputs of its stage policy.
  *
+ * @param stageId - stage that owns the policy.
  * @param content - submitted Markdown.
- * @param sections - sections the stage requires.
+ * @param policy - resolved project policy for this stage.
  * @returns the structured check result.
  */
-export function checkStageSections(content: string, sections: readonly StageSection[]): CheckResult {
+export function checkStagePolicy(stageId: string, content: string, policy: StagePolicy): CheckResult {
   const text = content.trim()
   if (text === '') {
     return { ok: false, failures: [{ id: 'empty', severity: 'error', message: '阶段产物为空' }] }
   }
   const failures: StageFailure[] = []
-  for (const section of sections) {
-    if (!headingPattern(section.heading).test(text)) {
-      failures.push({ id: section.id, severity: 'error', message: section.message })
+  for (const output of policy.playbook.outputs) {
+    if (!output.required) continue
+    if (!headingPattern(output.label).test(text)) {
+      failures.push({ id: output.id, severity: 'error', message: `缺少「${output.label}」章节` })
       continue
     }
-    if (section.evidence !== undefined && !section.evidence.pattern.test(text)) {
-      failures.push({ id: section.id, severity: 'error', message: section.evidence.message })
+    const evidence = sectionEvidence(stageId, output.id)
+    if (evidence !== undefined && !evidence.pattern.test(text)) {
+      failures.push({ id: output.id, severity: 'error', message: evidence.message })
     }
   }
   return { ok: failures.length === 0, failures }
 }
 
-const submitApi = (spec: StageExtensionSpec): ControlledApiDefinition<SubmitInput, LoomArtifactWriteOutput> => ({
-  method: `${spec.id}.submit`,
+const submitApi = (stageId: string): ControlledApiDefinition<SubmitInput, LoomArtifactWriteOutput> => ({
+  method: `${stageId}.submit`,
   parse: parseSubmitInput,
   handle: async (input, _caller, services) => services.artifacts.write(input),
 })
 
-const listApi = (spec: StageExtensionSpec): ControlledApiDefinition<Record<string, never>, { readonly items: readonly StageArtifact[] }> => ({
-  method: `${spec.id}.list`,
+const listApi = (stageId: string): ControlledApiDefinition<Record<string, never>, { readonly items: readonly StageArtifact[] }> => ({
+  method: `${stageId}.list`,
   parse: () => ({}),
   handle: async (_input, _caller, services) => ({ items: await services.artifacts.list() }),
 })
 
-const checkApi = (spec: StageExtensionSpec): ControlledApiDefinition<CheckInput, CheckResult> => ({
-  method: `${spec.id}.check`,
+const checkApi = (stageId: string): ControlledApiDefinition<CheckInput, CheckResult> => ({
+  method: `${stageId}.check`,
   parse: parseCheckInput,
   handle: async (input, _caller, services) => {
     const items = await services.artifacts.list()
-    return checkStageSections(input.content ?? items.at(-1)?.content ?? '', spec.sections)
+    const policy = await services.stagePolicy?.() ?? builtinStagePolicy(stageId)
+    if (policy === undefined) {
+      return { ok: false, failures: [{ id: 'policy_missing', severity: 'error', message: '缺少阶段规范，无法校验产物' }] }
+    }
+    return checkStagePolicy(stageId, input.content ?? items.at(-1)?.content ?? '', policy)
   },
 })
 
 /**
  * Build one stage extension with the shared artifact contract.
  *
- * @param spec - stage identity, gate checks and required sections.
+ * @param id - stage identity, also the controlled API prefix.
  * @returns the extension definition registered at startup.
  */
-export function createStageExtension(spec: StageExtensionSpec): LoomExtensionDefinition<Record<string, never>> {
-  const extensionId = brandString<LoomExtensionId>(spec.id)
+export function createStageExtension(id: string): LoomExtensionDefinition<Record<string, never>> {
   return {
-    id: extensionId,
+    id: brandString<LoomExtensionId>(id),
     defaultEnabled: true,
-    gateChecks: spec.gateChecks,
     profileConfig: {},
     validateProfileConfig: validateEmptyProfileConfig,
     activate: (context) => {
       const disposers = [
-        context.registerControlledApi(submitApi(spec)),
-        context.registerControlledApi(listApi(spec)),
-        context.registerControlledApi(checkApi(spec)),
+        context.registerControlledApi(submitApi(id)),
+        context.registerControlledApi(listApi(id)),
+        context.registerControlledApi(checkApi(id)),
       ]
       return { dispose: () => { for (const dispose of disposers) dispose() } }
     },

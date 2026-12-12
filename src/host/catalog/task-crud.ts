@@ -73,6 +73,7 @@ export async function createTask(runtime: TaskCrudRuntime, versionId: TaskRecord
       priority,
       updatedAt: nowIso(),
       ...(flow === undefined ? {} : { flow, flowState: initialFlowState(flow) }),
+      ...(options.devPolicy === undefined ? {} : { devPolicy: options.devPolicy }),
     }
     draft.tasks.push(record)
     runtime.recordAudit(draft, 'task.created', 'human', { taskId: record.id, detail: admittedTitle })

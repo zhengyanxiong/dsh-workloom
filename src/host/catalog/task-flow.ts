@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto'
 import { completeFlowTask, transitionTask as transitionTaskState } from '../../domain/task.ts'
 import { startFlowState, type StageArtifact, type TaskFlowState } from '../../domain/flow.ts'
+import { attachRunArtifact } from '../../domain/stage-run.ts'
 import type { AuditEntry, AuditEvent } from '../../domain/audit.ts'
 import type { CatalogSnapshot, TaskRecord } from '../../api/records.ts'
 import type { ApplyStageStateInput } from './contract.ts'
@@ -133,6 +134,31 @@ export function attachStageArtifactFile(
       taskId,
       detail: `artifact file ${String(current.stageId)}`,
     })
+    return next
+  })
+}
+
+/**
+ * Record a submitted artifact on the run that produced it.
+ *
+ * @param runtime - catalog transaction surface.
+ * @param taskId - task identity.
+ * @param artifactId - artifact identity already stored on the task.
+ * @returns the task after the update, or the unchanged task when no run matches.
+ */
+export function recordStageRunArtifact(
+  runtime: TaskFlowRuntime,
+  taskId: TaskRecord['id'],
+  artifactId: string,
+): Promise<TaskRecord> {
+  return runtime.transaction(draft => {
+    const task = taskIn(draft, taskId)
+    const artifact = task.artifacts?.find(candidate => candidate.id === artifactId)
+    if (artifact === undefined || task.flowState === undefined) return task
+    const flowState = attachRunArtifact(task.flowState, artifact.stageId, artifactId)
+    if (flowState === task.flowState) return task
+    const next: TaskRecord = { ...task, flowState, updatedAt: nowIso() }
+    draft.tasks[draft.tasks.indexOf(task)] = next
     return next
   })
 }

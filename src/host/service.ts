@@ -359,7 +359,13 @@ export default class LoomService extends TypertRemoteService {
   generateLock(request: GenerateLockRequest): Promise<Lock> { return this.operations.generateLock(operation => this.run(operation), request) }
 
   @Remote
-  createTask(request: CreateTaskRequest): Promise<TaskRecord> { return this.operations.createTask(operation => this.run(operation), request) }
+  createTask(request: CreateTaskRequest): Promise<TaskRecord> {
+    return this.operations.createTask(
+      operation => this.run(operation),
+      request,
+      projectId => this.flowHost.resolveDevPolicy(projectId),
+    )
+  }
 
   @Remote
   updateTask(request: UpdateTaskRequest): Promise<TaskRecord> { return this.operations.updateTask(operation => this.run(operation), request) }

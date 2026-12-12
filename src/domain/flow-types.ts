@@ -67,6 +67,10 @@ export interface StageRecord {
   readonly completionBasis?: CompletionBasis | undefined
   readonly enteredAt?: string | undefined
   readonly updatedAt?: string | undefined
+  /** Effective run; a stage that has not started a run leaves this absent. */
+  readonly currentRunId?: string | undefined
+  /** Recent executions, oldest first; bounded by {@link STAGE_RUN_LIMIT}. */
+  readonly runs?: readonly StageRun[] | undefined
 }
 
 export interface StageHistoryEntry {
@@ -76,6 +80,34 @@ export interface StageHistoryEntry {
   readonly to: StageStatus
   readonly by: StageActor
   readonly note?: string | undefined
+}
+
+/** Lifecycle of one stage execution attempt. */
+export type StageRunStatus = 'running' | 'awaiting_review' | 'passed' | 'failed' | 'cancelled'
+
+/** Outcome of one automated check attached to a run. */
+export interface StageRunCheck {
+  readonly status: 'queued' | 'running' | 'passed' | 'failed' | 'error' | 'timeout'
+  readonly jobId?: string | undefined
+  readonly summary?: string | undefined
+}
+
+/** One recorded execution of a stage; a stage may run many times. */
+export interface StageRun {
+  readonly id: string
+  readonly stageId: FlowExtensionId
+  /** 1-based position among this stage's runs. */
+  readonly iteration: number
+  readonly status: StageRunStatus
+  readonly sessionId?: string | undefined
+  readonly attemptId?: string | undefined
+  /** Resolved dev policy this run executed under. */
+  readonly devPolicyRevision?: string | undefined
+  readonly profileSources?: readonly { readonly profileId: string; readonly revision: string }[] | undefined
+  readonly artifactIds: readonly string[]
+  readonly check?: StageRunCheck | undefined
+  readonly startedAt: string
+  readonly finishedAt?: string | undefined
 }
 
 export interface TaskFlowState {
@@ -94,6 +126,8 @@ export interface StageArtifact {
   readonly externalRef: string
   /** Host-written Markdown copy of the artifact, when the Host keeps one on disk. */
   readonly filePath?: string | undefined
+  /** Stage run that produced this artifact. */
+  readonly runId?: string | undefined
 }
 
 export interface StageActivity {
@@ -106,3 +140,4 @@ export interface StageActivity {
 export const STAGE_ARTIFACT_MAX_CHARS = 65_536
 export const STAGE_FEEDBACK_MAX_CHARS = 2_000
 export const STAGE_HISTORY_LIMIT = 20
+export const STAGE_RUN_LIMIT = 10

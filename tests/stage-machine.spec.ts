@@ -8,6 +8,22 @@ import {
 import type { TaskRecord } from '../src/api/records.ts'
 import type { Lock } from '../src/domain/task.ts'
 import { BUILTIN_STAGE_PLAYBOOKS } from '../src/host/extensions/stage-playbook-defaults.ts'
+import type { StagePolicy } from '../src/api/dev-profile.ts'
+import { syncStageRuns } from '../src/domain/stage-run.ts'
+
+/** Build the shipped stage policy with the checks a test wants to observe. */
+function policyFor(extensionId: string, checks: readonly { id: string; label: string }[]): StagePolicy {
+  const shipped = BUILTIN_STAGE_PLAYBOOKS[extensionId]
+  if (shipped === undefined) throw new Error(`unknown stage ${extensionId}`)
+  return {
+    playbook: shipped.playbook,
+    checks,
+    requiredInputs: [],
+    references: [],
+    examples: [],
+    updatedAt: '1970-01-01T00:00:00.000Z',
+  }
+}
 
 const requirement = brandString<FlowExtensionId>('requirement')
 const taskId = brandString<TaskRecord['id']>('task-1')
@@ -51,7 +67,10 @@ function makeTask(flow: TaskFlowConfig): TaskRecord {
     }],
     title: 'task',
     flow,
-    flowState: startFlowState(flow, initialFlowState(flow)),
+    flowState: syncStageRuns(startFlowState(flow, initialFlowState(flow)), {
+      id: 'run-0',
+      at: '2026-12-07T00:00:00.000Z',
+    }),
   }
 }
 
@@ -68,7 +87,7 @@ function fakeStore(flow: TaskFlowConfig, checks: readonly { id: string; label: s
       }
       return task
     },
-    extensionChecks: async () => checks,
+    stagePolicy: async (_taskId, stageId) => policyFor(stageId, checks),
     latestArtifact: async () => artifact,
     isExtensionEnabled: async () => true,
     listTasks: async () => [task],
@@ -86,6 +105,7 @@ describe('stage machine', () => {
     expect(task.status).toBe('running')
     expect(task.flowState?.stages[0]?.status).toBe('awaiting_review')
     expect(task.flowState?.stages[0]?.gate?.checks).toEqual(stageChecks)
+    expect(task.flowState?.stages[0]?.runs?.[0]).toMatchObject({ iteration: 1, status: 'awaiting_review' })
   })
 
   it('refuses a human review without an artifact', async () => {
@@ -103,6 +123,7 @@ describe('stage machine', () => {
     const approved = await machine.action({ taskId, action: 'approve' })
     expect(approved.status).toBe('completed')
     expect(approved.flowState?.stages[0]?.completionBasis).toBe('user')
+    expect(approved.flowState?.stages[0]?.runs?.[0]).toMatchObject({ iteration: 1, status: 'passed' })
   })
 
   it('continues the next stage in the bound session after approval', async () => {
@@ -184,6 +205,7 @@ describe('stage machine', () => {
     })
     const retried = await machine.action({ taskId, action: 'retry' })
     expect(retried.flowState?.stages[0]?.status).toBe('running')
+    expect(retried.flowState?.stages[0]?.runs?.map(run => run.status)).toEqual(['failed', 'running'])
     const failedAgain = await machine.onExtensionResult({
       taskId, extensionId: requirement, method: 'requirement.check',
       result: { ok: false, failures: [{ id: 'e', severity: 'error', message: 'bad' }] },
@@ -203,7 +225,7 @@ describe('stage machine extension availability', () => {
     const store: StageMachineStore = {
       readTask: async () => task,
       updateFlow: async (_taskId, input) => { task = { ...task, flowState: input.flowState }; return task },
-      extensionChecks: async () => stageChecks,
+      stagePolicy: async (_taskId, stageId) => policyFor(stageId, stageChecks),
       latestArtifact: async () => artifact,
       isExtensionEnabled: async () => false,
       listTasks: async () => [task],
@@ -276,7 +298,6 @@ it('sends the next stage playbook after approval', async () => {
     ],
   }
   const store = fakeStore(twoStageFlow, stageChecks)
-  store.stagePlaybook = async () => BUILTIN_STAGE_PLAYBOOKS.design?.playbook
   const followup = vi.fn()
   const machine = new StageMachine(store, followup)
   await machine.onReviewRequested({ taskId, sessionId: 'session-1' })

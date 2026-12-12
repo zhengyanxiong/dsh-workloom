@@ -2,8 +2,6 @@
  * Stage playbooks: the maintained per-stage instructions, completion criteria
  * and output contract for one dev-flow stage.
  */
-import type { GateCheck } from './extensions.ts'
-
 /** One Markdown section the stage artifact must contain. */
 export interface StagePlaybookOutput {
   readonly id: string
@@ -34,8 +32,6 @@ export interface StagePlaybookView {
   readonly playbook: StagePlaybook
   /** Shipped defaults, used to lock required sections and show reset state. */
   readonly builtin: StagePlaybook
-  /** Static gate checks owned by the stage extension. */
-  readonly gateChecks: readonly GateCheck[]
   readonly revision: string
   readonly isCustom: boolean
   readonly updatedAt?: string

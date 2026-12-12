@@ -158,6 +158,7 @@ export function LoomRouteContent(props: LoomRouteContentProps): JSX.Element {
             ouroborosConfig={ouroborosConfig}
             updateOuroborosConfig={updateOuroborosConfig}
             devFlow={devFlow}
+            projects={snapshot?.projects ?? []}
             onCatalogChanged={onCatalogChanged}
           />
         : route === 'session' && selected === undefined

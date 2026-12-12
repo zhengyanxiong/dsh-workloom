@@ -15,6 +15,7 @@ import type { WorkspaceMode, WorkspaceRepositoryBinding } from '../../domain/wor
 import type { WorkspaceRepositoryChanges } from '../../git/workspace.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskPriority, TaskRecord, TemporarySessionRecord, VersionRecord, WorkspaceArchiveProgress, WorkspaceArtifactRecord, WorkspaceRecord } from '../../api/records.ts'
 import type { WorkspacePlan } from '../../api/workspace-requests.ts'
+import type { ResolvedDevPolicy } from '../../api/dev-profile.ts'
 
 /**
  * A Session's advisory completion report; only a human transition confirms it.
@@ -126,6 +127,8 @@ export interface CreateTaskOptions {
   readonly priority?: TaskPriority | undefined
   /** Declared dev-flow stages; omitted keeps the legacy task lifecycle. */
   readonly flow?: TaskFlowConfig | undefined
+  /** Project policy resolved for the new task; frozen for its whole lifetime. */
+  readonly devPolicy?: ResolvedDevPolicy | undefined
 }
 
 /** Runtime stage patch persisted atomically with an optional task status. */
@@ -208,6 +211,8 @@ export interface Catalog {
   addStageArtifact(taskId: TaskRecord['id'], input: Omit<StageArtifact, 'id' | 'at' | 'updatedAt'> & { readonly id?: string | undefined }): Promise<StageArtifact>
   /** Record the Host-written Markdown copy for an artifact created before files were kept. */
   attachStageArtifactFile(taskId: TaskRecord['id'], artifactId: string, filePath: string): Promise<TaskRecord>
+  /** Record a submitted artifact on the stage run that produced it. */
+  recordStageRunArtifact(taskId: TaskRecord['id'], artifactId: string): Promise<TaskRecord>
   /**
    * Record one Agent report; a review suggestion may move running→review, never to completed.
    */

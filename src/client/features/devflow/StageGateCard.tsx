@@ -42,6 +42,7 @@ export function StageGateCard({ t, task, stage, stageAction, onChanged, agentRun
   const stageName = t(stageLabelKey(String(stage.extensionId)))
   const gateKind = t(gateLabelKey(stage.gate?.kind ?? 'human'))
   const status = t(stageStatusKey(stage.status))
+  const currentRun = stage.runs?.find(item => item.id === stage.currentRunId)
 
   async function run(action: StageActionRequest['action']): Promise<void> {
     if (action === 'reject' && feedback.trim() === '') {
@@ -73,6 +74,8 @@ export function StageGateCard({ t, task, stage, stageAction, onChanged, agentRun
     <header className={classes.banner} data-status={stage.status} data-kind={stage.gate?.kind ?? 'human'}>
       <span className={classes.bannerTitle}>{stageName} {t('stage.gateSuffix')} · {status}</span>
       <span className={classes.bannerMeta}>{gateKind}</span>
+      {currentRun !== undefined && <span className={classes.bannerMeta}>{t('stage.run').replace('{iteration}', String(currentRun.iteration))}</span>}
+      {currentRun?.devPolicyRevision !== undefined && <span className={classes.bannerMeta}>{t('stage.runPolicy').replace('{revision}', currentRun.devPolicyRevision.slice(0, 8))}</span>}
       {stage.status === 'awaiting_review' && <Tag tone="warning">{t('stage.awaitingYou')}</Tag>}
     </header>
     {stage.status === 'awaiting_review' && <p className={classes.bannerHint}>{t('stage.reviewHint')}</p>}

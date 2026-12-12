@@ -11,7 +11,6 @@ import type { LoomDevFlowPort } from '../../../ports/loom-host.ts'
 import { DEFAULT_DEV_FLOW_STAGES, type LoomPreferences } from './LoomSettings.tsx'
 import { LoomDevFlowVariantList } from './LoomDevFlowVariantList.tsx'
 import { LoomDevFlowVariantDetail } from './LoomDevFlowVariantDetail.tsx'
-import { LoomStagePlaybookEditor } from './LoomStagePlaybookEditor.tsx'
 import type { LoomKey } from '../../shared/locales.ts'
 import classes from './LoomSettingsPage.module.css'
 
@@ -24,7 +23,7 @@ interface DevFlowMessage {
 }
 
 /** Which page the dev-flow section is showing. */
-type DevFlowPage = 'overview' | 'persona' | 'stage'
+type DevFlowPage = 'overview' | 'persona'
 
 /** Inputs for the dev-flow settings section. */
 export interface LoomDevFlowSectionProps {
@@ -48,7 +47,6 @@ export function LoomDevFlowSection({ t, preferences, onChange, devFlow, extensio
   const [draft, setDraft] = useState<DevFlowPersona>()
   const [page, setPage] = useState<DevFlowPage>('overview')
   const [detailTab, setDetailTab] = useState<'role' | 'flow'>('role')
-  const [stageId, setStageId] = useState<string>()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<DevFlowMessage>()
@@ -192,11 +190,6 @@ export function LoomDevFlowSection({ t, preferences, onChange, devFlow, extensio
         onSave={() => { void save() }}
         onReload={() => { void reload(true) }}
         onRollback={revision => { void rollback(revision) }}
-        onOpenPlaybook={extensionId => {
-          setStageId(extensionId)
-          setDetailTab('flow')
-          setPage('stage')
-        }}
         onStagesChange={next => onChange({
           ...preferences,
           devFlowStagesByPreset: { ...preferences.devFlowStagesByPreset, [selected.presetId]: next },
@@ -205,18 +198,6 @@ export function LoomDevFlowSection({ t, preferences, onChange, devFlow, extensio
           ...preferences,
           devFlowStagesByPreset: { ...preferences.devFlowStagesByPreset, [selected.presetId]: DEFAULT_DEV_FLOW_STAGES },
         })}
-      />
-    </div>
-  }
-
-  if (page === 'stage' && stageId !== undefined && selected !== undefined) {
-    return <div className={classes.panel}>
-      <LoomStagePlaybookEditor
-        t={t}
-        devFlow={devFlow}
-        stageId={stageId}
-        variantName={selected.name}
-        onBack={() => setPage('persona')}
       />
     </div>
   }

@@ -23,7 +23,6 @@ describe('stage playbook store', () => {
     const views = store.list()
     expect(views.map(view => view.playbook.extensionId)).toEqual(['requirement', 'design', 'code', 'test', 'accept', 'delivery'])
     expect(views[0]?.isCustom).toBe(false)
-    expect(views[0]?.gateChecks.length).toBeGreaterThan(0)
     expect(views[0]?.playbook.outputs.map(output => output.label)).toContain('验收标准')
   })
 

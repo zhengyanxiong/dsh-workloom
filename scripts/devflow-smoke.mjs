@@ -234,10 +234,24 @@ async function checkBrowser(url) {
     for (const text of ['需求可验证', '背景']) {
       if (!String(body).includes(text)) throw new Error(`task detail is missing: ${text}`)
     }
+    const openedSettings = await cdp.evaluate(`(() => {
+      const button = document.querySelector('[aria-label="Settings"], [aria-label="设置"]')
+      button?.click()
+      return button !== null
+    })()`)
+    if (!openedSettings) throw new Error('settings entry was not found')
+    await new Promise(resolvePromise => setTimeout(resolvePromise, 2500))
+    const settingsBody = String(await cdp.evaluate('document.body.innerText'))
+    const settingsExceptions = cdp.events.filter(event => event.method === 'Runtime.exceptionThrown')
+    const titlePresent = settingsBody.includes('Dev profiles') || settingsBody.includes('开发规范')
+    const libraryPresent = settingsBody.includes('builtin-default') && settingsBody.includes('内置默认规范')
+    if (!titlePresent || !libraryPresent) {
+      throw new Error(`dev profiles section missing (title=${String(titlePresent)}, library=${String(libraryPresent)})\nbody=${settingsBody.slice(-2500)}\nexceptions=${JSON.stringify(settingsExceptions).slice(0, 1500)}`)
+    }
     const exceptions = cdp.events.filter(event => event.method === 'Runtime.exceptionThrown')
     if (exceptions.length > 0) throw new Error(`page exception: ${JSON.stringify(exceptions[0])}`)
     cdp.close()
-    console.log('browser: pending approval card rendered')
+    console.log('browser: pending approval card and dev profiles section rendered')
   } catch (error) {
     if (error?.code === 'ENOENT') {
       console.log('browser: skipped (Chrome binary is unavailable)')
@@ -268,12 +282,13 @@ async function main() {
     console.log('4/6 extension inventory')
     const extensions = await call('extensions')
     const requirement = extensions.find(entry => entry.extensionId === 'requirement')
-    assert.equal(requirement?.gateChecks.length, 3)
+    assert.equal(requirement?.defaultEnabled, true)
+    assert.equal(Object.hasOwn(requirement ?? {}, 'gateChecks'), false)
     const ouroboros = extensions.find(entry => entry.extensionId === 'ouroboros')
     assert.equal(ouroboros?.defaultEnabled, true)
     for (const extensionId of ['design', 'code', 'test', 'accept', 'delivery']) {
       const stage = extensions.find(entry => entry.extensionId === extensionId)
-      assert.equal(stage?.gateChecks.length > 0, true, `${extensionId} gate checks missing`)
+      assert.equal(stage !== undefined, true, `${extensionId} extension missing`)
     }
     console.log('5/6 approve path')
     const first = await createBinding(call, 'approve')

@@ -9,6 +9,20 @@ import {
 } from '../src/domain/flow.ts'
 import type { TaskRecord } from '../src/api/records.ts'
 import { BUILTIN_STAGE_PLAYBOOKS } from '../src/host/extensions/stage-playbook-defaults.ts'
+import type { StagePolicy } from '../src/api/dev-profile.ts'
+
+function policyFor(stageId: string, checks: readonly { id: string; label: string }[]): StagePolicy | undefined {
+  const shipped = BUILTIN_STAGE_PLAYBOOKS[stageId]
+  if (shipped === undefined) return undefined
+  return {
+    playbook: shipped.playbook,
+    checks,
+    requiredInputs: [],
+    references: [],
+    examples: [],
+    updatedAt: '1970-01-01T00:00:00.000Z',
+  }
+}
 
 const requirement = brandString<FlowExtensionId>('requirement')
 const design = brandString<FlowExtensionId>('design')
@@ -75,7 +89,7 @@ describe('stage runtime follow-up', () => {
     })
   })
 
-  it('sends the current stage playbook when a Session joins a running stage', async () => {
+  it('sends the resolved stage policy when a Session joins a running stage', async () => {
     let task: TaskRecord = { ...reviewedTask(), flowState: startFlowState(flow, initialFlowState(flow)) }
     const catalog = {
       snapshot: () => ({ tasks: [task] }),
@@ -86,8 +100,8 @@ describe('stage runtime follow-up', () => {
     } as unknown as Catalog
     const host = {
       listExtensions: () => [
-        { extensionId: requirement, defaultEnabled: true, gateChecks: [{ id: 'verifiable', label: '需求可验证' }] },
-        { extensionId: design, defaultEnabled: true, gateChecks: [] },
+        { extensionId: requirement, defaultEnabled: true },
+        { extensionId: design, defaultEnabled: true },
       ],
     } as unknown as LoomExtensionHost
     const promptSession = vi.fn().mockResolvedValue(undefined)
@@ -98,7 +112,7 @@ describe('stage runtime follow-up', () => {
       refresh: () => undefined,
       artifactsDir: '/tmp/loom-test-artifacts',
       promptSession,
-      stagePlaybook: async extensionId => extensionId === 'requirement' ? BUILTIN_STAGE_PLAYBOOKS.requirement?.playbook : undefined,
+      stagePolicy: async (_taskId, stageId) => policyFor(stageId, stageId === 'requirement' ? [{ id: 'verifiable', label: '需求可验证' }] : []),
     })
     await runtime.onSessionAttached(String(taskId), 'session-1')
     expect(promptSession).toHaveBeenCalledWith('session-1', expect.stringContaining('当前阶段：requirement'))

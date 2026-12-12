@@ -236,7 +236,7 @@ describe('extension host inventory', () => {
     const unregister = host.register(fakeDefinition)
 
     expect(host.listExtensions()).toEqual([
-      { extensionId, defaultEnabled: false, gateChecks: [], activated: false, methods: [], capabilities: [] },
+      { extensionId, defaultEnabled: false, activated: false, methods: [], capabilities: [] },
     ])
 
     host.bindSession({ sessionId, taskId })
@@ -343,17 +343,6 @@ describe('extension capability contracts', () => {
 })
 
 describe('extension host stage contracts', () => {
-  it('exposes declared gateChecks before activation', () => {
-    const host = createHost()
-    host.register({
-      ...fakeDefinition,
-      gateChecks: [{ id: 'verifiable', label: '需求可验证' }],
-    })
-    expect(host.listExtensions()[0]?.gateChecks).toEqual([
-      { id: 'verifiable', label: '需求可验证' },
-    ])
-  })
-
   it('passes artifact services into a controlled API handler', async () => {
     const writes: unknown[] = []
     const host = createLoomExtensionHost({

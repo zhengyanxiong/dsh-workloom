@@ -32,6 +32,13 @@ const SERVICE_ERROR_DESCRIPTION: Readonly<Record<string, string>> = {
   stage_playbook_missing: 'the stage playbook is not registered',
   stage_playbook_revision_conflict: 'the stage playbook changed since this page loaded',
   stage_playbook_failed: 'the stage playbook write failed',
+  dev_profile_invalid: 'the development profile is invalid',
+  dev_profile_missing: 'the development profile does not exist',
+  dev_profile_revision_conflict: 'the development profile changed since this page loaded',
+  dev_profile_in_use: 'the development profile is still bound to a project',
+  dev_profile_readonly: 'the shipped development profile is read-only',
+  dev_profile_conflict: 'the project development policy has unresolved conflicts',
+  dev_profile_failed: 'the development profile write failed',
 }
 export function serviceError(code: string, detail?: string): Error {
   const description = SERVICE_ERROR_DESCRIPTION[code] ?? 'the Loom operation failed'

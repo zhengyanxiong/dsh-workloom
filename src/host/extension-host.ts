@@ -100,8 +100,12 @@ const toApiEntry = <Input, Output>(
 ): ApiEntry => ({
   extensionId,
   invoke: async (input, caller) => {
+    const policies = ports?.policies
     const services: LoomExtensionCallServices = {
       artifacts: ports === undefined ? NULL_ARTIFACTS : ports.artifacts.access({ extensionId, caller }),
+      ...(policies === undefined
+        ? {}
+        : { stagePolicy: () => policies.stagePolicy({ extensionId, caller }) }),
     }
     return definition.handle(definition.parse(input), caller, services)
   },
@@ -302,7 +306,6 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
         return {
           extensionId: definition.id,
           defaultEnabled: definition.defaultEnabled,
-          gateChecks: definition.gateChecks ?? [],
           activated: record !== undefined,
           methods: [...(record?.apis.keys() ?? [])],
           capabilities: [...(record?.capabilities ?? [])],

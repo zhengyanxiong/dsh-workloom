@@ -4,19 +4,25 @@ Dev-flow is a first-class Workloom capability, not an optional plugin bundle.
 The earlier separate dev-flow monorepo is archived; its Git history is retained,
 and no dev-flow package needs to be installed.
 
-The next architecture — reusable project dev profiles, stage policies and
-StageRun observability — is written down in
-[dev-flow-project-profile-design.md](dev-flow-project-profile-design.md). It is a
-design draft, not implemented.
+Reusable project dev profiles, per-stage policies, policy-driven checks and
+StageRun observability are implemented as described in
+[dev-flow-project-profile-design.md](dev-flow-project-profile-design.md).
 
 ## Where the code lives
 
 | Area | Location |
 |---|---|
 | Requirement stage | `src/host/extensions/requirement.ts` |
-| Requirement parse/check | `src/host/extensions/requirement-parse.ts` |
 | Additional stages | `src/host/extensions/stages.ts` |
 | Shared stage contract | `src/host/extensions/stage-extension.ts` |
+| Section evidence registry | `src/host/extensions/section-evidence.ts` |
+| Shipped profiles | `src/host/extensions/stage-policy-defaults.ts`, `src/host/extensions/backend-standard-profile.ts` |
+| Policy merge and conflicts | `src/shared/dev-policy.ts` |
+| Stage prompt budget | `src/shared/dev-profile-prompt.ts` |
+| Profile repository | `src/host/service/dev-profile-store.ts` |
+| Profile Remote | `src/host/dev-profile-service.ts` |
+| Profile Settings UI | `src/client/features/settings/LoomDevProfilesSection.tsx` |
+| Stage run recording | `src/domain/stage-run.ts` |
 | Ouroboros test stage (Host) | `src/host/extensions/ouroboros/` |
 | Built-in registration | `src/host/extensions/builtin.ts` |
 | Dev-flow UI | `src/client/features/devflow/` |
@@ -37,8 +43,12 @@ variants, so an isolated profile only needs `dsh-workloom`.
 ## Contracts
 
 - A task declares `flow.stages`; the Host persists `flowState` and `artifacts`.
-- Extensions declare `gateChecks`; the stage machine resolves flow overrides over
-  the extension default.
+- Each task freezes a resolved `devPolicy` snapshot at creation. The stage machine
+  reads reviewer checks and output sections from that snapshot, never from an
+  extension-declared checklist.
+- Extensions only expose `<stage>.submit`, `<stage>.list` and `<stage>.check`. A
+  check validates the artifact against the outputs of the active stage policy and
+  the code-owned evidence registry.
 - Controlled API handlers receive Host-owned artifact services (`submit`,
   `list`, `read`); artifacts are bounded and use `expectedUpdatedAt` for the
   optimistic lock.
@@ -49,6 +59,8 @@ variants, so an isolated profile only needs `dsh-workloom`.
   admitting the prompt; the Agent continues automatically.
 - The UI hardcodes the six stage labels because dev-flow is built in; there is no
   "no extensions installed" half-state.
+- `gateChecks` is no longer part of `LoomExtensionInfo`; `Settings → 扩展` only owns
+  availability and activation state.
 
 ## Artifact storage
 
@@ -116,23 +128,73 @@ per preset id; new tasks use the flow of the default variant.
 The Loom-local default flow remains a browser preference; the persona is
 profile-owned.
 
-## Stage playbooks
+## Project dev profiles
 
-Each stage has a maintained playbook: the goal, how-to instructions, additional
-done criteria and the output contract. The six shipped defaults live in
-`src/host/extensions/stage-playbook-defaults.ts`; user overrides live in
-`<DSH_HOME>/loom/stage-playbooks.json` (mode `0600`) with revision locking, a
-20-entry history, reset to built-in and restore.
+A development profile is a reusable, per-stage contract: goal, how-to
+instructions, additional done criteria, output sections, reviewer checks,
+required inputs, project commands, Ouroboros settings, references and examples.
+Presets stay what they were — persona and tool composition — and profiles stay
+what they are — engineering standards. A preset does not carry a profile.
 
-`Settings → 开发流程 → 变体详情 → 编排` adds a **阶段手册** action to every
-stage card. The detail page edits the goal, instructions, additional criteria
-and output descriptions; built-in gate checks and required output labels stay
-code-owned and read-only. Its preview shows the exact stage instruction.
+`Settings → 开发规范` has two tabs:
 
-The Host reads the effective playbook when a Session joins a running stage and
-when a human gate advances, retries, falls back or resumes, then sends the
-formatted stage brief. Existing running stages keep the instruction they already
-received; saves apply from the next stage entry.
+- **规范库** lists shipped and user profiles with scope, revision, stage count and
+  how many projects use them. A shipped profile is read-only; copying one creates
+  an editable profile. Each profile is edited by stage tab and shows the exact
+  rendered stage instruction with its size estimate.
+- **项目绑定** picks a project, orders the profiles it references, records project
+  overrides and settles conflicts. The resolved policy preview lists the output and
+  check counts per stage.
+
+Shipped profiles:
+
+| Profile | Purpose |
+|---|---|
+| `builtin-default` | Generated from the shipped stage playbook defaults; the baseline every project inherits |
+| `backend-standard` | Fuller requirement/design/code/test contracts, project commands and a real Ouroboros run requirement |
+
+Storage is `<DSH_HOME>/loom/dev-profiles.json` (mode `0600`), beside the catalog.
+It holds profiles, a 20-entry revision history per profile and project bindings.
+`DevProfileRepository` is the storage seam; a SQLite implementation can replace
+the file without touching prompt injection, checks or the Settings page.
+
+Resolution order is `builtin-default → referenced profiles → project overrides`.
+Within one scope the newest edit wins; when a broader-scope profile edited the
+same rule later than a more specific one, resolution reports a conflict instead of
+picking a side. A conflicted project policy blocks new task creation until the
+user chooses **保留更具体** or **采用更宽范围** in the binding page.
+
+Legacy global stage playbooks (`stage-playbooks.json`) are imported once into the
+`legacy-custom` shared profile and kept as the implicit binding for projects that
+never chose a profile, so existing tasks keep their behaviour. New projects should
+bind `builtin-default` or a copied profile explicitly.
+
+## Stage prompt injection
+
+The stage machine injects one brief per stage entry:
+
+- when a Session joins a running stage;
+- when a human gate advances into the next stage;
+- on retry, fallback and resume.
+
+The brief is rendered from the task's frozen `devPolicy` only. There is no second
+injection of the global stage playbook. References and examples are injected as
+paths, not contents; required inputs and the previous stage are summarized, and
+the whole brief is capped at 12,000 characters (about 6k tokens). Over-budget
+briefs drop examples, then references, then required-input detail, then trim
+instructions and output descriptions. Stage Run records what was trimmed.
+
+## Stage runs
+
+A stage can run many times. Entering a running stage opens a `StageRun` with a
+1-based iteration, the Session, the attempt, the dev policy revision and the
+profile sources. The run is finalized to `awaiting_review`, `passed`, `failed` or
+`cancelled` when the stage leaves `running`; retrying a failed stage appends a new
+iteration instead of overwriting the previous one.
+
+Submitted artifacts record their `runId`, and checks record their status and
+summary on the current run. The task stage pane shows the current run number, the
+policy revision, the artifact count and the per-stage run list.
 
 ## Extension availability during a flow
 
@@ -186,12 +248,16 @@ is complete.
 The preset/persona path needs the profile config editor, which the base bundle
 mounts. On an isolated instance:
 
-1. Open `Settings → 开发流程`; the three variants and the four persona fields
+1. Open `Settings → 开发规范`; the two shipped profiles should load. Create a
+   profile, bind it to a project, and check the resolved preview.
+2. Open a task; the stage pane should show the current run number and the policy
+   revision once a stage starts.
+3. Open `Settings → 开发流程`; the three variants and the four persona fields
    should load.
-2. Edit a persona and save; the revision timeline should gain a row and the
+4. Edit a persona and save; the revision timeline should gain a row and the
    current persona should show the new revision.
-3. Restore the previous row; the persona text should return.
-4. Open a task session's `测试` tab; it should list that task's Ouroboros runs
+5. Restore the previous row; the persona text should return.
+6. Open a task session's `测试` tab; it should list that task's Ouroboros runs
    and render the selected report.
 
 The Tests tab needs a reachable Ouroboros Master and a configured password in

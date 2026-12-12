@@ -73,6 +73,64 @@ const extensionConfigSchema = z.strictObject({ enabled: z.boolean().optional() }
 /** Extension availability overrides, keyed by extension id. */
 const extensionMapSchema = z.record(z.string().min(1).max(120), extensionConfigSchema)
 const gateCheckSchema = z.strictObject({ id: text, label: text })
+const stagePolicyOutputSchema = z.strictObject({
+  id: text,
+  label: text,
+  required: z.boolean(),
+  description: z.string().max(500),
+})
+const stagePolicySchema = z.strictObject({
+  playbook: z.strictObject({
+    extensionId: text,
+    goal: z.string().max(500),
+    instructions: z.string().max(4000),
+    doneCriteria: z.array(z.string().max(300)).max(20),
+    outputs: z.array(stagePolicyOutputSchema).max(12),
+  }),
+  checks: z.array(gateCheckSchema).max(20),
+  requiredInputs: z.array(z.string().max(200)).max(20),
+  commands: z.strictObject({
+    lint: z.string().max(200).optional(),
+    typecheck: z.string().max(200).optional(),
+    test: z.string().max(200).optional(),
+    smoke: z.string().max(200).optional(),
+  }).optional(),
+  ouroboros: z.strictObject({
+    envId: z.string().max(100),
+    casePrefix: z.string().max(40),
+    requireRealRun: z.boolean(),
+  }).optional(),
+  references: z.array(z.string().max(4096)).max(8),
+  examples: z.array(z.string().max(4096)).max(8),
+  updatedAt: isoTimestamp,
+  ruleUpdatedAt: z.record(z.string(), isoTimestamp).optional(),
+})
+const policySourceSchema = z.strictObject({ profileId: text, revision: z.string().max(40) })
+const policyConflictSideSchema = z.strictObject({
+  profileId: text,
+  revision: z.string().max(40),
+  updatedAt: isoTimestamp,
+  value: z.union([z.string(), z.boolean(), stagePolicyOutputSchema, gateCheckSchema]),
+})
+const policyConflictSchema = z.strictObject({
+  stageId: text,
+  ruleKind: z.enum([
+    'goal', 'instructions', 'output', 'doneCriterion', 'check',
+    'command', 'ouroboros', 'input', 'reference', 'example',
+  ]),
+  ruleId: text.optional(),
+  specific: policyConflictSideSchema,
+  broader: z.array(policyConflictSideSchema).max(10),
+})
+const resolvedDevPolicySchema = z.strictObject({
+  projectId: text,
+  stages: z.record(z.string(), stagePolicySchema),
+  sources: z.array(policySourceSchema).max(10),
+  conflicts: z.array(policyConflictSchema).max(200),
+  status: z.enum(['resolved', 'conflicted']),
+  revision: z.string().max(40),
+  resolvedAt: isoTimestamp,
+})
 const gateSpecSchema = z.strictObject({
   kind: z.enum(['auto', 'human']),
   checks: z.array(gateCheckSchema).max(20).optional(),
@@ -97,6 +155,24 @@ const gateStateSchema = z.strictObject({
   checks: z.array(gateCheckSchema).max(20),
 })
 const stageStatusSchema = z.enum(['pending', 'running', 'awaiting_review', 'passed', 'failed', 'skipped', 'paused'])
+const stageRunSchema = z.strictObject({
+  id: text,
+  stageId: id<'loom.extension.id'>(),
+  iteration: z.number().int().positive(),
+  status: z.enum(['running', 'awaiting_review', 'passed', 'failed', 'cancelled']),
+  sessionId: z.string().max(200).optional(),
+  attemptId: z.string().max(200).optional(),
+  devPolicyRevision: z.string().max(40).optional(),
+  profileSources: z.array(policySourceSchema).max(10).optional(),
+  artifactIds: z.array(text).max(20),
+  check: z.strictObject({
+    status: z.enum(['queued', 'running', 'passed', 'failed', 'error', 'timeout']),
+    jobId: z.string().max(200).optional(),
+    summary: z.string().max(2000).optional(),
+  }).optional(),
+  startedAt: isoTimestamp,
+  finishedAt: isoTimestamp.optional(),
+})
 const stageRecordSchema = z.strictObject({
   extensionId: id<'loom.extension.id'>(),
   status: stageStatusSchema,
@@ -107,6 +183,8 @@ const stageRecordSchema = z.strictObject({
   completionBasis: z.enum(['user', 'auto']).optional(),
   enteredAt: isoTimestamp.optional(),
   updatedAt: isoTimestamp.optional(),
+  currentRunId: text.optional(),
+  runs: z.array(stageRunSchema).max(10).optional(),
 })
 const stageHistorySchema = z.strictObject({
   at: isoTimestamp,
@@ -130,6 +208,7 @@ const stageArtifactSchema = z.strictObject({
   by: z.enum(['agent', 'human', 'machine']),
   externalRef: z.string().max(500),
   filePath: z.string().max(4096).optional(),
+  runId: text.optional(),
 })
 const taskSchema = z.strictObject({
   id: id<'loom.task'>(),
@@ -148,6 +227,7 @@ const taskSchema = z.strictObject({
   flow: taskFlowConfigSchema.optional(),
   flowState: taskFlowStateSchema.optional(),
   artifacts: z.array(stageArtifactSchema).max(20).optional(),
+  devPolicy: resolvedDevPolicySchema.optional(),
 })
 const preparationRepositorySchema = z.strictObject({
   sourceId: id<'loom.source'>(),

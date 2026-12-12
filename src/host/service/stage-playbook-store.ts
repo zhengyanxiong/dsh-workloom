@@ -188,7 +188,6 @@ export class StagePlaybookStore {
     return {
       playbook,
       builtin: builtin.playbook,
-      gateChecks: builtin.gateChecks,
       revision: revisionOf(playbook),
       isCustom: override !== undefined,
       ...(revisions[0] === undefined ? {} : { updatedAt: revisions[0].savedAt }),

@@ -4,10 +4,10 @@ Package version stays **0.3.6** until every dev-flow phase is complete. The six
 stages, the stage machine, artifacts, the right-side Diff, automatic
 continuation, preset variants, persona editing and the Tests tab are in place.
 
-The next architecture is designed in
-[dev-flow-project-profile-design.md](dev-flow-project-profile-design.md): reusable
-project dev profiles, per-stage policies, StageRun history and policy-driven
-checks. It is not implemented.
+Project dev profiles, per-stage policies, policy-driven checks and StageRun
+history are implemented per
+[dev-flow-project-profile-design.md](dev-flow-project-profile-design.md). The
+remaining work below is what the implementation still lacks.
 
 ## Done
 
@@ -34,6 +34,19 @@ checks. It is not implemented.
 - The Tests tab was verified against a real local Ouroboros Master: three runs
   loaded for the task, the passed report rendered 17 steps and 45/45
   assertions, and task attribution replaced the earlier "unattributed" tag.
+- Reusable development profiles with a shipped `builtin-default` and
+  `backend-standard`, a project binding UI, revision history, optimistic locking
+  and legacy playbook import.
+- Layered policy resolution: more specific wins, same-scope newest wins, and a
+  newer broader edit becomes a user-decided conflict that blocks new tasks.
+- Task policy snapshot at creation; stage prompts and reviewer checks read the
+  snapshot only, so profile edits never rewrite an in-flight task.
+- Policy-driven checks: output sections come from the active policy, evidence
+  patterns stay code-owned, and `LoomExtensionInfo.gateChecks` is gone.
+- StageRun history per stage: iteration, session, attempt, policy revision,
+  artifacts and check outcome, shown in the task stage pane.
+- Stage prompt budget: only the current stage is injected, capped at 12k
+  characters, with examples/references/instructions trimmed before the cap.
 - `typecheck`, `test`, `build`, `smoke` and `devflow:smoke` pass.
 
 ## Remaining
@@ -51,37 +64,50 @@ checks. It is not implemented.
 
 ### P1 — design completeness
 
-2. **Automatic gates and evidence collection**
-   - Current: all six stages default to human gates; code/test/accept/delivery
-     evidence is text the Agent submits.
-   - Design: code/test/delivery are automatic gates.
-   - Remaining: decide the default gate policy; collect workspace diff and
-     lint/typecheck for code, bind an Ouroboros run/report to test, and surface
-     CI/deployment results for delivery.
+2. **Real evidence for code and test**
+   - code: v1 validates the commands and results the Agent submits. Running
+     `commands.lint/typecheck/test` through DSH jobs and sandbox, with timeouts and
+     human-gate degradation, is still missing.
+   - test: `requireRealRun` is stored and injected, and the report chapter must
+     contain a run id or link, but the Host does not yet query Ouroboros to prove
+     that run exists and passed. Unreachable Ouroboros should degrade to a human
+     gate.
    - Effort: L. Risk: long checks, credentials, non-deterministic CI.
 
-3. **Floating approval entry**
+3. **Project override editor coverage**
+   - The binding page edits goal and instructions. Overrides for outputs, checks,
+     commands, Ouroboros and required inputs already work through the data model
+     and Remote; they need the same form.
+   - Effort: M.
+
+4. **SQLite repository**
+   - `DevProfileRepository` is the seam. The JSON file already uses the relational
+     shape (`profile`, `stage`, `binding`, `binding override`, `conflict
+     resolution`, `revision`). Swapping in SQLite must not change UI or task
+     behaviour.
+   - Effort: M.
+
+5. **Floating approval entry**
    - Current: sidebar pending list, tab-title badge and system notification.
    - Design: a floating "stage complete, please review" card that does not
      require opening the task.
    - Remaining: a floating/side surface abstraction sharing the same gate data.
    - Effort: M.
 
-4. **Settings flow canvas**
-   - Current: ordered stage cards with gate toggles in the task form and
-     Settings.
+6. **Settings flow canvas**
+   - Current: ordered stage cards with gate toggles in the task form and Settings.
    - Remaining, if prototype fidelity is required: a card/React Flow canvas in
      Settings with persistence and a revision lock.
    - Effort: M.
 
-5. **Real-Agent failure paths**
+7. **Real-Agent failure paths**
    - Remaining: verify reject, retry, fallback, takeover and check-timeout
      degradation with a real Agent, not only unit tests.
    - Effort: M verification.
 
-6. **Theme QA**
-   - Verify the new Settings, artifact Markdown, right-side Diff and sticky
-     headers in both light and dark themes.
+8. **Theme QA**
+   - Verify the new Settings profile pages, conflict cards, artifact Markdown,
+     right-side Diff and sticky headers in both light and dark themes.
    - Effort: S.
 
 ### P2 — optional / later
@@ -90,4 +116,3 @@ checks. It is not implemented.
   credential store.
 - Revisit the 20-artifact retention bound and artifact history.
 - Refresh README screenshots and architecture/design diagrams.
-- Update the external design document after the release decision.

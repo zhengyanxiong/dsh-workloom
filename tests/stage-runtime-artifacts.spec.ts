@@ -28,6 +28,7 @@ describe('stage runtime artifacts', () => {
         stored.push(artifact)
         return artifact
       },
+      recordStageRunArtifact: async () => ({ id: taskId }),
     } as unknown as Catalog
     const host = { listExtensions: () => [] } as unknown as LoomExtensionHost
     const runtime = new StageRuntime({

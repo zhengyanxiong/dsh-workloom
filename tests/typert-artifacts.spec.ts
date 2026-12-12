@@ -85,10 +85,11 @@ it('keeps the workspace plan and partial acknowledgement in the generated RPC sc
 it('keeps the dev-flow task fields and stage action in generated schemas', () => {
   for (const name of ['typert.host.js', 'typert.remote-client.js']) {
     const source = artifact(name)
-    for (const field of ['flow', 'flowState', 'artifacts', 'gateChecks']) {
+    for (const field of ['flow', 'flowState', 'artifacts', 'devPolicy', 'currentRunId', 'runs']) {
       expect(source, `${name}: ${field}`).toContain(`'${field}'`)
     }
     expect(source, name).toContain('stageAction')
+    expect(source, name).toContain('loomDevProfiles')
   }
   const stageAction = remoteClient.methods['loom/stageAction']
   expect(stageAction).toBeDefined()

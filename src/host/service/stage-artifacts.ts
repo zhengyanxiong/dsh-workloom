@@ -25,6 +25,8 @@ export interface StageArtifactRuntime {
   readonly store: StageArtifactStore
   readonly stageId: FlowExtensionId
   readonly externalRef: string
+  /** Resolve the running stage run this write belongs to, when one exists. */
+  readonly runId?: (() => Promise<string | undefined>) | undefined
 }
 
 /**
@@ -52,12 +54,14 @@ export function createStageArtifactAccess(runtime: StageArtifactRuntime): LoomAr
     if (input.expectedUpdatedAt !== undefined && input.expectedUpdatedAt !== current?.updatedAt) {
       throw new LoomExtensionError('revision-conflict', 'the artifact changed since the expected revision')
     }
+    const runId = await runtime.runId?.()
     const artifact = await runtime.store.add({
       id: randomUUID(),
       stageId: runtime.stageId,
       content,
       by: 'agent',
       externalRef: runtime.externalRef,
+      ...(runId === undefined ? {} : { runId }),
     })
     return {
       id: artifact.id,

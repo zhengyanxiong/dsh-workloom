@@ -4,8 +4,15 @@ import type {
   ExtensionCapability,
   LoomExtensionContext,
 } from '../src/api/extensions.ts'
-import { createRequirementExtension, REQUIREMENT_GATE_CHECKS } from '../src/host/extensions/requirement.ts'
-import { checkRequirement, parseCheckInput, parseSubmitInput } from '../src/host/extensions/requirement-parse.ts'
+import { createRequirementExtension } from '../src/host/extensions/requirement.ts'
+import { parseCheckInput, parseSubmitInput } from '../src/host/extensions/artifact-input.ts'
+import { checkStagePolicy } from '../src/host/extensions/stage-extension.ts'
+import { BUILTIN_DEV_PROFILE } from '../src/host/extensions/stage-policy-defaults.ts'
+import { BACKEND_STANDARD_PROFILE } from '../src/host/extensions/backend-standard-profile.ts'
+
+const builtinRequirement = BUILTIN_DEV_PROFILE.stages['requirement']
+const backendRequirement = BACKEND_STANDARD_PROFILE.stages['requirement']
+if (builtinRequirement === undefined || backendRequirement === undefined) throw new Error('requirement policy missing')
 
 const completeSpec = [
   '## 目标',
@@ -20,11 +27,9 @@ const completeSpec = [
 ].join('\n')
 
 describe('built-in requirement stage', () => {
-  it('declares the static gate checks and three controlled APIs', () => {
+  it('registers the three controlled APIs', () => {
     const registered: string[] = []
     const definition = createRequirementExtension()
-    expect(definition.gateChecks?.map((check) => check.id)).toEqual(['verifiable', 'scope', 'acceptance'])
-    expect(definition.gateChecks).toEqual(REQUIREMENT_GATE_CHECKS)
     const context: LoomExtensionContext<Record<string, never>> = {
       extensionId: definition.id,
       config: {},
@@ -47,11 +52,28 @@ describe('built-in requirement stage', () => {
     expect(parseCheckInput(undefined)).toEqual({})
   })
 
-  it('passes a complete spec and reports each missing element', () => {
-    expect(checkRequirement(completeSpec)).toEqual({ ok: true, failures: [] })
-    expect(checkRequirement('')).toMatchObject({ ok: false, failures: [{ id: 'empty' }] })
-    const missing = checkRequirement('## 目标\n让用户完成结算。')
+  it('checks the shipped requirement policy and reports every missing output', () => {
+    expect(checkStagePolicy('requirement', completeSpec, builtinRequirement)).toEqual({ ok: true, failures: [] })
+    expect(checkStagePolicy('requirement', '', builtinRequirement)).toMatchObject({ ok: false, failures: [{ id: 'empty' }] })
+    const missing = checkStagePolicy('requirement', '## 目标\n让用户完成结算。', builtinRequirement)
     expect(missing.ok).toBe(false)
-    expect(missing.failures.map((failure) => failure.id)).toEqual(['verifiable', 'scope', 'acceptance'])
+    expect(missing.failures.map(failure => failure.id)).toEqual(['scope', 'acceptance'])
+  })
+
+  it('requires a checkable acceptance list item', () => {
+    const noList = checkStagePolicy('requirement', [
+      '## 目标', '让用户完成结算。',
+      '## 边界', '不做退款。',
+      '## 验收标准', '用户可以提交订单',
+    ].join('\n'), builtinRequirement)
+    expect(noList.failures.map(failure => failure.id)).toEqual(['acceptance'])
+  })
+
+  it('follows a project policy with a different output contract', () => {
+    const missing = checkStagePolicy('requirement', completeSpec, backendRequirement)
+    expect(missing.ok).toBe(false)
+    expect(missing.failures.map(failure => failure.id)).toEqual([
+      'background', 'scenarios', 'scope', 'assumptions', 'questions', 'designReady',
+    ])
   })
 })

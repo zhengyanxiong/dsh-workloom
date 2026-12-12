@@ -371,3 +371,52 @@
   .stepStatus { display: none; }
   .stepName { font-size: var(--text-nano-size); }
 }
+
+.runsSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.runs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--font-size-xs);
+}
+
+.run[data-status='running'] {
+  color: var(--color-accent);
+}
+
+.run[data-status='failed'] {
+  color: var(--color-danger);
+}
+
+.runIteration {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.runStatus {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.runMeta {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
