@@ -132,7 +132,8 @@ profile-owned.
 
 A development profile is a reusable, per-stage contract: goal, how-to
 instructions, additional done criteria, output sections, reviewer checks,
-required inputs, project commands, Ouroboros settings, references and examples.
+required inputs, project commands, whether the test stage must perform a real
+Ouroboros run, references and examples.
 Presets stay what they were — persona and tool composition — and profiles stay
 what they are — engineering standards. A preset does not carry a profile.
 

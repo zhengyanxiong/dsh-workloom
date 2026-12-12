@@ -159,7 +159,7 @@ const stages: Record<string, StagePolicy> = {
       { id: 'report', label: '报告可核对' },
     ],
     requiredInputs: ['需求验收标准', '设计测试策略', '代码改动说明'],
-    ouroboros: { envId: 'pythontodo_local', casePrefix: 'project_', requireRealRun: true },
+    ouroboros: { requireRealRun: true },
   }),
   accept: policy({
     playbook: playbook('accept', '逐条确认验收标准并给出结论', [

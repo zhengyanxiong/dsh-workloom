@@ -90,8 +90,12 @@ function ouroboros(value: unknown): StagePolicyOuroboros | undefined {
   if (value === undefined) return undefined
   if (!isRecord(value)) fail('Ouroboros 配置格式无效')
   return {
-    envId: text(value.envId, 100, 'Ouroboros 环境'),
-    casePrefix: text(value.casePrefix, 40, '用例前缀', true),
+    ...(typeof value.envId === 'string' && value.envId.trim() !== ''
+      ? { envId: text(value.envId, 100, 'Ouroboros 环境') }
+      : {}),
+    ...(typeof value.casePrefix === 'string' && value.casePrefix.trim() !== ''
+      ? { casePrefix: text(value.casePrefix, 40, '用例前缀', true) }
+      : {}),
     requireRealRun: value.requireRealRun !== false,
   }
 }

@@ -11,6 +11,7 @@ import type {
   StagePolicyOverride, PolicyConflictResolution, PolicyConflict,
 } from 'dsh-workloom/types'
 import { Button, Tag } from '../../ui/primitives.ts'
+import { LoomSelect } from '../../ui/Select.tsx'
 import { stageLabelKey } from '../devflow/index.ts'
 import type { LoomDevFlowPort } from '../../../ports/loom-host.ts'
 import type { LoomKey } from '../../shared/locales.ts'
@@ -130,9 +131,13 @@ export function LoomDevProfileBinding({ t, devFlow, projects, profiles }: LoomDe
         <h4 className={classes.devFlowCardTitle}>{t('settings.profileProjectPick')}</h4>
         <p className={classes.devFlowCardHint}>{view?.isDefault === true ? t('settings.profileDefaultBinding') : view?.binding.revision.slice(0, 8)}</p>
       </div>
-      <select className={classes.devFlowInput} value={projectId} onChange={event => setProjectId(event.target.value)}>
-        {projects.map(project => <option key={project.id} value={project.id}>{project.config.name}</option>)}
-      </select>
+      <LoomSelect
+        block
+        ariaLabel={t('settings.profileProjectPick')}
+        value={projectId}
+        options={projects.map(project => ({ value: project.id, label: project.config.name }))}
+        onChange={setProjectId}
+      />
       {message !== undefined && <p className={classes.notice} data-tone={message.tone}>{message.text}</p>}
       {loading && <p className={classes.hint}>{t('settings.profileLoading')}</p>}
     </section>
@@ -151,10 +156,13 @@ export function LoomDevProfileBinding({ t, devFlow, projects, profiles }: LoomDe
         </li>)}
       </ol>
       <div className={classes.stagePlaybookAdd}>
-        <select className={classes.devFlowInput} value={addId} onChange={event => setAddId(event.target.value)}>
-          <option value="">—</option>
-          {available.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-        </select>
+        <LoomSelect
+          className={classes.grow}
+          ariaLabel={t('settings.profileAddRef')}
+          value={addId}
+          options={[{ value: '', label: '—' }, ...available.map(profile => ({ value: profile.id, label: profile.name }))]}
+          onChange={setAddId}
+        />
         <Button variant="outline" size="sm" disabled={addId === ''} onClick={() => {
           const profile = profiles.find(candidate => candidate.id === addId)
           if (profile === undefined) return
@@ -182,10 +190,16 @@ export function LoomDevProfileBinding({ t, devFlow, projects, profiles }: LoomDe
         <textarea className={classes.devFlowTextarea} rows={4} value={overrides[stageId]?.instructions ?? ''} placeholder={t('settings.profileInstructions')} onChange={event => setOverrides({ ...overrides, [stageId]: { ...overrides[stageId], instructions: event.target.value, updatedAt: new Date().toISOString() } })} />
       </div>)}
       <div className={classes.stagePlaybookAdd}>
-        <select className={classes.devFlowInput} value={overrideStage} onChange={event => setOverrideStage(event.target.value)}>
-          <option value="">—</option>
-          {STAGE_IDS.filter(stageId => overrides[stageId] === undefined).map(stageId => <option key={stageId} value={stageId}>{t(stageLabelKey(stageId))}</option>)}
-        </select>
+        <LoomSelect
+          className={classes.grow}
+          ariaLabel={t('settings.profileOverrideStage')}
+          value={overrideStage}
+          options={[
+            { value: '', label: '—' },
+            ...STAGE_IDS.filter(stageId => overrides[stageId] === undefined).map(stageId => ({ value: stageId, label: t(stageLabelKey(stageId)) })),
+          ]}
+          onChange={setOverrideStage}
+        />
         <Button variant="outline" size="sm" disabled={overrideStage === ''} onClick={() => {
           setOverrides({ ...overrides, [overrideStage]: { updatedAt: new Date().toISOString() } })
           setOverrideStage('')

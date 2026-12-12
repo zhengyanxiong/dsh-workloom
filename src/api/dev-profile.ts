@@ -20,10 +20,17 @@ export interface StagePolicyCommands {
   readonly smoke?: string | undefined
 }
 
-/** Ouroboros settings the test stage requires for a real run. */
+/** Ouroboros requirement for the test stage. */
 export interface StagePolicyOuroboros {
-  readonly envId: string
-  readonly casePrefix: string
+  /**
+   * Legacy environment id.
+   *
+   * Ouroboros resolves the environment itself, so Settings no longer asks for
+   * it; the field stays optional so older saved profiles still load.
+   */
+  readonly envId?: string | undefined
+  /** Legacy case prefix; resolved automatically like {@link envId}. */
+  readonly casePrefix?: string | undefined
   readonly requireRealRun: boolean
 }
 

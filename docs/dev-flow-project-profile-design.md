@@ -228,10 +228,12 @@ interface StagePolicy {
     smoke?: string
   }
 
-  /** test 阶段专用 */
+  /** test 阶段专用：Ouroboros 自动选择环境与用例前缀 */
   ouroboros?: {
-    envId: string
-    casePrefix: string
+    /** 旧字段，兼容读取；Settings 不再要求填写 */
+    envId?: string
+    /** 旧字段，兼容读取；Settings 不再要求填写 */
+    casePrefix?: string
     requireRealRun: boolean
   }
 
@@ -687,8 +689,6 @@ test:
     - 已执行真实 Ouroboros run
     - 报告可核对
   ouroboros:
-    envId: pythontodo_local
-    casePrefix: project_
     requireRealRun: true
 ```
 

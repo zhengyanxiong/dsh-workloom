@@ -99,9 +99,9 @@ function assemble(input: {
     const value = field('command', key, fragment => fragment.commands?.[key])
     if (value !== undefined) Object.assign(commands, { [key]: value })
   }
+  const requireRealRun = field('ouroboros', 'requireRealRun', fragment => fragment.ouroboros?.requireRealRun)
   const envId = field('ouroboros', 'envId', fragment => fragment.ouroboros?.envId)
   const casePrefix = field('ouroboros', 'casePrefix', fragment => fragment.ouroboros?.casePrefix)
-  const requireRealRun = field('ouroboros', 'requireRealRun', fragment => fragment.ouroboros?.requireRealRun)
 
   const policy = stagePolicyFromFragment(stageId, {
     goal: field('goal', undefined, fragment => fragment.goal),
@@ -111,8 +111,12 @@ function assemble(input: {
     checks: items<GateCheck>('check', fragment => fragment.checks, item => item.id),
     requiredInputs: texts('input', fragment => fragment.requiredInputs),
     ...(Object.keys(commands).length === 0 ? {} : { commands }),
-    ...(envId === undefined ? {} : {
-      ouroboros: { envId, casePrefix: casePrefix ?? '', requireRealRun: requireRealRun ?? true },
+    ...(requireRealRun === undefined ? {} : {
+      ouroboros: {
+        ...(envId === undefined ? {} : { envId }),
+        ...(casePrefix === undefined ? {} : { casePrefix }),
+        requireRealRun,
+      },
     }),
     references: texts('reference', fragment => fragment.references),
     examples: texts('example', fragment => fragment.examples),

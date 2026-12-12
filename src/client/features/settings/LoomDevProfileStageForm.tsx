@@ -63,8 +63,8 @@ export function LoomDevProfileStageForm({ t, policy, onChange }: LoomDevProfileS
     onChange({
       ...policy,
       ouroboros: {
-        envId: policy.ouroboros?.envId ?? '',
-        casePrefix: policy.ouroboros?.casePrefix ?? '',
+        ...(policy.ouroboros?.envId === undefined ? {} : { envId: policy.ouroboros.envId }),
+        ...(policy.ouroboros?.casePrefix === undefined ? {} : { casePrefix: policy.ouroboros.casePrefix }),
         requireRealRun: policy.ouroboros?.requireRealRun ?? true,
         ...patch,
       },
@@ -146,22 +146,20 @@ export function LoomDevProfileStageForm({ t, policy, onChange }: LoomDevProfileS
           <input className={classes.devFlowInput} value={policy.commands?.[key] ?? ''} maxLength={200} onChange={event => commands({ [key]: event.target.value === '' ? undefined : event.target.value })} />
         </label>)}
       </div>
-      <div className={classes.devFlowCardHead}><h4 className={classes.devFlowCardTitle}>{t('settings.profileOuroboros')}</h4></div>
-      <label className={classes.devFlowField}>
-        <span className={classes.devFlowFieldLabel}>{t('settings.profileEnvId')}</span>
-        <input className={classes.devFlowInput} value={policy.ouroboros?.envId ?? ''} maxLength={100} onChange={event => ouroboros({ envId: event.target.value })} />
-      </label>
-      <label className={classes.devFlowField}>
-        <span className={classes.devFlowFieldLabel}>{t('settings.profileCasePrefix')}</span>
-        <input className={classes.devFlowInput} value={policy.ouroboros?.casePrefix ?? ''} maxLength={40} onChange={event => ouroboros({ casePrefix: event.target.value })} />
-      </label>
+      <div className={classes.devFlowCardHead}>
+        <h4 className={classes.devFlowCardTitle}>{t('settings.profileOuroboros')}</h4>
+        <p className={classes.devFlowCardHint}>{t('settings.profileOuroborosHint')}</p>
+      </div>
       <label className={classes.devFlowToggle}>
         <input type="checkbox" checked={policy.ouroboros?.requireRealRun ?? false} onChange={event => ouroboros({ requireRealRun: event.target.checked })} />
         <span className={classes.devFlowToggleLabel}>{t('settings.profileRequireRun')}</span>
       </label>
     </section>
     <section className={classes.devFlowCard}>
-      <div className={classes.devFlowCardHead}><h4 className={classes.devFlowCardTitle}>{t('settings.profileReferences')}</h4></div>
+      <div className={classes.devFlowCardHead}>
+        <h4 className={classes.devFlowCardTitle}>{t('settings.profileReferences')}</h4>
+        <p className={classes.devFlowCardHint}>{t('settings.profileReferencesHint')}</p>
+      </div>
       <ul className={classes.stagePlaybookChecks}>
         {policy.references.map((item, index) => <li key={`${item}-${String(index)}`} className={classes.stagePlaybookCheck}>
           <code>{item}</code>
@@ -169,10 +167,13 @@ export function LoomDevProfileStageForm({ t, policy, onChange }: LoomDevProfileS
         </li>)}
       </ul>
       <div className={classes.stagePlaybookAdd}>
-        <input className={classes.devFlowInput} value={pending.reference ?? ''} onChange={event => set('reference', event.target.value)} />
+        <input className={classes.devFlowInput} value={pending.reference ?? ''} placeholder={t('settings.profileReferencePlaceholder')} onChange={event => set('reference', event.target.value)} />
         <Button variant="outline" size="sm" onClick={() => append('reference', take('reference'))}>{t('settings.profileAdd')}</Button>
       </div>
-      <div className={classes.devFlowCardHead}><h4 className={classes.devFlowCardTitle}>{t('settings.profileExamples')}</h4></div>
+      <div className={classes.devFlowCardHead}>
+        <h4 className={classes.devFlowCardTitle}>{t('settings.profileExamples')}</h4>
+        <p className={classes.devFlowCardHint}>{t('settings.profileExamplesHint')}</p>
+      </div>
       <ul className={classes.stagePlaybookChecks}>
         {policy.examples.map((item, index) => <li key={`${item}-${String(index)}`} className={classes.stagePlaybookCheck}>
           <code>{item}</code>
@@ -180,7 +181,7 @@ export function LoomDevProfileStageForm({ t, policy, onChange }: LoomDevProfileS
         </li>)}
       </ul>
       <div className={classes.stagePlaybookAdd}>
-        <input className={classes.devFlowInput} value={pending.example ?? ''} onChange={event => set('example', event.target.value)} />
+        <input className={classes.devFlowInput} value={pending.example ?? ''} placeholder={t('settings.profileExamplePlaceholder')} onChange={event => set('example', event.target.value)} />
         <Button variant="outline" size="sm" onClick={() => append('example', take('example'))}>{t('settings.profileAdd')}</Button>
       </div>
     </section>

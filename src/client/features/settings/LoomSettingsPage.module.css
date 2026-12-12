@@ -1038,3 +1038,12 @@
   gap: var(--space-2);
   flex-wrap: wrap;
 }
+
+.stagePlaybookAdd .grow {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.devFlowLink {
+  white-space: nowrap;
+}

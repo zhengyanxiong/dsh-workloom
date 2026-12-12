@@ -15,8 +15,8 @@ the entries below will be released together.
 
 - Reusable development profiles (`Settings → 开发规范`). A profile owns one
   contract per stage: goal, how-to, done criteria, output sections, reviewer
-  checks, required inputs, project commands, Ouroboros settings, references and
-  examples. Two profiles ship: `builtin-default` (generated from the stage
+  checks, required inputs, project commands, a real-Ouroboros-run requirement,
+  references and examples. Two profiles ship: `builtin-default` (generated from the stage
   playbook defaults) and `backend-standard` (the fuller requirement, design, code
   and real-test contract). User profiles live in
   `<DSH_HOME>/loom/dev-profiles.json` (mode `0600`) with revision locking, a

@@ -9,6 +9,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { DevProfile, DevProfileScope, DevProfileView, StagePolicy } from 'dsh-workloom/types'
 import { Button, IconChevronLeftOutlineRegular, Tag } from '../../ui/primitives.ts'
 import { LoomButton } from '../../ui/Button.tsx'
+import { LoomSelect } from '../../ui/Select.tsx'
 import { stageLabelKey } from '../devflow/index.ts'
 import { formatTimestamp } from '../../shared/format.ts'
 import { formatStagePolicyPrompt } from '../../../shared/dev-profile-prompt.ts'
@@ -177,10 +178,16 @@ export function LoomDevProfileEditor({ t, devFlow, profileId, copyFrom, onBack, 
           </label>
           <label className={classes.devFlowField}>
             <span className={classes.devFlowFieldLabel}>{t('settings.profileScope')}</span>
-            <select className={classes.devFlowInput} value={scope} onChange={event => setScope(event.target.value === 'project' ? 'project' : 'shared')}>
-              <option value="shared">{t('settings.profileShared')}</option>
-              <option value="project">{t('settings.profileProject')}</option>
-            </select>
+            <LoomSelect
+              block
+              ariaLabel={t('settings.profileScope')}
+              value={scope}
+              options={[
+                { value: 'shared', label: t('settings.profileShared') },
+                { value: 'project', label: t('settings.profileProject') },
+              ]}
+              onChange={value => setScope(value === 'project' ? 'project' : 'shared')}
+            />
             <span className={classes.devFlowCardHint}>{scope === 'project' ? t('settings.profileScopeProjectHint') : t('settings.profileScopeSharedHint')}</span>
           </label>
         </section>

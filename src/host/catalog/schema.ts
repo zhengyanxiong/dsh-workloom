@@ -96,8 +96,8 @@ const stagePolicySchema = z.strictObject({
     smoke: z.string().max(200).optional(),
   }).optional(),
   ouroboros: z.strictObject({
-    envId: z.string().max(100),
-    casePrefix: z.string().max(40),
+    envId: z.string().max(100).optional(),
+    casePrefix: z.string().max(40).optional(),
     requireRealRun: z.boolean(),
   }).optional(),
   references: z.array(z.string().max(4096)).max(8),
