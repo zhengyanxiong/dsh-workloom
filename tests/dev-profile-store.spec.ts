@@ -85,6 +85,33 @@ describe('dev profile store', () => {
       .toThrow(/引用|绑定/u)
   })
 
+  it('summarizes which projects are bound and unbinds one explicitly', async () => {
+    const { file } = await storeFile()
+    const store = new DevProfileStore(file)
+    const created = store.save(draft())
+    store.saveBinding({
+      projectId: 'p1',
+      profileRefs: [{ profileId: created.view.profile.id }],
+      overrides: { requirement: { goal: '项目目标', updatedAt: '2099-01-01T00:00:00.000Z' } },
+      expectedRevision: store.binding('p1').binding.revision,
+    })
+    const rows = store.bindings(['p1', 'p2'])
+    expect(rows[0]).toMatchObject({
+      projectId: 'p1',
+      isDefault: false,
+      conflictCount: 0,
+      overriddenStages: ['requirement'],
+    })
+    expect(rows[0]?.profileRefs.map(ref => ref.name)).toEqual(['team standard'])
+    expect(rows[1]).toMatchObject({ projectId: 'p2', isDefault: true, profileRefs: [] })
+
+    const revision = store.binding('p1').binding.revision
+    expect(() => store.removeBinding({ projectId: 'p1', expectedRevision: 'stale' })).toThrow(DevProfileError)
+    store.removeBinding({ projectId: 'p1', expectedRevision: revision })
+    expect(store.binding('p1').isDefault).toBe(true)
+    expect(store.resolve('p1').status).toBe('resolved')
+  })
+
   it('resolves a bound profile and a newer project override', async () => {
     const { file } = await storeFile()
     const store = new DevProfileStore(file)
@@ -123,6 +150,9 @@ describe('dev profile store', () => {
     const imported = store.view('legacy-custom')
     expect(imported.profile.stages['requirement']?.playbook.goal).toBe('旧的手册目标')
     expect(store.resolve('p1').stages['requirement']?.playbook.goal).toBe('旧的手册目标')
+    const row = store.bindings(['p1'])[0]
+    expect(row?.isDefault).toBe(true)
+    expect(row?.profileRefs.map(ref => ref.profileId)).toEqual(['legacy-custom'])
   })
 
   it('pins an older profile revision when the binding asks for it', async () => {

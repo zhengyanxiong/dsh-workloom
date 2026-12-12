@@ -24,8 +24,9 @@ import type {
   LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest,
   DevFlowPersonaResult, DevFlowVariantsView, RollbackDevFlowPersonaRequest, SaveDevFlowPersonaRequest,
   ResetStagePlaybookRequest, RestoreStagePlaybookRequest, SaveStagePlaybookRequest, StagePlaybookResult, StagePlaybookView,
-  DeleteDevProfileRequest, DevProfileResult, DevProfileSummary, DevProfileView, ProjectDevBindingView,
-  RestoreDevProfileRequest, SaveDevBindingRequest, SaveDevProfileRequest,
+  DeleteDevBindingRequest, DeleteDevProfileRequest, DevProfileResult, DevProfileSummary, DevProfileView,
+  ProjectDevBindingSummary, ProjectDevBindingView, RestoreDevProfileRequest, SaveDevBindingRequest,
+  SaveDevProfileRequest,
 } from '../api/index.ts'
 import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
 import type { AgentPresetOption } from '../api/agent.ts'
@@ -64,7 +65,9 @@ export interface LoomDevFlowPort {
   deleteProfile(request: DeleteDevProfileRequest): Promise<RemoteResult<void>>
   restoreProfile(request: RestoreDevProfileRequest): Promise<RemoteResult<DevProfileResult>>
   devBinding(projectId: string): Promise<RemoteResult<ProjectDevBindingView>>
+  devBindings(projectIds: readonly string[]): Promise<RemoteResult<readonly ProjectDevBindingSummary[]>>
   saveDevBinding(request: SaveDevBindingRequest): Promise<RemoteResult<ProjectDevBindingView>>
+  deleteDevBinding(request: DeleteDevBindingRequest): Promise<RemoteResult<void>>
 }
 
 /**

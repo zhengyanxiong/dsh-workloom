@@ -35,6 +35,10 @@ the entries below will be released together.
   run; the task stage pane shows the current run and the run history.
 - Legacy global stage playbooks are imported once into the `legacy-custom`
   shared profile and remain the implicit binding for unbound projects.
+- The project binding tab is an overview: every project shows its referenced
+  profiles, conflicts, override count and revision, with explicit edit and
+  unbind actions. Unbinding deletes the stored binding so the project falls back
+  to the default.
 
 - Built-in design, code, test, accept and delivery stage extensions with shared
   `submit`/`list`/`check` APIs; the check contract now comes from the resolved

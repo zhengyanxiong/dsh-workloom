@@ -8,8 +8,8 @@
  */
 import { readFileSync } from 'node:fs'
 import type {
-  DeleteDevProfileRequest, DevProfile, DevProfileResult, DevProfileRevision, DevProfileSummary,
-  DevProfileView,
+  DeleteDevBindingRequest, DeleteDevProfileRequest, DevProfile, DevProfileResult, DevProfileRevision,
+  DevProfileSummary, DevProfileView, ProjectDevBindingSummary,
   ProjectDevBinding, ProjectDevBindingView, ResolvedDevPolicy, RestoreDevProfileRequest,
   SaveDevBindingRequest, SaveDevProfileRequest, StagePolicy,
 } from '../../api/dev-profile.ts'
@@ -197,10 +197,55 @@ export class DevProfileStore implements DevProfileRepository {
     return this.binding(request.projectId)
   }
 
+  /** Read the binding overview for the requested projects. */
+  bindings(projectIds: readonly string[]): readonly ProjectDevBindingSummary[] {
+    const file = readProfileFile(this.file)
+    return projectIds.map(projectId => {
+      const stored = file.bindings[projectId]
+      const binding = stored ?? implicitBinding(file, projectId)
+      const resolved = this.resolveBinding(file, projectId, binding)
+      return {
+        projectId,
+        profileRefs: binding.profileRefs.flatMap(ref => {
+          const profile = profileIn(file, ref.profileId, ref.revision)
+          return profile === undefined
+            ? []
+            : [{ profileId: profile.id, name: profile.name, revision: profile.revision }]
+        }),
+        isDefault: stored === undefined,
+        revision: binding.revision,
+        updatedAt: binding.updatedAt,
+        conflictCount: resolved.conflicts.length,
+        overriddenStages: Object.keys(binding.overrides ?? {}),
+      }
+    })
+  }
+
+  /** Remove one saved binding so the project falls back to the default. */
+  removeBinding(request: DeleteDevBindingRequest): void {
+    const file = readProfileFile(this.file)
+    const current = file.bindings[request.projectId]
+    if (current === undefined) throw new DevProfileError('dev_profile_missing', '该项目尚未绑定规范')
+    if (current.revision !== request.expectedRevision) {
+      throw new DevProfileError('dev_profile_revision_conflict', '项目规范绑定已被修改，请重新读取')
+    }
+    const bindings = { ...file.bindings }
+    delete bindings[request.projectId]
+    this.write({ ...file, bindings })
+  }
+
   /** Resolve one project's effective policy. */
   resolve(projectId: string): ResolvedDevPolicy {
     const file = readProfileFile(this.file)
-    const binding = file.bindings[projectId] ?? implicitBinding(file, projectId)
+    return this.resolveBinding(file, projectId, file.bindings[projectId] ?? implicitBinding(file, projectId))
+  }
+
+  /** Resolve one binding against its file, without re-reading it per project. */
+  private resolveBinding(
+    file: DevProfileFile,
+    projectId: string,
+    binding: ProjectDevBinding,
+  ): ResolvedDevPolicy {
     const layers: DevPolicyLayer[] = [{
       profileId: BUILTIN_DEV_PROFILE_ID,
       revision: BUILTIN_DEV_PROFILE.revision,

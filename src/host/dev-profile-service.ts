@@ -9,9 +9,9 @@ import { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {
-  DeleteDevProfileRequest, DevProfileResult, DevProfileRevision, DevProfileSummary, DevProfileView,
-  ProjectDevBindingView, ResolvedDevPolicy, RestoreDevProfileRequest, SaveDevBindingRequest,
-  SaveDevProfileRequest,
+  DeleteDevBindingRequest, DeleteDevProfileRequest, DevProfileResult, DevProfileRevision,
+  DevProfileSummary, DevProfileView, ProjectDevBindingSummary, ProjectDevBindingView,
+  ResolvedDevPolicy, RestoreDevProfileRequest, SaveDevBindingRequest, SaveDevProfileRequest,
 } from '../types.ts'
 import { DevProfileError } from './service/dev-profile-errors.ts'
 import { DevProfileStore } from './service/dev-profile-store.ts'
@@ -169,6 +169,34 @@ export default class DevProfileService extends TypertRemoteService {
     if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
     try {
       return this.store.saveBinding(request)
+    } catch (error) {
+      throw remoteError(error)
+    }
+  }
+
+  /**
+   * Read the binding overview for the requested projects.
+   *
+   * @param projectIds - projects the Settings page is showing.
+   * @returns one row per project, including whether it uses the default.
+   */
+  @Remote
+  async bindings(projectIds: readonly string[]): Promise<readonly ProjectDevBindingSummary[]> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (!Array.isArray(projectIds) || projectIds.length > 200) throw serviceError('dev_profile_invalid')
+    return this.store.bindings(projectIds)
+  }
+
+  /**
+   * Remove one project binding.
+   *
+   * @param request - project identity and expected revision.
+   */
+  @Remote
+  async deleteBinding(request: DeleteDevBindingRequest): Promise<void> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    try {
+      this.store.removeBinding(request)
     } catch (error) {
       throw remoteError(error)
     }

@@ -233,6 +233,34 @@ export interface SaveDevBindingRequest {
   readonly expectedRevision: string
 }
 
+/** One referenced profile as a binding summary shows it. */
+export interface DevProfileRefSummary {
+  readonly profileId: string
+  readonly name: string
+  readonly revision: string
+}
+
+/** Project binding row for the overview list. */
+export interface ProjectDevBindingSummary {
+  readonly projectId: string
+  /** Referenced profiles; empty when the project inherits the default. */
+  readonly profileRefs: readonly DevProfileRefSummary[]
+  /** True when the project never saved a binding. */
+  readonly isDefault: boolean
+  readonly revision: string
+  readonly updatedAt: string
+  /** Unresolved rule conflicts that block new tasks. */
+  readonly conflictCount: number
+  /** Stage ids with a project-level override. */
+  readonly overriddenStages: readonly string[]
+}
+
+/** Remove one project binding and fall back to the implicit default. */
+export interface DeleteDevBindingRequest {
+  readonly projectId: string
+  readonly expectedRevision: string
+}
+
 /** One project binding plus the profiles and policy it resolves to. */
 export interface ProjectDevBindingView {
   readonly projectId: string

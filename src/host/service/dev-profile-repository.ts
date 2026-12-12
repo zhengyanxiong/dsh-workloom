@@ -7,9 +7,9 @@
  * Settings page.
  */
 import type {
-  DeleteDevProfileRequest, DevProfileResult, DevProfileRevision, DevProfileSummary, DevProfileView,
-  ProjectDevBindingView, ResolvedDevPolicy, RestoreDevProfileRequest, SaveDevBindingRequest,
-  SaveDevProfileRequest,
+  DeleteDevBindingRequest, DeleteDevProfileRequest, DevProfileResult, DevProfileRevision,
+  DevProfileSummary, DevProfileView, ProjectDevBindingSummary, ProjectDevBindingView,
+  ResolvedDevPolicy, RestoreDevProfileRequest, SaveDevBindingRequest, SaveDevProfileRequest,
 } from '../../api/dev-profile.ts'
 
 /** Read and write profiles, their revisions and project bindings. */
@@ -30,6 +30,10 @@ export interface DevProfileRepository {
   binding(projectId: string): ProjectDevBindingView
   /** Replace one project binding. */
   saveBinding(request: SaveDevBindingRequest): ProjectDevBindingView
+  /** Binding overview for the requested projects. */
+  bindings(projectIds: readonly string[]): readonly ProjectDevBindingSummary[]
+  /** Remove one saved binding so the project falls back to the default. */
+  removeBinding(request: DeleteDevBindingRequest): void
   /** Resolve one project's effective policy. */
   resolve(projectId: string): ResolvedDevPolicy
 }

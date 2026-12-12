@@ -6,6 +6,7 @@ import type { LoomDevFlowPort } from '../../../src/ports/loom-host.ts'
 import { LoomDevProfileStageForm } from '../../../src/client/features/settings/LoomDevProfileStageForm.tsx'
 import { LoomDevProfileBinding } from '../../../src/client/features/settings/LoomDevProfileBinding.tsx'
 import { LoomDevProfilesSection } from '../../../src/client/features/settings/LoomDevProfilesSection.tsx'
+import { LoomDevProfileBindingEditor } from '../../../src/client/features/settings/LoomDevProfileBindingEditor.tsx'
 import { en, type LoomKey } from '../../../src/client/shared/locales.ts'
 
 const t = (key: LoomKey) => en[key]
@@ -63,8 +64,23 @@ describe('dev profile settings UI', () => {
       disabledExtensions: new Set(['test']),
     }))
     expect(html).toContain('Shop')
-    expect(html).toContain(en['settings.profileRefs'])
-    expect(html).toContain(en['settings.profileBindingSave'])
+    expect(html).toContain(en['settings.profileBindingOverviewHint'])
+    expect(html).toContain(en['settings.profileEditBinding'])
+  })
+
+  it('warns inside the binding editor when a stage extension is off', () => {
+    const html = renderToStaticMarkup(createElement(LoomDevProfileBindingEditor, {
+      t,
+      devFlow: port,
+      projectId: 'p1',
+      projectName: 'Shop',
+      profiles: [],
+      disabledExtensions: new Set(['test']),
+      onBack: () => undefined,
+      onChanged: () => undefined,
+    }))
+    expect(html).toContain('Shop')
+    expect(html).toContain(en['settings.profileBackToBindings'])
     expect(html).toContain(en['settings.profileExtensionBlockedHint'].replace('{names}', 'Test'))
   })
 

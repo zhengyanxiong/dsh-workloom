@@ -21,8 +21,9 @@ import type {
   LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest, WorkspacePlan, WorkspacePlanRequest,
   UpdateOuroborosConfigRequest, DevFlowPersonaResult, DevFlowVariantsView, RollbackDevFlowPersonaRequest,
   SaveDevFlowPersonaRequest, ResetStagePlaybookRequest, RestoreStagePlaybookRequest, SaveStagePlaybookRequest,
-  StagePlaybookResult, StagePlaybookView, DeleteDevProfileRequest, DevProfileResult, DevProfileSummary,
-  DevProfileView, ProjectDevBindingView, RestoreDevProfileRequest, SaveDevBindingRequest, SaveDevProfileRequest,
+  StagePlaybookResult, StagePlaybookView, DeleteDevBindingRequest, DeleteDevProfileRequest, DevProfileResult,
+  DevProfileSummary, DevProfileView, ProjectDevBindingSummary, ProjectDevBindingView, RestoreDevProfileRequest,
+  SaveDevBindingRequest, SaveDevProfileRequest,
 } from '../../api/index.ts'
 import type { LoomHostPort, LoomSessionArchiveOutcome } from '../../ports/loom-host.ts'
 import type { LoomJobsFace } from '../../ports/loom-jobs.ts'
@@ -105,7 +106,9 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
       deleteProfile: (request: DeleteDevProfileRequest): Promise<RemoteResult<void>> => ui.remote.loomDevProfiles.deleteProfile(request),
       restoreProfile: (request: RestoreDevProfileRequest): Promise<RemoteResult<DevProfileResult>> => ui.remote.loomDevProfiles.restoreProfile(request),
       devBinding: (projectId: string): Promise<RemoteResult<ProjectDevBindingView>> => ui.remote.loomDevProfiles.binding(projectId),
+      devBindings: (projectIds: readonly string[]): Promise<RemoteResult<readonly ProjectDevBindingSummary[]>> => ui.remote.loomDevProfiles.bindings(projectIds),
       saveDevBinding: (request: SaveDevBindingRequest): Promise<RemoteResult<ProjectDevBindingView>> => ui.remote.loomDevProfiles.saveBinding(request),
+      deleteDevBinding: (request: DeleteDevBindingRequest): Promise<RemoteResult<void>> => ui.remote.loomDevProfiles.deleteBinding(request),
     },
     transitionTask: (request: TransitionTaskRequest) => notified(ui.remote.loom.transitionTask(request), 'notice.taskMoved'),
     stageAction: (request: StageActionRequest) => notified(ui.remote.loom.stageAction(request), 'notice.taskMoved'),

@@ -248,10 +248,27 @@ async function checkBrowser(url) {
     if (!titlePresent || !libraryPresent) {
       throw new Error(`dev profiles section missing (title=${String(titlePresent)}, library=${String(libraryPresent)})\nbody=${settingsBody.slice(-2500)}\nexceptions=${JSON.stringify(settingsExceptions).slice(0, 1500)}`)
     }
+    const openedBindings = await cdp.evaluate(`(() => {
+      const button = [...document.querySelectorAll('button')].find((candidate) => {
+        const label = (candidate.innerText || '').trim()
+        return label === '项目绑定' || label === 'Project bindings'
+      })
+      button?.click()
+      return button !== undefined
+    })()`)
+    if (!openedBindings) throw new Error('project bindings tab was not found')
+    await new Promise(resolvePromise => setTimeout(resolvePromise, 1500))
+    const bindingBody = String(await cdp.evaluate('document.body.innerText'))
+    const projectVisible = ['dev-flow approve', 'dev-flow reject', 'dev-flow review']
+      .some(name => bindingBody.includes(name))
+    const actionVisible = bindingBody.includes('编辑绑定') || bindingBody.includes('Edit binding')
+    if (!projectVisible || !actionVisible) {
+      throw new Error(`binding overview missing (project=${String(projectVisible)}, action=${String(actionVisible)})\nbody=${bindingBody.slice(-2500)}`)
+    }
     const exceptions = cdp.events.filter(event => event.method === 'Runtime.exceptionThrown')
     if (exceptions.length > 0) throw new Error(`page exception: ${JSON.stringify(exceptions[0])}`)
     cdp.close()
-    console.log('browser: pending approval card and dev profiles section rendered')
+    console.log('browser: pending approval card, dev profiles section and binding overview rendered')
   } catch (error) {
     if (error?.code === 'ENOENT') {
       console.log('browser: skipped (Chrome binary is unavailable)')
