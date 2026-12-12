@@ -122,8 +122,8 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
     { id: 'appearance', label: 'settings.appearance' },
     { id: 'interface', label: 'settings.interfaceSection' },
     { id: 'workspace', label: 'settings.workspace' },
-    { id: 'devflow', label: 'settings.devFlow' },
     { id: 'devprofiles', label: 'settings.devProfiles' },
+    { id: 'devflow', label: 'settings.devFlow' },
     { id: 'extensions', label: 'settings.extensions' },
     { id: 'ouroboros', label: 'settings.ouroboros' },
     { id: 'startup', label: 'settings.startup' },
@@ -254,6 +254,16 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
             <SettingRow label={t('settings.contextOpen')} control={<Switch checked={preferences.contextOpen} onChange={next => onChange({ ...preferences, contextOpen: next })} label={t('settings.contextOpen')} />} />
           </div>
         </section>
+        <section id="loom-settings-devprofiles" className={classes.section} aria-label={t('settings.devProfiles')}>
+          <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.devProfiles')}</h2><span className={classes.sectionHint}>{t('settings.devProfilesHint')}</span></div>
+          <LoomDevProfilesSection
+            t={t}
+            devFlow={devFlow}
+            projects={projects}
+            extensionCatalog={extensionCatalog}
+            listExtensions={listExtensions}
+          />
+        </section>
         <section id="loom-settings-devflow" className={classes.section} aria-label={t('settings.devFlow')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.devFlow')}</h2><span className={classes.sectionHint}>{t('settings.devFlowHint')}</span></div>
           <LoomDevFlowSection
@@ -261,16 +271,6 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
             preferences={preferences}
             onChange={onChange}
             devFlow={devFlow}
-            extensionCatalog={extensionCatalog}
-            listExtensions={listExtensions}
-          />
-        </section>
-        <section id="loom-settings-devprofiles" className={classes.section} aria-label={t('settings.devProfiles')}>
-          <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.devProfiles')}</h2><span className={classes.sectionHint}>{t('settings.devProfilesHint')}</span></div>
-          <LoomDevProfilesSection
-            t={t}
-            devFlow={devFlow}
-            projects={projects}
             extensionCatalog={extensionCatalog}
             listExtensions={listExtensions}
           />

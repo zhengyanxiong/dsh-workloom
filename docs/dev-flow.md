@@ -137,6 +137,10 @@ Ouroboros run, references and examples.
 Presets stay what they were — persona and tool composition — and profiles stay
 what they are — engineering standards. A preset does not carry a profile.
 
+`Settings` lists **开发规范** before **开发流程**: a profile defines the stage
+contracts, and the flow only orchestrates those stages, so the contract is
+maintained first.
+
 `Settings → 开发规范` has two tabs:
 
 - **规范库** lists shipped and user profiles with scope, revision, stage count and
