@@ -2,9 +2,9 @@
 
 All notable changes to `dsh-workloom` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
-follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Workloom is
-an early preview, so minor versions may still change the catalog format.
-Releases start at 0.1.8 in this repository.
+follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Catalog
+format changes that need a manual migration are documented in the release that
+introduces them. Releases start at 0.1.8 in this repository.
 
 ## [1.0.0] - 2026-12-13
 
@@ -128,6 +128,9 @@ Releases start at 0.1.8 in this repository.
   Typert declarations with their declaration map.
 - `prepack` and `install-local` regenerate the Typert declarations before building,
   so a packed bundle carries every exported artifact.
+- Published packages now ship compiled output only: `files` covers `lib/`,
+  `./types` and `./extensions` resolve compiled declarations, and PR CI uploads
+  the `dsh-workloom-tarball` artifact for installation.
 - The workbench tab order is Overview, Board, Projects, Tasks, Sessions; dock
   splitters tint only their own pane and follow the pointer with a directional chevron,
   then animate shut; Settings sections no longer repeat
