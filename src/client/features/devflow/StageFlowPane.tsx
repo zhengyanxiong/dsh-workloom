@@ -156,7 +156,8 @@ export function StageFlowPane({ t, task, onOpenGate }: StageFlowPaneProps): Reac
             <span className={classes.eventBody}>
               <span className={classes.eventTitle}>
                 {t(historyLabelKey(entry.kind))}
-                <span className={classes.eventStage}>{entry.stageId === undefined ? t('stage.unknown') : t(stageLabelKey(entry.stageId))}</span>
+                {/* Entries recorded before stages were tracked carry no stage. */}
+                {entry.stageId !== undefined && <span className={classes.eventStage}>{t(stageLabelKey(entry.stageId))}</span>}
               </span>
               <span className={classes.eventDetail}>
                 {t(actorLabelKey(entry.by))} · {t(stageStatusKey(entry.from))} → {t(stageStatusKey(entry.to))}
