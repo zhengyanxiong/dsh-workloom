@@ -15,6 +15,7 @@ import type {
   OuroborosCaseRecord,
   OuroborosConfig,
   OuroborosEnvironment,
+  OuroborosProject,
   OuroborosProvider,
   OuroborosRun,
   OuroborosRunId,
@@ -305,6 +306,13 @@ const taskRefApi = (): ControlledApiDefinition<Record<string, never>, OuroborosT
   handle: (_input, caller) => ({ ref: scopeOf(caller.taskId) }),
 })
 
+const listProjectsApi = (provider: OuroborosProvider): ControlledApiDefinition<Record<string, never>, readonly OuroborosProject[]> => ({
+  method: 'ouroboros.list-projects',
+  summary: '列出 Ouroboros 项目；创建用例前确认目标项目存在',
+  parse: (): Record<string, never> => ({}),
+  handle: () => provider.listProjects(),
+})
+
 const listEnvironmentsApi = (provider: OuroborosProvider): ControlledApiDefinition<{ readonly projectId?: string }, readonly OuroborosEnvironment[]> => ({
   method: 'ouroboros.list-environments',
   summary: '按项目列出环境；run 必须使用与用例同项目的环境',
@@ -369,6 +377,7 @@ export const createOuroborosExtension = (
     const listDefinition = listApi(provider, runs, context.config.username)
     const reportDefinition = reportApi(provider, runs, context.config.username)
     const refDefinition = taskRefApi()
+    const projectsDefinition = listProjectsApi(provider)
     const environmentsDefinition = listEnvironmentsApi(provider)
     const modulesDefinition = listModulesApi(provider)
     const lintDefinition = lintCaseApi(provider)
@@ -378,6 +387,7 @@ export const createOuroborosExtension = (
     const listDisposer = context.registerControlledApi(listDefinition)
     const reportDisposer = context.registerControlledApi(reportDefinition)
     const refDisposer = context.registerControlledApi(refDefinition)
+    const projectsDisposer = context.registerControlledApi(projectsDefinition)
     const environmentsDisposer = context.registerControlledApi(environmentsDefinition)
     const modulesDisposer = context.registerControlledApi(modulesDefinition)
     const lintDisposer = context.registerControlledApi(lintDefinition)
@@ -388,6 +398,7 @@ export const createOuroborosExtension = (
       { kind: 'api', extensionId, method: listDefinition.method },
       { kind: 'api', extensionId, method: reportDefinition.method },
       { kind: 'api', extensionId, method: refDefinition.method },
+      { kind: 'api', extensionId, method: projectsDefinition.method },
       { kind: 'api', extensionId, method: environmentsDefinition.method },
       { kind: 'api', extensionId, method: modulesDefinition.method },
       { kind: 'api', extensionId, method: lintDefinition.method },
@@ -400,6 +411,7 @@ export const createOuroborosExtension = (
         lintDisposer()
         modulesDisposer()
         environmentsDisposer()
+        projectsDisposer()
         refDisposer()
         reportDisposer()
         listDisposer()

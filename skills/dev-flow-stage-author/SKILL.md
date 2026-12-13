@@ -64,6 +64,7 @@ the Ouroboros Master configuration; do not pass them.
 | `ouroboros.list-runs` | `{ "limit"?: 1..50, "onlyTask"?: true }` | run summaries for this Task |
 | `ouroboros.get-report` | `{ "runId": "run_..." }` | `{ summary, cases, environment }` |
 | `ouroboros.task-ref` | `{}` | `{ ref: "loom:<taskId>" }` |
+| `ouroboros.list-projects` | `{}` | `[{ projectId, name }]` |
 | `ouroboros.list-environments` | `{ "projectId"?: "auth_service" }` | `[{ envId, name, projectId, baseUrl? }]` |
 | `ouroboros.list-modules` | `{ "projectId": "auth_service" }` | `["认证服务", ...]` |
 | `ouroboros.lint-case` | `{ "caseId": "auth_login", "content": "<yaml>" }` | `{ valid, errors, warnings }` — no write |
@@ -88,8 +89,9 @@ environment and not to the module. Two consequences:
 
 ### Authoring a case through Loom
 
-1. `list-environments { "projectId": ... }` for the target project, and keep the
-   `envId` for the run later.
+1. `list-projects` (and `list-environments { "projectId": ... }`) to confirm the
+   target project exists and, when you want a specific environment, take its
+   `envId`; a project with no environment is reported by that empty list.
 2. `list-modules { "projectId": ... }` and reuse an exact existing module name
    instead of inventing one.
 3. Write the YAML. The `ouroboros-case-author` skill owns the case schema,

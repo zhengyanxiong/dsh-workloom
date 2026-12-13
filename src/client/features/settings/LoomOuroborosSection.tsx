@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from 'dsh-workloom/types'
+import type { OuroborosConfigView, OuroborosInventory, OuroborosProjectEnvironments, UpdateOuroborosConfigRequest } from 'dsh-workloom/types'
 import { Button } from '../../ui/primitives.ts'
 import type { LoomKey } from '../../shared/locales.ts'
 import classes from './LoomOuroborosSection.module.css'
@@ -17,6 +17,8 @@ export interface LoomOuroborosSectionProps {
   readonly t: Translate
   readonly load: () => Promise<RemoteResult<OuroborosConfigView>>
   readonly save: (request: UpdateOuroborosConfigRequest) => Promise<RemoteResult<OuroborosConfigView>>
+  /** Master projects and their environments; omitted when the Host cannot list them. */
+  readonly loadInventory?: (() => Promise<RemoteResult<OuroborosInventory>>) | undefined
 }
 
 interface Draft {
@@ -38,17 +40,48 @@ function draftOf(view: OuroborosConfigView): Draft {
 }
 
 /**
+ * One Master project with its environments, warning when it has none.
+ *
+ * A case belongs to a project; that project needs at least one environment for
+ * any run to execute, so a project without one is a user-actionable blocker.
+ *
+ * @param props - translator and the project with its environments.
+ * @returns the project row.
+ */
+function ProjectRow({ t, project }: { readonly t: Translate; readonly project: OuroborosProjectEnvironments }): ReactNode {
+  const empty = project.environments.length === 0
+  return <li className={classes.project} data-tone={empty ? 'warning' : 'ok'}>
+    <span className={classes.projectHead}>
+      <span className={classes.projectName}>{project.name}</span>
+      <code className={classes.projectId}>{project.projectId}</code>
+      {empty
+        ? <span className={classes.projectWarn}>{t('settings.ouroborosNoEnvironment')}</span>
+        : <span className={classes.projectMeta}>{t('settings.ouroborosEnvCount').replace('{count}', String(project.environments.length))}</span>}
+    </span>
+    {!empty && <span className={classes.envList}>
+      {project.environments.map(environment => <span key={environment.envId} className={classes.env}>
+        <code>{environment.envId}</code>
+        <span>{environment.name}</span>
+        {environment.baseUrl !== undefined && <span className={classes.envUrl}>{environment.baseUrl}</span>}
+      </span>)}
+    </span>}
+  </li>
+}
+
+/**
  * Render the Ouroboros connection form.
  *
  * @param props - translator plus the Remote read/write functions.
  * @returns the settings panel.
  */
-export function LoomOuroborosSection({ t, load, save }: LoomOuroborosSectionProps): ReactNode {
+export function LoomOuroborosSection({ t, load, save, loadInventory }: LoomOuroborosSectionProps): ReactNode {
   const [view, setView] = useState<OuroborosConfigView>()
   const [draft, setDraft] = useState<Draft>()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ readonly tone: 'error' | 'success'; readonly text: string }>()
+  const [inventory, setInventory] = useState<OuroborosInventory>()
+  const [inventoryError, setInventoryError] = useState<string>()
 
   function apply(next: OuroborosConfigView): void {
     setView(next)
@@ -69,7 +102,20 @@ export function LoomOuroborosSection({ t, load, save }: LoomOuroborosSectionProp
     }
   }
 
+  async function reloadInventory(): Promise<void> {
+    if (loadInventory === undefined) return
+    try {
+      const result = await loadInventory()
+      if (!result.ok) { setInventoryError(result.error.message); return }
+      setInventory(result.value)
+      setInventoryError(undefined)
+    } catch (error) {
+      setInventoryError(error instanceof Error ? error.message : String(error))
+    }
+  }
+
   useEffect(() => { void reload() }, [])
+  useEffect(() => { void reloadInventory() }, [loadInventory])
 
   async function submit(): Promise<void> {
     if (draft === undefined) return
@@ -144,6 +190,16 @@ export function LoomOuroborosSection({ t, load, save }: LoomOuroborosSectionProp
           </label>
         </div>
         <p className={classes.hint}>{t('settings.ouroborosPasswordHint')}</p>
+        {inventoryError !== undefined && <p className={classes.message} data-tone="error">
+          {t('settings.ouroborosInventoryFailed').replace('{message}', inventoryError)}
+        </p>}
+        {inventory !== undefined && <div className={classes.inventory}>
+          <span className={classes.groupLabel}>{t('settings.ouroborosEnvironments')}</span>
+          <p className={classes.hint}>{t('settings.ouroborosEnvironmentsHint')}</p>
+          <ul className={classes.projectList}>
+            {inventory.projects.map(project => <ProjectRow key={project.projectId} t={t} project={project} />)}
+          </ul>
+        </div>}
         <div className={classes.actions}>
           <Button size="sm" variant="primary" disabled={saving} onClick={() => { void submit() }}>{saving ? t('settings.ouroborosSaving') : t('settings.ouroborosSave')}</Button>
           <Button size="sm" variant="ghost" disabled={saving} onClick={() => { void reload() }}>{t('settings.ouroborosReload')}</Button>

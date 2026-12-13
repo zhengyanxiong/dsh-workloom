@@ -24,6 +24,7 @@ describe('Ouroboros Extension', () => {
       'ouroboros.lint-case',
       'ouroboros.list-environments',
       'ouroboros.list-modules',
+      'ouroboros.list-projects',
       'ouroboros.list-runs',
       'ouroboros.task-ref',
     ])

@@ -261,6 +261,25 @@ export class OuroborosProviderError extends LoomExtensionError {
  * The extension binds these operations to its controlled APIs; the adapter stays
  * unaware of Session, Task and Loom policy.
  */
+/** One Ouroboros project as the Master lists it. */
+export interface OuroborosProject {
+  readonly projectId: string
+  readonly name: string
+  readonly description?: string | undefined
+}
+
+/** One project with the environments it owns, as Settings renders it. */
+export interface OuroborosProjectEnvironments {
+  readonly projectId: string
+  readonly name: string
+  readonly environments: readonly OuroborosEnvironment[]
+}
+
+/** Projects and environments of the configured Master. */
+export interface OuroborosInventory {
+  readonly projects: readonly OuroborosProjectEnvironments[]
+}
+
 /** One Ouroboros environment: a project-scoped variable set plus its base URL. */
 export interface OuroborosEnvironment {
   readonly envId: string
@@ -289,6 +308,8 @@ export interface OuroborosProvider {
   getRun(runId: OuroborosRunId): Promise<OuroborosRun>
   listRuns(limit: number, externalRef?: string): Promise<readonly OuroborosRunSummary[]>
   getRunReport(runId: OuroborosRunId): Promise<OuroborosRunReport>
+  /** Every project the configured Master knows. */
+  listProjects(): Promise<readonly OuroborosProject[]>
   /** Environments of one project, or every environment when the project is omitted. */
   listEnvironments(projectId?: string): Promise<readonly OuroborosEnvironment[]>
   /** Existing business modules of one project, so a new case reuses one. */

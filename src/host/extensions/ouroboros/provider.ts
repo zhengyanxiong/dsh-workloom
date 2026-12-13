@@ -1,7 +1,7 @@
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type {
-  OuroborosCaseLint, OuroborosCaseRecord, OuroborosConfig, OuroborosEnvironment, OuroborosProvider,
-  OuroborosRun, OuroborosRunId, OuroborosRunStatus,
+  OuroborosCaseLint, OuroborosCaseRecord, OuroborosConfig, OuroborosEnvironment, OuroborosProject,
+  OuroborosProvider, OuroborosRun, OuroborosRunId, OuroborosRunStatus,
 } from '../../../api/ouroboros.ts'
 import { OuroborosProviderError } from '../../../api/ouroboros.ts'
 import { isRecord } from './parse.ts'
@@ -186,6 +186,9 @@ export function createOuroborosClient(config: OuroborosConfig, fetcher: typeof f
     async getRunReport(runId) {
       return parseRunReport(await withSession(() => request(`/runs/${encodeURIComponent(runId)}`, { method: 'GET' })))
     },
+    async listProjects() {
+      return parseProjects(await withSession(() => request('/projects', { method: 'GET' })))
+    },
     async listEnvironments(projectId) {
       const query = projectId === undefined ? '' : `?project_id=${encodeURIComponent(projectId)}`
       return parseEnvironments(await withSession(() => request(`/environments${query}`, { method: 'GET' })))
@@ -209,6 +212,28 @@ export function createOuroborosClient(config: OuroborosConfig, fetcher: typeof f
       return parseCreatedCase(body, caseId, projectId)
     },
   }
+}
+
+/**
+ * Read one project list response.
+ *
+ * @param body - decoded Master response.
+ * @returns the projects in Master order.
+ * @throws OuroborosProviderError with `remote_failed` when the shape is unusable.
+ */
+export function parseProjects(body: unknown): readonly OuroborosProject[] {
+  if (!isRecord(body)) throw new OuroborosProviderError('remote_failed', 'Ouroboros project response is invalid')
+  const data = body.data
+  const items = Array.isArray(data) ? data : isRecord(data) && Array.isArray(data.items) ? data.items : undefined
+  if (items === undefined) throw new OuroborosProviderError('remote_failed', 'Ouroboros project response is invalid')
+  return items.flatMap(item => {
+    if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') return []
+    return [{
+      projectId: item.id,
+      name: typeof item.name === 'string' && item.name !== '' ? item.name : item.id,
+      ...(typeof item.description === 'string' && item.description !== '' ? { description: item.description } : {}),
+    }]
+  })
 }
 
 /**

@@ -10,7 +10,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { dirname, join } from 'node:path'
 import type { Catalog } from '../catalog.ts'
 import type { LoomExtensionHost } from '../../api/extensions.ts'
-import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../../api/ouroboros.ts'
+import type { OuroborosConfigView, OuroborosInventory, UpdateOuroborosConfigRequest } from '../../api/ouroboros.ts'
 import type { ResolvedDevPolicy, StagePolicy } from '../../api/dev-profile.ts'
 import { BUILTIN_DEV_PROFILE } from '../extensions/stage-policy-defaults.ts'
 import type { LoomAgentRegistry } from '../events.ts'
@@ -38,6 +38,13 @@ export interface FlowHost {
   ouroborosConfig(): OuroborosConfigView
   /** Persist and activate new Ouroboros settings. */
   updateOuroborosConfig(request: UpdateOuroborosConfigRequest): OuroborosConfigView
+  /**
+   * Every Master project with the environments it owns.
+   *
+   * The Settings page uses this to tell a user which project still has no
+   * environment, because a case in that project cannot run anywhere.
+   */
+  ouroborosInventory(): Promise<OuroborosInventory>
 }
 
 /**
@@ -135,6 +142,24 @@ export function createFlowHost(input: FlowHostInput): FlowHost {
     stageRuntime,
     resolveDevPolicy: projectId => profiles.resolve(projectId),
     ouroborosConfig: () => ouroborosConfigView(config),
+    async ouroborosInventory() {
+      const client = createOuroborosClient(config)
+      const [projects, environments] = await Promise.all([
+        client.listProjects(),
+        client.listEnvironments(),
+      ])
+      const names = new Map(projects.map(project => [project.projectId, project.name]))
+      for (const environment of environments) {
+        if (!names.has(environment.projectId)) names.set(environment.projectId, environment.projectId)
+      }
+      return {
+        projects: [...names].map(([projectId, name]) => ({
+          projectId,
+          name,
+          environments: environments.filter(environment => environment.projectId === projectId),
+        })),
+      }
+    },
     updateOuroborosConfig(request) {
       const next = mergeOuroborosConfig(config, request)
       saveOuroborosConfig(configFile, next)

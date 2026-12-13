@@ -134,8 +134,9 @@ Remaining for a full loop:
 
 - `create-environment` (or letting Settings hold per-project environments):
   `auth_service` currently has no environment at all, so a case created there
-  cannot run until one exists. The run now says exactly that instead of silently
-  using the default project's environment.
+  cannot run until one exists. The run says exactly that, and
+  `Settings → Ouroboros` now lists every project with its environments and
+  marks a project with none, so the user is prompted before the run.
 - `update-case` for draft edits (`PUT /cases/{id}` with `expected_version`).
 - Moving an already-created case between projects; the Master decides a case's
   project from its YAML, so the current remedy is creating it again.

@@ -21,7 +21,7 @@ import { RemoteOperations } from './service/remote-operations.ts'
 import '../api/remote-events.ts'
 import { createFlowHost, type FlowHost } from './service/flow-host.ts'
 import { createSessionPrompter } from './service/session-prompt.ts'
-import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
+import type { OuroborosConfigView, OuroborosInventory, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
 import { dispatchExtension, type ExtensionDispatchDependencies } from './service/extension-dispatch.ts'
 import { callExtensionWithStages } from './service/extension-call.ts'
 import type { CallExtensionRequest, CallExtensionResult, LoomExtensionDefinition, LoomExtensionHost, LoomExtensionInfo, LoomSessionId, LoomTaskId, SetExtensionEnabledRequest } from '../api/extensions.ts'
@@ -307,6 +307,21 @@ export default class LoomService extends TypertRemoteService {
     if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
     if (this.closed) throw serviceError('loom_disposed')
     return this.flowHost.ouroborosConfig()
+  }
+
+  /**
+   * Read every Ouroboros project with the environments it owns.
+   *
+   * The Settings page needs this to warn about a project that has no
+   * environment: a case in that project cannot run until one exists.
+   *
+   * @returns projects in Master order, each with its environments.
+   */
+  @Remote
+  async ouroborosInventory(): Promise<OuroborosInventory> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    return this.flowHost.ouroborosInventory()
   }
 
   /**

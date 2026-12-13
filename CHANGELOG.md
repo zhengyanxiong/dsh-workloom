@@ -175,6 +175,10 @@ the entries below will be released together.
   one), and requires an explicit `envId` when the project has several. A project
   with no environment fails with that reason instead of running in the default
   project's environment.
+- Ouroboros project and environment inventory: `list-projects` is a controlled
+  API, and `Settings → Ouroboros` lists every Master project with its
+  environments, marking a project that has none as unable to run its cases. This
+  is the user-facing prompt the run error alone could not give.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved

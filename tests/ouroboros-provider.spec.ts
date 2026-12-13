@@ -59,6 +59,23 @@ describe('Ouroboros Provider', () => {
     expect(() => parseOuroborosCreateInput({ caseName: 'case_a', unexpected: true })).toThrow(/input/)
   })
 
+  it('lists Master projects with their identifiers', async () => {
+    const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(login)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: [
+        { id: 'auth_service', name: '认证服务' },
+        { id: 'default', name: '默认项目', description: '旧数据' },
+        { name: 'broken' },
+      ] } }), { status: 200 }))
+    const client = createOuroborosClient(config, fetcher)
+    expect(await client.listProjects()).toEqual([
+      { projectId: 'auth_service', name: '认证服务' },
+      { projectId: 'default', name: '默认项目', description: '旧数据' },
+    ])
+    expect(fetcher.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/api/v1/projects')
+  })
+
   it('maps environment, module, lint and create-case requests to Master', async () => {
     const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
     const fetcher = vi.fn<typeof fetch>()
