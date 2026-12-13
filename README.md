@@ -78,6 +78,13 @@ dsh plugin --profile desktop add dsh-workloom@1.0.0
 dsh plugin --profile web add file:/path/to/dsh-workloom-1.0.0.tgz
 ```
 
+### 1.0.0 主要变化
+
+- 适配 DeepSeek Harness 0.3.0-rc.1（React 19、Node 24.22.3）
+- dev-flow 预设新增后台任务、Web 搜索/抓取、目标（goal）、计划模式（plan）和子代理/工作流
+- 工作台：顶部导航顺序、dock 收起提示、设置页整理、大版本升级 DSH 兼容检查
+- **发布包只含编译产物**：npm 包与 Release tgz 只包含 `lib/`，不含 `src/`；PR CI 会构建并上传 `dsh-workloom-tarball`
+
 ## Capability Layer runtime smoke
 
 `pnpm run smoke` 在全新隔离 Profile 中独立加载 `tests/fixtures/api-testing/plugin.ts`。
@@ -177,7 +184,7 @@ pnpm run build       # tsdown 打包到 lib/
 node scripts/stage.mjs <DSH 源码检出目录>   # 把本地产物装进一个 DSH 检出
 ```
 
-TypeScript 源码在 `src/`，构建产物在 `lib/`，两者都不手工编辑；`lib/` 已在 `.gitignore` 里，不进版本库。`lib/typert.*` 由 Host FaceModel 生成，需要一份包含 `packages/typert/protocol` 的 Harness 检出（用 `DSH_HARNESS` 指定，默认找同级的 `../deepseek-harness`）；发布前先 `pnpm run generate` 再 `pnpm run build`，见 [CONTRIBUTING](CONTRIBUTING.md#generated-artifacts)。
+TypeScript 源码在 `src/`，构建产物在 `lib/`，两者都不手工编辑；`lib/` 已在 `.gitignore` 里，不进版本库。`lib/typert.*` 由 Host FaceModel 生成，需要一份包含 `packages/typert/protocol` 的 Harness 检出（用 `DSH_HARNESS` 指定，默认找同级的 `../deepseek-harness`）；`pnpm pack` / `npm pack` 会先 `generate` 再 `build`，生成的安装包只含 `lib/`；细节见 [CONTRIBUTING](CONTRIBUTING.md#generated-artifacts)。
 
 ## 贡献
 
@@ -226,6 +233,13 @@ attached to a GitHub Release:
 dsh plugin --profile web add file:/path/to/dsh-workloom-1.0.0.tgz
 ```
 
+### 1.0.0 highlights
+
+- DeepSeek Harness 0.3.0-rc.1 support (React 19, Node 24.22.3).
+- Dev-flow presets gain background jobs, web search/fetch, goals, plan mode and subagent/workflow delegation.
+- Workbench refinements: tab order, dock collapse feedback, cleaner settings pages and a major-upgrade DSH compatibility check.
+- **The published package is compiled-only**: npm and the Release tarball contain `lib/` only, with no `src/`; PR CI uploads the `dsh-workloom-tarball` artifact.
+
 Development:
 
 ```bash
@@ -233,7 +247,10 @@ pnpm install
 pnpm run typecheck
 pnpm test
 pnpm run build
+pnpm pack
 ```
+
+`pnpm pack` regenerates the Typert declarations and builds the compiled-only tarball.
 
 Workloom currently supports local Git repositories only and remains an early preview. Lock creation fetches a missing ref from the default remote once, then resolves `FETCH_HEAD`.
 

@@ -95,6 +95,9 @@ jobs:
         if: steps.release.outputs.work == 'true'
       - run: pnpm test
         if: steps.release.outputs.work == 'true'
+      - name: Generate Typert artifacts
+        if: steps.release.outputs.work == 'true'
+        run: pnpm run generate
       - run: pnpm run build
         if: steps.release.outputs.work == 'true'
 
@@ -140,7 +143,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git tag "v${{ steps.release.outputs.version }}"
+          git tag -a "v${{ steps.release.outputs.version }}" -m "dsh-workloom ${{ steps.release.outputs.version }}"
           git push origin "v${{ steps.release.outputs.version }}"
 
       # The Release body is the matching CHANGELOG.md section, so a feature
@@ -157,16 +160,21 @@ jobs:
 
           const version = process.env.VERSION
           const tag = `v${version}`
-          const changelog = fs.readFileSync('CHANGELOG.md', 'utf8')
-          const heading = `## [${version}]`
-          const start = changelog.indexOf(heading)
+          const curated = `release-notes/${version}.md`
           let body
-          if (start === -1) {
-            body = `See CHANGELOG.md for the changes in ${tag}.`
+          if (fs.existsSync(curated)) {
+            body = fs.readFileSync(curated, 'utf8').trim()
           } else {
-            const next = changelog.indexOf('\n## [', start + heading.length)
-            const section = changelog.slice(start, next === -1 ? undefined : next).trim()
-            body = section.slice(section.indexOf('\n')).trim()
+            const changelog = fs.readFileSync('CHANGELOG.md', 'utf8')
+            const heading = `## [${version}]`
+            const start = changelog.indexOf(heading)
+            if (start === -1) {
+              body = `See CHANGELOG.md for the changes in ${tag}.`
+            } else {
+              const next = changelog.indexOf('\n## [', start + heading.length)
+              const section = changelog.slice(start, next === -1 ? undefined : next).trim()
+              body = section.slice(section.indexOf('\n')).trim()
+            }
           }
           const repository = process.env.GITHUB_REPOSITORY
           const link = process.env.PREVIOUS_TAG
@@ -203,4 +211,4 @@ jobs:
             fi
             exit 0
           fi
-          gh release create "$tag" "${notes[@]}" --verify-tag "${assets[@]}"
+          gh release create "$tag" --title "$tag" "${notes[@]}" --verify-tag "${assets[@]}"
