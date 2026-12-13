@@ -5,8 +5,9 @@ import { TaskStatusDot } from '../src/client/ui/LoomStatusDot.tsx'
 
 it('animates only when the Session is actually running', () => {
   const live = renderToStaticMarkup(createElement(TaskStatusDot, { status: 'running', live: true }))
-  expect(live).toContain('<svg')
+  expect(live).not.toContain('<svg')
   expect(live).toContain('data-state="ongoing"')
+  expect(live).toContain('--dsh-state-dot-stroke')
   const idle = renderToStaticMarkup(createElement(TaskStatusDot, { status: 'running', live: false }))
   expect(idle).not.toContain('<svg')
   expect(idle).toContain('width:6px')

@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, realpath, rm, writeFile, access } from 'node:
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { commitWorkingTree, ensureWorkspaceTempDirectory, prepareWorkspace, reconcileWorkspaceBranches, repositoryBranches, resolveCommit, workingTreeStatus, WorkspacePreparationError } from '../src/git/workspace.ts'
+import { commitWorkingTree, ensureWorkspaceTempDirectory, prepareWorkspace, reconcileWorkspaceBranches, repositoryBranches, resolveCommit, workingTreeChangeCount, workingTreeChanges, workingTreeStatus, WorkspacePreparationError } from '../src/git/workspace.ts'
 
 const exec = promisify(execFile)
 const roots: string[] = []
@@ -15,7 +15,9 @@ async function fixture(format: 'sha1' | 'sha256' = 'sha1') {
   for (const name of ['first', 'second']) {
     const repo = join(base, name)
     await mkdir(repo)
-    await exec('git', ['init', '--quiet', `--object-format=${format}`, repo])
+    // Pin the initial branch so the fixture does not depend on the host's
+    // init.defaultBranch setting.
+    await exec('git', ['init', '--quiet', '-b', 'master', `--object-format=${format}`, repo])
     await exec('git', ['-C', repo, 'config', 'user.name', 'Loom Test'])
     await exec('git', ['-C', repo, 'config', 'user.email', 'loom@example.invalid'])
     await writeFile(join(repo, 'file.txt'), name)
@@ -31,6 +33,27 @@ afterEach(async () => {
     await rm(base, { recursive: true, force: true })
   }
 })
+it('falls back to the empty tree when the Lock commit is missing', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'loom-git-test-'))
+  roots.push(base)
+  const repo = join(base, 'direct')
+  await mkdir(repo)
+  await exec('git', ['init', '--quiet', '-b', 'main', repo])
+  await exec('git', ['-C', repo, 'config', 'user.name', 'Loom Test'])
+  await exec('git', ['-C', repo, 'config', 'user.email', 'loom@example.invalid'])
+  await writeFile(join(repo, 'new.txt'), 'new file')
+  await exec('git', ['-C', repo, 'add', 'new.txt'])
+  await exec('git', ['-C', repo, 'commit', '--quiet', '-m', 'committed task work'])
+  await writeFile(join(repo, 'extra.txt'), 'untracked')
+  await writeFile(join(repo, '.server.py.swp'), 'editor scratch')
+  const missing = 'f'.repeat(40)
+  const changes = await workingTreeChanges([{ repo, directory: repo, commit: missing }])
+  expect(changes[0]?.files.some(file => file.path === 'new.txt' && file.added > 0)).toBe(true)
+  expect(changes[0]?.files.some(file => file.path === 'extra.txt' && file.added > 0)).toBe(true)
+  expect(changes[0]?.files.some(file => file.path === '.server.py.swp')).toBe(false)
+  expect(await workingTreeChangeCount([{ repo, directory: repo, commit: missing }])).toBe(2)
+})
+
 it('prepares two detached worktrees under nested directories and reports changes', async () => {
   const f = await fixture()
   const one = await resolveCommit(f.first, 'HEAD')

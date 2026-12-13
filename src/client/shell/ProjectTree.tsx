@@ -1,4 +1,5 @@
 /** Project/version/task tree rows used by the Loom sidebar. */
+import type { JSX } from 'react'
 import {
   IconEditOutlineRegular, IconFolderCloseRegular, IconFolderOpenRegular, IconPlusOutlineRegular,
   IconTrashOutlineRegular,

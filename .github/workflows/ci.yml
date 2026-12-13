@@ -20,15 +20,15 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.22.3
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Check out the Typert protocol sources
         uses: actions/checkout@v4
         with:
           repository: deepseek-ai/deepseek-harness
-          # release(dsh): 0.2.1-rc.2; keep in step with devDependencies.
-          ref: d1b9c0406783051f53587719372489aa0a9d76ac
+          # release(dsh): 0.3.0-rc.1; keep in step with devDependencies.
+          ref: bb6cdc38265d7e445b9ae6e18ff025cc918a9b87
           path: .harness
           sparse-checkout: packages/typert/protocol
       - name: Generate Typert artifacts
@@ -38,3 +38,21 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm test
       - run: pnpm run build
+      - name: Pack the installable tarball
+        run: |
+          mkdir -p package-artifact
+          npm pack --ignore-scripts --pack-destination package-artifact
+          tarball="$(ls package-artifact/*.tgz)"
+          if tar -tzf "$tarball" | grep -qE '^package/src/'; then
+            echo "::error::the tarball still ships source files"
+            exit 1
+          fi
+          if ! tar -tzf "$tarball" | grep -qE '^package/lib/types\.d\.ts$'; then
+            echo "::error::the tarball is missing compiled public types"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-workloom-tarball
+          path: package-artifact/*.tgz
+          if-no-files-found: error

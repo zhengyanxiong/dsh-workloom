@@ -20,7 +20,7 @@ export interface SessionSummaryLike {
   readonly displayTitle?: string | undefined
   readonly running?: boolean
   readonly updatedAt?: number
-  readonly origin?: 'subagent' | undefined
+  readonly origin?: 'subagent' | 'side' | 'rewind' | undefined
 }
 
 /** Native projection fields used for the runtime subagent list. */

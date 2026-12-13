@@ -1,17 +1,17 @@
 /** Loom left sidebar: pinned projects, project tree and the session lists. */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { CatalogSnapshot, ProjectRecord, TaskRecord, VersionRecord } from 'dsh-workloom/types'
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type JSX } from 'react'
 import { Button, IconPinFillRegular, IconPlusOutlineRegular } from '../ui/primitives.ts'
 import { COLORS } from '../ui/tokens.ts'
 import { metaLine, select } from '../ui/styles.ts'
 import type { LoomKey } from '../shared/locales.ts'
-import type { ActiveSession, RecentSession } from '../shared/projection.ts'
+import { pendingApprovalTasks, type ActiveSession, type RecentSession } from '../shared/projection.ts'
 import { ProjectItem } from './ProjectTree.tsx'
-import { SidebarSectionToggle, SidebarSessionRow } from './LoomSidebarParts.tsx'
+import { ProjectTaskRow, SidebarSectionToggle, SidebarSessionRow } from './LoomSidebarParts.tsx'
 
 type Translate = (key: LoomKey, params?: Readonly<Record<string, string>>) => string
-type SectionId = 'pinned' | 'projects' | 'sessions'
+type SectionId = 'approvals' | 'pinned' | 'projects' | 'sessions'
 
 /** Inputs for the Loom sidebar. */
 export interface LoomSidebarProps {
@@ -69,6 +69,7 @@ export interface LoomSidebarProps {
 export function LoomSidebar({ className, t, snapshot, project, version, task, pinnedProjects, collapsedSections, expandedProjects, expandedVersions, search, taskSessionList, temporarySessionList, taskProjectBySession, taskTitleBySession, temporaryProjectBySession, boundRows, selected, sessionLimit, createDisabledTask, onToggleSection, onSearch, onProject, onPinnedProject, onVersion, onPinnedVersion, onTask, onPin, onNewVersion, onEditProject, onDeleteProject, onEditVersion, onDeleteVersion, onNewTask, onEditTask, onDeleteTask, onSelectSession, onCreateProject, onCreateTask, onOpenTemporary , style}: LoomSidebarProps): JSX.Element {
   const projects = snapshot?.projects ?? []
   const pinned = projects.filter(candidate => pinnedProjects.includes(candidate.id))
+  const pending = snapshot === undefined ? [] : pendingApprovalTasks(snapshot)
   const versionsOf = (candidate: ProjectRecord): readonly VersionRecord[] => (snapshot?.versions ?? []).filter(item => item.projectId === candidate.id)
   // Pinned rows own their expansion so a pinned dropdown never opens the lower tree.
   const [pinnedProjectsOpen, setPinnedProjectsOpen] = useState<ReadonlySet<string>>(new Set())
@@ -113,6 +114,10 @@ export function LoomSidebar({ className, t, snapshot, project, version, task, pi
     onDeleteTask={item => onDeleteTask(candidate, item)}
   />
   return <aside className={`loom-sidebar ${className}`} style={style}>
+    {pending.length > 0 && <section style={{ marginBottom: 4 }} aria-label={t('side.pendingApprovals')}>
+      <SidebarSectionToggle label={t('side.pendingApprovals')} count={String(pending.length)} open={!collapsedSections.has('approvals')} onToggle={() => onToggleSection('approvals')} />
+      {!collapsedSections.has('approvals') && pending.map(pendingTask => <ProjectTaskRow key={pendingTask.id} task={pendingTask} active={task?.id === pendingTask.id} t={t} onClick={() => onTask(pendingTask)} />)}
+    </section>}
     <section style={{ marginBottom: 4 }}>
       <SidebarSectionToggle label={t('side.pinned')} icon={<IconPinFillRegular size={12} />} open={!collapsedSections.has('pinned')} onToggle={() => onToggleSection('pinned')} />
       {!collapsedSections.has('pinned') && <>

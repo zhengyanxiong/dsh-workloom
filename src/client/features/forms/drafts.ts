@@ -1,7 +1,7 @@
 /** Draft types and pure request builders shared by Loom forms. */
 import type {
   CreateTaskRequest, CreateVersionRequest, ModuleConfig, ProjectConfig, ProjectRecord, SourceConfig, SubProjectConfig,
-  TaskPriority, VersionRecord, VersionWorkspaceInput,
+  TaskFlowInput, TaskPriority, VersionRecord, VersionWorkspaceInput,
 } from 'dsh-workloom/types'
 import { VERSION_DESCRIPTION_MAX_CHARS } from '../../../shared/version-context.ts'
 
@@ -198,6 +198,8 @@ export interface TaskMetadataDraft {
   readonly moduleIds: readonly string[]
   /** Per-task Agent preset; empty inherits the project preset. */
   readonly agentPreset?: string
+  /** Optional dev-flow stage declaration; omitted keeps the legacy lifecycle. */
+  readonly flow?: TaskFlowInput | undefined
 }
 
 /**
@@ -214,6 +216,7 @@ export function taskRequest(version: VersionRecord, title: string, metadata?: Ta
   const priority = metadata?.priority ?? 'normal'
   const moduleIds = metadata?.moduleIds ?? []
   const agentPreset = metadata?.agentPreset?.trim() ?? ''
+  const flow = metadata?.flow
   return {
     versionId: version.id,
     ...(workspaceId === undefined || workspaceId === '' ? {} : { workspaceId }),
@@ -222,6 +225,7 @@ export function taskRequest(version: VersionRecord, title: string, metadata?: Ta
     ...(description === '' ? {} : { description }),
     ...(priority === 'normal' ? {} : { priority }),
     ...(moduleIds.length === 0 ? {} : { moduleIds }),
+    ...(flow === undefined ? {} : { flow }),
   }
 }
 

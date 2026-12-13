@@ -1,5 +1,5 @@
 /** Changed-file tree and comparison over one attempt workspace. */
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import {
   IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconFolderCloseRegular, IconFolderOpenRegular, IconPanelLeftOutlineRegular,
@@ -95,6 +95,22 @@ export function diffTreeFiles(trees: readonly DiffTreeDirectory[]): readonly Dif
   return trees.flatMap(node => [...node.directories.flatMap(child => diffTreeFiles([child])), ...node.files])
 }
 
+/**
+ * Directory paths that must be open for one changed file to be visible.
+ *
+ * @param trees - repository trees.
+ * @param key - unique key of the selected file.
+ * @returns ancestor paths, root first; empty when the key is absent.
+ */
+function directoryPath(trees: readonly DiffTreeDirectory[], key: string): readonly string[] {
+  for (const tree of trees) {
+    if (tree.files.some(file => file.key === key)) return [tree.path]
+    const nested = directoryPath(tree.directories, key)
+    if (nested.length > 0) return [tree.path, ...nested]
+  }
+  return []
+}
+
 interface LoomDiffProps {
   readonly t: Translate
   readonly workspaceId: string | undefined
@@ -108,6 +124,11 @@ interface LoomDiffProps {
   readonly onOpenInRight?: (path: string) => void
   /** Reports the changed-file count only after this pane reads the changes. */
   readonly onChangesCount?: (count: number) => void
+  /**
+   * `split` puts the file tree beside the hunks (bottom panel); `stacked` puts
+   * the tree above the hunks; `auto` measures the container and picks one.
+   */
+  readonly layout?: 'auto' | 'split' | 'stacked'
 }
 
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, width: '100%', minWidth: 0, border: 'none', borderRadius: 4, padding: '3px 6px', background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit', fontSize: 'var(--text-small-size)', textAlign: 'left' }
@@ -143,14 +164,29 @@ function TreeBranch({ t, node, depth, expanded, selectedKey, onToggle, onSelectF
  * @param props - selected workspace, its changes read, and the native factory renderer.
  * @returns the tree and comparison, or the state that stands in for them.
  */
-export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggleWrap, onOpenInRight, onChangesCount }: LoomDiffProps): ReactNode {
+export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggleWrap, onOpenInRight, onChangesCount, layout = 'split' }: LoomDiffProps): ReactNode {
   const [changes, setChanges] = useState<readonly WorkspaceRepositoryChangesRecord[] | 'loading' | 'error'>('loading')
+  const [failure, setFailure] = useState<string>()
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [selectedKey, setSelectedKey] = useState<string | undefined>(undefined)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [narrow, setNarrow] = useState(false)
+  // The aside starts at 344px and the reader can drag it wider. Measure the
+  // actual container instead of deciding once from the viewport.
+  useLayoutEffect(() => {
+    const node = rootRef.current
+    if (node === null || typeof ResizeObserver === 'undefined') return
+    const update = (): void => setNarrow(node.clientWidth > 0 && node.clientWidth < 620)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    return () => { observer.disconnect() }
+  }, [changes])
+  const stacked = layout === 'stacked' || (layout === 'auto' && narrow)
   useEffect(() => {
     if (workspaceId === undefined) return
     let live = true
-    setChanges('loading'); setSelectedKey(undefined); setExpanded(new Set())
+    setChanges('loading'); setFailure(undefined); setSelectedKey(undefined); setExpanded(new Set())
     void loadChanges({ workspaceId, ...(attemptId === undefined ? {} : { attemptId }) }).then((result) => {
       if (!live) return
       if (result.ok) {
@@ -158,16 +194,29 @@ export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggl
         onChangesCount?.(result.value.repositories.reduce((total, repository) => total + repository.files.length, 0))
       } else {
         setChanges('error')
+        setFailure(result.error.message)
         onChangesCount?.(0)
       }
-    }).catch(() => {
-      if (live) { setChanges('error'); onChangesCount?.(0) }
+    }).catch((error: unknown) => {
+      if (live) {
+        setChanges('error')
+        setFailure(error instanceof Error ? error.message : String(error))
+        onChangesCount?.(0)
+      }
     })
     return () => { live = false }
   }, [workspaceId, attemptId, loadChanges, onChangesCount])
+  // The aside uses the auto layout; open its repositories once the changes
+  // arrive so the selected file is visible. The bottom panel stays collapsed.
+  useEffect(() => {
+    if (layout === 'split' || !Array.isArray(changes)) return
+    const trees = buildDiffTrees(changes)
+    const first = diffTreeFiles(trees)[0]
+    setExpanded(new Set(first === undefined ? trees.map(tree => tree.path) : directoryPath(trees, first.key)))
+  }, [changes, layout])
   if (workspaceId === undefined) return <p style={{ margin: 0, padding: 8 }}>{t('diff.workspace')}</p>
   if (changes === 'loading') return <p style={{ margin: 0, padding: 8 }} role="status">{t('diff.loading')}</p>
-  if (changes === 'error') return <p style={{ margin: 0, padding: 8 }} role="alert">{t('state.error')}</p>
+  if (changes === 'error') return <p style={{ margin: 0, padding: 8 }} role="alert">{t('state.error')}{failure === undefined ? '' : `: ${failure}`}</p>
   const trees = buildDiffTrees(changes)
   const files = diffTreeFiles(trees)
   if (files.length === 0) return <p style={{ margin: 0, padding: 8 }}>{t('diff.empty')}</p>
@@ -178,8 +227,26 @@ export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggl
       : { kind: 'text', path: file.path, display: file.path, before: file.before, after: file.after, coarse: false, hunks: file.hunks }
   const added = files.reduce((total, entry) => total + entry.file.added, 0)
   const deleted = files.reduce((total, entry) => total + entry.file.deleted, 0)
-  return <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 340px) 1fr', gap: 12, padding: 8, minHeight: 0, height: '100%', boxSizing: 'border-box', fontSize: 'var(--text-small-size)', lineHeight: 1.5 }}>
-    <div aria-label={t('diff.files')} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', borderRight: '0.5px solid var(--dsw-alias-border-l4)' }}>
+  return <div ref={rootRef} style={{
+    display: 'grid',
+    gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : 'minmax(220px, 300px) 1fr',
+    gridTemplateRows: stacked ? 'minmax(120px, 38%) minmax(0, 1fr)' : undefined,
+    gap: 12,
+    padding: 8,
+    minHeight: 0,
+    height: '100%',
+    boxSizing: 'border-box',
+    fontSize: 'var(--text-small-size)',
+    lineHeight: 1.5,
+  }}>
+    <div aria-label={t('diff.files')} style={{
+      display: 'flex',
+      flexDirection: 'column',
+      minHeight: 0,
+      overflow: 'hidden',
+      borderRight: stacked ? undefined : '0.5px solid var(--dsw-alias-border-l4)',
+      borderBottom: stacked ? '0.5px solid var(--dsw-alias-border-l4)' : undefined,
+    }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, rowGap: 4, flexWrap: 'wrap', padding: '7px 8px 6px', color: 'var(--dsw-alias-label-secondary)', fontSize: 'var(--text-small-size)' }}>
         <span style={{ flex: 'none', whiteSpace: 'nowrap' }}>{t('diff.files')} {String(files.length)}</span>
         <span style={{ marginLeft: 'auto', flex: 'none' }}><LoomFileCounts file={{ display: '', added, deleted }} t={t} /></span>
@@ -195,6 +262,19 @@ export function LoomDiff({ t, workspaceId, attemptId, loadChanges, wrap, onToggl
       </div>
     </div>
     <div data-loom-diff-viewport style={diffViewport}>
+      {layout !== 'split' && <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        flex: 'none',
+        padding: '2px 8px 6px',
+        borderBottom: '0.5px solid var(--dsw-alias-border-l4)',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontSize: 'var(--text-small-size)',
+      }}>
+        <span title={file.path} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'ui-monospace, monospace' }}>{file.path}</span>
+        <span style={{ marginLeft: 'auto', flex: 'none' }}><LoomFileCounts file={{ ...file, display: file.path }} t={t} /></span>
+      </div>}
       <LoomHunks state={state} wrap={wrap} t={t} />
     </div>
   </div>

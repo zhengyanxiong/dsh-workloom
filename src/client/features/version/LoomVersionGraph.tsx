@@ -4,6 +4,7 @@ import { Button, StateDot, Tag } from '../../ui/primitives.ts'
 import type { CatalogSnapshot, TaskRecord, VersionRecord, WorkspaceRecord } from 'dsh-workloom/types'
 import { COLORS } from '../../ui/tokens.ts'
 import { STATUS_DOT, STATUS_META } from '../../ui/status.ts'
+import { displayTaskStatus } from '../../shared/projection.ts'
 import type { LoomKey } from '../../shared/locales.ts'
 
 type Translate = (key: LoomKey, params?: Readonly<Record<string, string>>) => string
@@ -67,11 +68,12 @@ export function LoomVersionGraph({ t, snapshot, version, sessionLabel, runningSe
           const execution = workspace === undefined ? undefined : executions.find(candidate => candidate.workspaceId === workspace.id)
           const owner = execution?.owner
           const waiting = execution?.waiting ?? []
+          const shown = displayTaskStatus(task)
           return <div key={task.id} style={{ minWidth: 0 }}>
             <button type="button" style={taskRow} onClick={() => onSelectTask(task)} title={task.title}>
-              <StateDot state={STATUS_DOT[task.status]} size={12} />
+              <StateDot state={STATUS_DOT[displayTaskStatus(task)]} size={12} />
               <span style={taskTitle}>{task.title}</span>
-              <Tag tone={task.status === 'completed' ? 'success' : task.status === 'failed' ? 'danger' : task.status === 'review' ? 'warning' : task.status === 'running' ? 'info' : 'neutral'}>{t(STATUS_META[task.status].key)}</Tag>
+              <Tag tone={shown === 'completed' ? 'success' : shown === 'failed' ? 'danger' : shown === 'review' ? 'warning' : shown === 'running' ? 'info' : 'neutral'}>{t(STATUS_META[shown].key)}</Tag>
             </button>
             {workspace === undefined
               ? <div style={workspaceRow}><span style={workspaceText}>{t('graph.noWorkspace')}</span></div>

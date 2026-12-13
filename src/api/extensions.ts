@@ -1,5 +1,7 @@
 import type {} from './remote-events.ts'
 import type { Branded } from '@deepseek-ai/dsh-brand'
+import type { StageArtifact } from '../domain/flow.ts'
+import type { StagePolicy } from './dev-profile.ts'
 
 /** Stable identity for an installed Loom extension. */
 export type LoomExtensionId = Branded<'loom.extension.id'>
@@ -39,11 +41,91 @@ export interface LoomExtensionCaller {
   readonly taskId: LoomTaskId
 }
 
+/** Host-owned artifact write accepted by a stage extension's submit API. */
+export interface LoomArtifactWriteInput {
+  readonly content: string
+  readonly expectedUpdatedAt?: string | undefined
+}
+
+/** Result of one artifact write; the Host owns identity and the external reference. */
+export interface LoomArtifactWriteOutput {
+  readonly id: string
+  readonly externalRef: string
+  readonly updatedAt: string
+}
+
+/** Host-owned artifact access scoped to one extension call. */
+export interface LoomArtifactAccess {
+  write(input: LoomArtifactWriteInput): Promise<LoomArtifactWriteOutput>
+  list(input?: { readonly stageId?: string | undefined }): Promise<readonly StageArtifact[]>
+  read(input: { readonly id: string }): Promise<StageArtifact | undefined>
+}
+
+/** One project command a stage check may execute. */
+export interface StageCommandSpec {
+  readonly name: string
+  readonly command: string
+}
+
+/** Outcome of one executed project command. */
+export interface StageCommandOutcome {
+  readonly name: string
+  readonly command: string
+  readonly exitCode: number | null
+  readonly timedOut: boolean
+  /** Tail of the combined output, bounded by the Host. */
+  readonly output: string
+  readonly sandboxMode?: string | undefined
+  readonly sandboxDenied?: boolean | undefined
+}
+
+/** Host verdict for one Ouroboros run the artifact claims. */
+export interface OuroborosRunVerification {
+  readonly runId: string
+  readonly status: 'passed' | 'failed' | 'running' | 'not_found' | 'unknown'
+  readonly detail?: string | undefined
+}
+
+/** Host-owned evidence a stage check may collect. */
+export interface StageEvidenceAccess {
+  runCommands(commands: readonly StageCommandSpec[]): Promise<readonly StageCommandOutcome[]>
+  verifyOuroborosRun(runId: string): Promise<OuroborosRunVerification>
+}
+
+/** Host services an extension handler may use without reading the catalog. */
+export interface LoomExtensionCallServices {
+  readonly artifacts: LoomArtifactAccess
+  /**
+   * Resolved project policy for the caller's task and this stage.
+   *
+   * Absent when the Host runs without a profile repository; the handler then
+   * falls back to the shipped section contract.
+   */
+  readonly stagePolicy?: (() => Promise<StagePolicy | undefined>) | undefined
+  /**
+   * Command and Ouroboros evidence for the caller's workspace.
+   *
+   * Absent when the Host runs without a shell or Ouroboros provider; a check
+   * that needs evidence then degrades to human review instead of pretending.
+   */
+  readonly evidence?: StageEvidenceAccess | undefined
+}
+
 /** A validated, Loom-controlled API method exposed by an extension. */
 export interface ControlledApiDefinition<Input, Output> {
   readonly method: string
+  /**
+   * One-line human description of what the method does, shown in the extension
+   * inventory beside the method id. Optional: an extension without copy still
+   * lists the id.
+   */
+  readonly summary?: string | undefined
   readonly parse: (input: unknown) => Input
-  readonly handle: (input: Input, caller: LoomExtensionCaller) => Output | Promise<Output>
+  readonly handle: (
+    input: Input,
+    caller: LoomExtensionCaller,
+    services: LoomExtensionCallServices,
+  ) => Output | Promise<Output>
 }
 
 /** Registration surface provided to an activated extension. */
@@ -150,8 +232,15 @@ export interface LoomExtensionInfo {
   readonly extensionId: LoomExtensionId
   readonly defaultEnabled: boolean
   readonly activated: boolean
-  readonly methods: readonly string[]
+  readonly methods: readonly LoomExtensionMethod[]
   readonly capabilities: readonly ExtensionCapability[]
+}
+
+/** One controlled API method the extension exposes, with its one-line description. */
+export interface LoomExtensionMethod {
+  readonly method: string
+  /** Extension-authored description; absent when the extension declares none. */
+  readonly summary?: string | undefined
 }
 
 /**
@@ -221,12 +310,49 @@ export interface CallExtensionResult {
   readonly value: string
 }
 
+/** Host-owned capability ports an extension handler may reach. */
+export interface LoomExtensionPorts {
+  /** Artifact store scoped to one extension and caller binding. */
+  readonly artifacts: {
+    access(input: {
+      readonly extensionId: LoomExtensionId
+      readonly caller: LoomExtensionCaller
+    }): LoomArtifactAccess
+  }
+  /** Stage policy resolver for the caller's task; omitted makes it unavailable. */
+  readonly policies?: {
+    stagePolicy(input: {
+      readonly extensionId: LoomExtensionId
+      readonly caller: LoomExtensionCaller
+    }): Promise<StagePolicy | undefined>
+  } | undefined
+  /** Workspace command and Ouroboros evidence; omitted makes it unavailable. */
+  readonly evidence?: {
+    access(input: {
+      readonly extensionId: LoomExtensionId
+      readonly caller: LoomExtensionCaller
+    }): StageEvidenceAccess
+  } | undefined
+}
+
 /** Options for creating an in-memory Extension Host. */
 export interface LoomExtensionHostOptions {
   readonly logger?: LoomExtensionLogger | undefined
+  readonly ports?: LoomExtensionPorts | undefined
 }
 /** Public API for registering and resolving Loom extension contracts. */
 export interface LoomExtensionHost {
+  /**
+   * Register one extension and activate it with the registered profile config.
+   *
+   * Activation happens here, not on first use, so the inventory can report the
+   * extension's methods and capabilities while no Session has resolved it. A
+   * failed activation keeps the definition registered; the next policy
+   * resolution retries it.
+   *
+   * @param definition - the extension contract and its profile configuration.
+   * @returns a disposer that removes the definition and releases its activation.
+   */
   register<ProviderConfig>(definition: LoomExtensionDefinition<ProviderConfig>): () => void
   bindSession(input: {
     readonly sessionId: LoomSessionId
@@ -259,3 +385,7 @@ export interface LoomExtensionHost {
   }): Promise<unknown>
   dispose(): Promise<void>
 }
+
+/** Stage-contract values extension authors reuse without importing the domain path. */
+export type { CheckResult, GateCheck, StageArtifact, StageFailure } from '../domain/flow.ts'
+export { STAGE_ARTIFACT_MAX_CHARS } from '../domain/flow.ts'

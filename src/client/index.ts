@@ -7,7 +7,7 @@ import { installLoomClient } from '../platform/dsh/client-plugin.ts'
 /**
  * The generated Remote namespace is mounted by the platform adapter.
  */
-export const inject = ['remote']
+export const inject = ['remote', 'uiSession', 'uiSession.sessionStatus']
 
 /**
  * Register the Workloom client plugin.

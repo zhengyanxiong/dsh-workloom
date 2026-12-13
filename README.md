@@ -18,8 +18,26 @@ Workloom 复用 DSH 原生的会话、Diff、输入框、模型选择、审批�
 | **任务工作台 / Task workbench** | **主题与设置 / Themes & Settings** |
 | <img src="assets/screenshots/task-session.png" width="100%" alt="A native Agent session opened from a Workloom task with Lock and version context"> | <img src="assets/screenshots/settings.png" width="100%" alt="Workloom appearance themes and workspace preferences"> |
 
-> 截图使用演示项目 “Nimbus Storefront” 和 “Orbit Console”；Screenshots use the demo projects “Nimbus Storefront” and “Orbit Console”.
+> 截图使用本地演示数据；Screenshots use local demo data.
 
+
+## dev-flow 开发流程
+
+1.0 的主线是 **dev-flow**：把一次开发任务拆成六个可验收阶段——需求 → 设计 → 实现 → 测试 → 验收 → 交付。
+
+- **可复用开发规范**：每个阶段定义目标、做法、输出章节、检查项和项目命令；内置 `builtin-default` 与 `backend-standard`，可复制、绑定项目、按优先级覆盖。
+- **阶段轨迹**：每次执行记录 run、会话、产物、检查结果和 gate；重试追加新 run，证据都留在任务里。
+- **人工 / 自动 gate**：逐阶段配置人工验收或自动检查；任务创建时冻结规范快照，后续修改不影响进行中的任务。
+- **真实测试**：测试阶段可接 Ouroboros，将 run id、断言和失败项写进报告。
+- **安全执行**：工作区 Lock + 执行权保证并行任务互不覆盖。
+
+| dev-flow 阶段 / Stage | 开发规范 / Profiles |
+| --- | --- |
+| <img src="assets/screenshots/dev-flow-task.png" width="100%" alt="Six-stage dev-flow task with the requirement artifact and Lock context"> | <img src="assets/screenshots/dev-flow-profiles.png" width="100%" alt="Dev-flow profiles bound to projects, with stage contracts and checks"> |
+
+开发流程页管理每个预设的六阶段编排、Persona 与 gate：
+
+<img src="assets/screenshots/dev-flow-flow.png" width="100%" alt="Dev-flow preset variants with stage order, personas and gates">
 
 ## 平台与扩展 / Platform and extensions
 
@@ -52,31 +70,38 @@ Workloom 管理任务、Lock 和工作区；虚线框中的 `ouro-provider` 是�
 从 npm 安装：
 
 ```bash
-dsh plugin --profile web add dsh-workloom@0.3.6
+dsh plugin --profile web add dsh-workloom@1.0.0
 dsh --profile web
 ```
 
 Desktop：
 
 ```bash
-dsh plugin --profile desktop add dsh-workloom@0.3.6
+dsh plugin --profile desktop add dsh-workloom@1.0.0
 ```
 
 然后重启 DSH。Web 端仅刷新浏览器不够，Host 和 Client 都需要重新加载插件。
 
-要求：DeepSeek Harness `>=0.2.1-rc.2 <0.3.0`，Node.js `>=22.19`。
+要求：DeepSeek Harness `>=0.3.0-rc.1 <0.4.0`，Node.js `^24.22.3 || >=26.13.1`。
 
 > 本机如果配置了只读镜像（例如 `registry.npmmirror.com`），镜像可能尚未同步新版本。安装时临时使用官方 registry：
 >
 > ```bash
-> npm_config_registry=https://registry.npmjs.org dsh plugin --profile web add dsh-workloom@0.3.6
+> npm_config_registry=https://registry.npmjs.org dsh plugin --profile web add dsh-workloom@1.0.0
 > ```
 
 如果 npm 不可用，也可以从 [Releases](https://github.com/zhengyanxiong/dsh-workloom/releases) 下载 `dsh-workloom-<版本>.tgz` 离线安装（就是 npm 上发布的同一个包）：
 
 ```bash
-dsh plugin --profile web add file:/path/to/dsh-workloom-0.3.6.tgz
+dsh plugin --profile web add file:/path/to/dsh-workloom-1.0.0.tgz
 ```
+
+### 1.0.0 主要变化
+
+- 适配 DeepSeek Harness 0.3.0-rc.1（React 19、Node 24.22.3）
+- dev-flow 预设新增后台任务、Web 搜索/抓取、目标（goal）、计划模式（plan）和子代理/工作流
+- 工作台：顶部导航顺序、dock 收起提示、设置页整理、大版本升级 DSH 兼容检查
+- **发布包只含编译产物**：npm 包与 Release tgz 只包含 `lib/`，不含 `src/`；PR CI 会构建并上传 `dsh-workloom-tarball`
 
 ## Capability Layer runtime smoke
 
@@ -177,7 +202,7 @@ pnpm run build       # tsdown 打包到 lib/
 node scripts/stage.mjs <DSH 源码检出目录>   # 把本地产物装进一个 DSH 检出
 ```
 
-TypeScript 源码在 `src/`，构建产物在 `lib/`，两者都不手工编辑；`lib/` 已在 `.gitignore` 里，不进版本库。`lib/typert.*` 由 Host FaceModel 生成，需要一份包含 `packages/typert/protocol` 的 Harness 检出（用 `DSH_HARNESS` 指定，默认找同级的 `../deepseek-harness`）；发布前先 `pnpm run generate` 再 `pnpm run build`，见 [CONTRIBUTING](CONTRIBUTING.md#generated-artifacts)。
+TypeScript 源码在 `src/`，构建产物在 `lib/`，两者都不手工编辑；`lib/` 已在 `.gitignore` 里，不进版本库。`lib/typert.*` 由 Host FaceModel 生成，需要一份包含 `packages/typert/protocol` 的 Harness 检出（用 `DSH_HARNESS` 指定，默认找同级的 `../deepseek-harness`）；`pnpm pack` / `npm pack` 会先 `generate` 再 `build`，生成的安装包只含 `lib/`；细节见 [CONTRIBUTING](CONTRIBUTING.md#generated-artifacts)。
 
 ## 贡献
 
@@ -206,16 +231,20 @@ Highlights:
 - Durable audit history and native token usage reporting.
 - Projects, versions and tasks remain editable after creation.
 
+### dev-flow
+
+Workloom 1.0 centers on a six-stage dev-flow: Requirement → Design → Implement → Test → Accept → Deliver. Each stage is governed by a reusable development profile (goal, instructions, required output sections, checks and project commands); runs, artifacts and gate decisions stay on the task, and the test stage can execute real cases through Ouroboros. Workspaces and execution rights keep parallel tasks isolated.
+
 ### Extensions
 
 Workloom loads extensions through the public `dsh-workloom/extensions` contract: a bundle registers an id, a default availability, a validated profile configuration and controlled APIs, declares the capabilities it provides, and may contribute a client view. Loom resolves availability per Task (task override > profile override > `defaultEnabled`), checks the Session→Task binding on every call, and exposes one Agent tool, `loom_call_extension`. Extension data stays with the extension, and Loom only keeps the reference (`external_ref = loom:<taskId>`).
 
 The Ouroboros integration shown in the four-view diagram is an internal reference implementation and is not published yet; its installation and configuration notes will ship with the release. Optional extensions are drawn with dashed boxes.
 
-Requirements: DSH `>=0.2.1-rc.2 <0.3.0`, Node.js `>=22.19`.
+Requirements: DSH `>=0.3.0-rc.1 <0.4.0`, Node.js `^24.22.3 || >=26.13.1`.
 
 ```bash
-dsh plugin --profile web add dsh-workloom@0.3.6
+dsh plugin --profile web add dsh-workloom@1.0.0
 dsh --profile web
 ```
 
@@ -223,8 +252,15 @@ When the registry is unavailable, install the same package from the tarball
 attached to a GitHub Release:
 
 ```bash
-dsh plugin --profile web add file:/path/to/dsh-workloom-0.3.6.tgz
+dsh plugin --profile web add file:/path/to/dsh-workloom-1.0.0.tgz
 ```
+
+### 1.0.0 highlights
+
+- DeepSeek Harness 0.3.0-rc.1 support (React 19, Node 24.22.3).
+- Dev-flow presets gain background jobs, web search/fetch, goals, plan mode and subagent/workflow delegation.
+- Workbench refinements: tab order, dock collapse feedback, cleaner settings pages and a major-upgrade DSH compatibility check.
+- **The published package is compiled-only**: npm and the Release tarball contain `lib/` only, with no `src/`; PR CI uploads the `dsh-workloom-tarball` artifact.
 
 Development:
 
@@ -233,7 +269,10 @@ pnpm install
 pnpm run typecheck
 pnpm test
 pnpm run build
+pnpm pack
 ```
+
+`pnpm pack` regenerates the Typert declarations and builds the compiled-only tarball.
 
 Workloom currently supports local Git repositories only and remains an early preview. Lock creation fetches a missing ref from the default remote once, then resolves `FETCH_HEAD`.
 

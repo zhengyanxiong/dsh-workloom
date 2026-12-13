@@ -1,0 +1,59 @@
+/* Numbered stage ribbon used by the task form and its preview. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.rail {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.node {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-ink-3);
+  font-size: var(--text-small-size);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.node + .node::before {
+  content: '→';
+  margin: 0 6px;
+  color: var(--color-line-strong);
+}
+
+.index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.action {
+  margin-left: auto;
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+}

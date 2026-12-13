@@ -5,6 +5,7 @@
  * implementation dependency.
  */
 import type { ProjectConfig } from '../domain/project.ts'
+import type { GateSpec } from '../domain/flow.ts'
 
 /**
  * Auto-created version workspace: parent path + worktree name + branch prefix.
@@ -73,6 +74,16 @@ export interface CreateVersionRequest {
    */
   readonly workspaces?: readonly VersionWorkspaceInput[]
 }
+/** Declared dev-flow stages submitted with a task. */
+export interface TaskFlowInput {
+  /** Preset identity; omitted falls back to `agentPreset`. */
+  readonly presetId?: string | undefined
+  readonly stages: readonly {
+    readonly extensionId: string
+    readonly gate?: GateSpec | undefined
+  }[]
+}
+
 /**
  * Create one task under a version.
  */
@@ -88,6 +99,8 @@ export interface CreateTaskRequest {
   readonly description?: string
   readonly moduleIds?: readonly string[]
   readonly priority?: 'low' | 'normal' | 'high'
+  /** Declared dev-flow stages; omitted keeps the legacy task lifecycle. */
+  readonly flow?: TaskFlowInput | undefined
 }
 /**
  * Replace an existing project's admitted configuration.
@@ -123,6 +136,8 @@ export interface UpdateTaskRequest {
   readonly description?: string
   readonly moduleIds?: readonly string[]
   readonly priority?: 'low' | 'normal' | 'high'
+  /** Declared dev-flow stages; only editable before the first attempt. */
+  readonly flow?: TaskFlowInput | undefined
 }
 /**
  * Delete one project that no longer owns versions.
@@ -167,6 +182,12 @@ export interface StartAttemptRequest {
 export interface AttachSessionRequest {
   readonly taskId: string
   readonly sessionId: string
+  /**
+   * Attach without sending the stage brief. The caller then owns the first
+   * message, which lets a human review and extend the brief before the Agent
+   * runs.
+   */
+  readonly quiet?: boolean | undefined
 }
 /**
  * Mark a native Session as a Loom temporary Session for one prepared workspace.
@@ -206,4 +227,28 @@ export interface ExecutionRequest {
  */
 export interface ReleaseExecutionRequest extends ExecutionRequest {
   readonly generation: number
+}
+
+/** Actions a human or the Agent can take on the current flow stage. */
+export type StageActionKind =
+  | 'request_review' | 'approve' | 'reject' | 'retry' | 'fallback' | 'takeover' | 'resume'
+
+/** One stage action request; `reject` requires feedback. */
+export interface StageActionRequest {
+  readonly taskId: string
+  readonly action: StageActionKind
+  /** Human correction fed back to the Agent; required when action is reject. */
+  readonly feedback?: string | undefined
+  readonly basis?: string | undefined
+}
+
+/** Ask for the brief the Host would inject for a task's current stage. */
+export interface StageBriefRequest {
+  readonly taskId: string
+}
+
+/** The current stage and the instruction text it would receive. */
+export interface StageBriefView {
+  readonly stageId: string
+  readonly text: string
 }

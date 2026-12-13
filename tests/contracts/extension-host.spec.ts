@@ -120,7 +120,7 @@ describe('extension host dispatch', () => {
     await expect(host.callExtension({
       sessionId, taskId, extensionId, method: fakeApi.method, input: { query: 'ok' }, enabled: true,
     })).resolves.toEqual({ ok: true })
-    expect(host.listExtensions()[0]).toMatchObject({ activated: true, methods: [fakeApi.method] })
+    expect(host.listExtensions()[0]).toMatchObject({ activated: true, methods: [{ method: fakeApi.method }] })
   })
 
   it('hands the trusted Session and Task to the controlled API', async () => {
@@ -231,22 +231,43 @@ describe('extension host profile configuration', () => {
 })
 
 describe('extension host inventory', () => {
-  it('lists registered extensions with their contributions, and drops them on unregister', () => {
+  it('activates at registration so the inventory describes installed capabilities', () => {
     const host = createHost()
     const unregister = host.register(fakeDefinition)
 
-    expect(host.listExtensions()).toEqual([
-      { extensionId, defaultEnabled: false, activated: false, methods: [], capabilities: [] },
-    ])
-
-    host.bindSession({ sessionId, taskId })
-    host.resolvePolicy({ sessionId, extensionId, profile, task: { enabled: true } })
     const [activated] = host.listExtensions()
-    expect(activated).toMatchObject({ extensionId, defaultEnabled: false, activated: true, methods: [fakeApi.method] })
+    expect(activated).toMatchObject({ extensionId, defaultEnabled: false, activated: true, methods: [{ method: fakeApi.method }] })
     expect(activated?.capabilities).toHaveLength(6)
 
     unregister()
     expect(host.listExtensions()).toEqual([])
+  })
+
+  it('carries each controlled API summary into the inventory', () => {
+    const host = createHost()
+    host.register({
+      ...fakeDefinition,
+      activate: context => {
+        context.registerControlledApi({ ...fakeApi, summary: '执行一次 fake 查询' })
+        return { dispose: () => undefined }
+      },
+    })
+    const [info] = host.listExtensions()
+    expect(info?.methods).toEqual([{ method: fakeApi.method, summary: '执行一次 fake 查询' }])
+  })
+
+  it('keeps a definition registered when its activation fails, and retries on policy', () => {
+    const host = createHost()
+    host.register({
+      ...fakeDefinition,
+      activate: () => { throw new Error('cannot instantiate') },
+    })
+    expect(host.listExtensions()).toEqual([
+      { extensionId, defaultEnabled: false, activated: false, methods: [], capabilities: [] },
+    ])
+    host.bindSession({ sessionId, taskId })
+    expect(() => host.resolvePolicy({ sessionId, extensionId, profile, task: { enabled: true } }))
+      .toThrowError(/cannot instantiate/u)
   })
 })
 
@@ -339,5 +360,55 @@ describe('extension capability contracts', () => {
     expectTypeOf(sessionId).toMatchTypeOf<LoomSessionId>()
     expectTypeOf(taskId).toMatchTypeOf<LoomTaskId>()
     expect(policy.isEnabled()).toBe(false)
+  })
+})
+
+describe('extension host stage contracts', () => {
+  it('passes artifact services into a controlled API handler', async () => {
+    const writes: unknown[] = []
+    const host = createLoomExtensionHost({
+      ports: {
+        artifacts: {
+          access: () => ({
+            write: async (input) => {
+              writes.push(input)
+              return { id: 'artifact-1', externalRef: 'loom:task-1/requirement', updatedAt: '2026-12-07T00:00:00.000Z' }
+            },
+            list: async () => [],
+            read: async () => undefined,
+          }),
+        },
+      },
+    })
+    const stageExtensionId = brandString<LoomExtensionId>('requirement')
+    host.register({
+      id: stageExtensionId,
+      defaultEnabled: true,
+      profileConfig: {},
+      validateProfileConfig: () => ({}),
+      activate: (context) => {
+        const dispose = context.registerControlledApi({
+          method: 'requirement.submit',
+          parse: (input) => {
+            if (typeof input !== 'object' || input === null || !('content' in input) || typeof input.content !== 'string') {
+              throw new Error('invalid submit input')
+            }
+            return { content: input.content }
+          },
+          handle: async (input, _caller, services) => services.artifacts.write(input),
+        })
+        return { dispose }
+      },
+    })
+    host.bindSession({ sessionId, taskId })
+    await host.callExtension({
+      sessionId,
+      taskId,
+      extensionId: stageExtensionId,
+      method: 'requirement.submit',
+      input: { content: 'spec' },
+      enabled: true,
+    })
+    expect(writes).toEqual([{ content: 'spec' }])
   })
 })

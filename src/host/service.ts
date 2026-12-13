@@ -5,20 +5,25 @@ import type {} from '@deepseek-ai/dsh-api-remote-access'
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { createCatalog, workspaceBindings, type Catalog, type TemporarySessionRecord } from './catalog.ts'
+import { createCatalog, type Catalog, type TemporarySessionRecord } from './catalog.ts'
 import type { ContextConfig, Config } from './service/config.ts'
 import { configSchema } from './service/config.ts'
 import { serviceError } from './service/errors.ts'
-import { fallbackBindings } from './service/inspection.ts'
-import { executionRequest, workflowRunsRequest } from './service/requests.ts'
+import { appendWorkspaceContext, reconcileWorkspaces } from './service/startup.ts'
+import { isContextWindowOverflow } from './service/session-warning.ts'
+import { executionRequest, stageActionRequest, stageBriefRequest, workflowRunsRequest } from './service/requests.ts'
 import { WorkflowMonitor } from './workflow-monitor.ts'
 import { VersionContextRegistry } from './service/version-context.ts'
 import { ExecutionOwnership } from './service/execution-runtime.ts'
-import { registerAgentTools } from './service/agent-tools.ts'
+import { registerLoomTools } from './service/tools-registration.ts'
+import type { StageRuntime } from './service/stage-runtime.ts'
 import { RemoteOperations } from './service/remote-operations.ts'
 import '../api/remote-events.ts'
-import { createLoomExtensionHost, ExtensionHostError } from './extension-host.ts'
-import { dispatchExtension, dispatchExtensionForSession, ExtensionDispatchError, type ExtensionDispatchDependencies } from './service/extension-dispatch.ts'
+import { createFlowHost, type FlowHost } from './service/flow-host.ts'
+import { createSessionPrompter } from './service/session-prompt.ts'
+import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
+import { dispatchExtension, type ExtensionDispatchDependencies } from './service/extension-dispatch.ts'
+import { callExtensionWithStages } from './service/extension-call.ts'
 import type { CallExtensionRequest, CallExtensionResult, LoomExtensionDefinition, LoomExtensionHost, LoomExtensionInfo, LoomSessionId, LoomTaskId, SetExtensionEnabledRequest } from '../api/extensions.ts'
 export type { ContextConfig, Config } from './service/config.ts'
 import type {
@@ -27,28 +32,18 @@ import type {
   VersionRecord, WorkspaceRecord, ExecutionRequest, ReleaseExecutionRequest, UpdateProjectRequest, UpdateVersionRequest, UpdateTaskRequest,
   DeleteProjectRequest, DeleteVersionRequest, DeleteTaskRequest, RegisterTemporarySessionRequest, ForgetTemporarySessionRequest,
 InspectWorkspaceRequest, WorkspaceInspection, CommitWorkspaceRequest, WorkspaceCommitResult, UpdateWorkspaceRequest, DeleteWorkspaceRequest, ReorderExecutionQueueRequest, RepositoryBranchesRequest, WorkspaceRepositoryChangesRecord,
-  WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlanRequest, WorkspacePlan,
+  WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlanRequest, WorkspacePlan, StageActionRequest,
+  StageBriefRequest, StageBriefView,
 } from '../types.ts'
 import type { Lock } from '../domain/task.ts'
 import { ExecutionError, type ExecutionState } from '../domain/execution.ts'
-import { ensureWorkspaceTempDirectory, resolveCommit, resolveCommitTime } from '../git/workspace.ts'
+import { resolveCommit, resolveCommitTime } from '../git/workspace.ts'
 import type {} from './events.ts'
 import type { LoomAgentRegistry } from './events.ts'
 import {
   VERSION_CONTEXT_DEFAULTS,
   type VersionContextLimits,
 } from '../shared/version-context.ts'
-
-/** Native runtime-context registration subset the Host calls. */
-interface PromptContextRegistrar {
-  context(entry: {
-    readonly name: string
-    readonly order: number
-    readonly required?: boolean | undefined
-    readonly interpolate?: boolean | undefined
-    readonly text: string | (() => string)
-  }): () => void
-}
 
 /** Resolve context limits from optional Cordis config, ignoring unusable values. */
 function resolveContextLimits(config: ContextConfig | undefined): VersionContextLimits {
@@ -83,6 +78,8 @@ export default class LoomService extends TypertRemoteService {
   private readonly operations: RemoteOperations
   private readonly workflowMonitor = new WorkflowMonitor()
   private readonly extensionHost: LoomExtensionHost
+  private readonly stageRuntime: StageRuntime
+  private readonly flowHost: FlowHost
   private readonly extensionSessionBindings = new Map<string, () => void>()
 
   constructor(ctx: Context, config: Config) {
@@ -106,15 +103,19 @@ export default class LoomService extends TypertRemoteService {
       getAgents: () => this.ctx.get('agents') as LoomAgentRegistry | undefined,
     })
     this.operations = new RemoteOperations(this.workspacesDir, this.versionContext)
-    this.extensionHost = createLoomExtensionHost({
-      logger: {
-        debug: event => this.ctx.logger.debug(`loom.extension ${JSON.stringify(event)}`),
-        info: event => this.ctx.logger.info(`loom.extension ${JSON.stringify(event)}`),
-        warn: event => this.ctx.logger.warn(`loom.extension ${JSON.stringify(event)}`),
-        error: event => this.ctx.logger.error(`loom.extension ${JSON.stringify(event)}`),
-      },
+    const flowHost = createFlowHost({
+      ctx,
+      catalog: () => this.catalog,
+      refresh: catalog => this.refreshSnapshot(catalog),
+      catalogFile: admitted.catalogFile,
+      artifactsDir: join(dirname(admitted.catalogFile), 'artifacts'),
+      promptSession: createSessionPrompter(ctx),
     })
+    this.flowHost = flowHost
+    this.extensionHost = flowHost.extensionHost
+    this.stageRuntime = flowHost.stageRuntime
     mkdirSync(dirname(admitted.catalogFile), { recursive: true })
+    mkdirSync(join(dirname(admitted.catalogFile), 'artifacts'), { recursive: true })
     mkdirSync(this.workspacesDir, { recursive: true })
     this.catalog = createCatalog(admitted.catalogFile, resolveCommit, resolveCommitTime)
     // Cache the loaded snapshot for synchronous Session and Agent lifecycle listeners.
@@ -158,7 +159,11 @@ export default class LoomService extends TypertRemoteService {
   async [Service.init](): Promise<void> {
     const catalog = await this.catalog
     this.refreshSnapshot(catalog)
-    this.ctx.on('session/event', (session, event) => { this.workflowMonitor.observe(session.id, event) })
+    await this.stageRuntime.backfillArtifacts()
+    this.ctx.on('session/event', (session, event) => {
+      this.workflowMonitor.observe(session.id, event)
+      this.reportSessionWarning(session.id, event)
+    })
     this.ctx.on('session/created', session => {
       const cwd = session.header.cwd
       if (cwd === undefined) return
@@ -168,35 +173,9 @@ export default class LoomService extends TypertRemoteService {
     this.ctx.on('agent/created', ({ agent }) => {
       this.versionContext.syncVersionContext(agent.session.id)
       this.bindExtensionSession(agent.session.id)
-      const cwd = agent.session.header.cwd
-      if (cwd === undefined) return
-      const workspace = this.current?.workspaces.find(candidate => candidate.cleaned !== true && (candidate.rootPath ?? candidate.path) === cwd)
-      if (workspace === undefined) return
-      const bindings = workspace.repositories ?? fallbackBindings(this.current, workspace)
-      const prompt = agent.ctx.get('systemPrompt') as PromptContextRegistrar | undefined
-      const repositoryContext = bindings.some(binding => binding.path !== '.')
-        ? ['It contains these repositories; use the mapped path below for each one:', ...bindings.map(binding => `- ${binding.path === '.' ? '(workspace root)' : binding.path} -> ${binding.targetPath}${binding.branch === undefined ? '' : ` (branch ${binding.branch})`}`)]
-        : []
-      prompt?.context({
-        name: 'loom:workspace-repositories',
-        order: 20,
-        required: true,
-        text: [
-          `This Session runs in a Loom workspace whose only working directory is ${cwd}.`,
-          ...repositoryContext,
-          `Keep temporary or generated scratch files inside ${join(cwd, '.loomtmp')}; Loom excludes that directory from Git commits.`,
-          'Skills from these repositories are aggregated into this workspace root, so the native session skill catalog discovers them automatically. When the catalog lists a matching skill, load it with the skill tool before acting instead of reading SKILL.md manually.',
-        ].join('\n'),
-      })
+      appendWorkspaceContext({ agent, snapshot: this.current, warn: message => this.ctx.logger.warn(message) })
     })
-    for (const workspace of catalog.snapshot().workspaces) {
-      if (workspace.cleaned === true) continue
-      try {
-        const bound = await catalog.ensureWorkspaceBranches(workspace.id)
-        const bindings = workspaceBindings(catalog.snapshot(), bound)
-        await ensureWorkspaceTempDirectory(bound.rootPath ?? bound.path, bindings.map(binding => binding.targetPath))
-      } catch (error) { this.ctx.logger.warn(`loom: workspace reconciliation failed for ${workspace.path}: ${String(error)}`) }
-    }
+    await reconcileWorkspaces(catalog, message => this.ctx.logger.warn(message))
     this.refreshSnapshot(catalog)
     // Recover contexts for Agents that already exist when the service reloads.
     const agents = this.ctx.get('agents') as LoomAgentRegistry | undefined
@@ -232,17 +211,17 @@ export default class LoomService extends TypertRemoteService {
       this.extensionSessionBindings.delete(sessionId)
       void this.execution.releaseSession(session.id)
     })
-    registerAgentTools(
-      this.ctx,
+    registerLoomTools({
+      ctx: this.ctx,
       catalog,
-      () => this.refreshSnapshot(catalog),
-      sessionId => this.execution.takeoverForAgent(sessionId),
-      async request => {
-        const value = await dispatchExtensionForSession(this.extensionDispatch(catalog), request)
-        this.ctx.emit('loom/extension-called', request.sessionId, request.extensionId, request.method)
-        return value
-      },
-    )
+      refresh: () => this.refreshSnapshot(catalog),
+      takeover: sessionId => this.execution.takeoverForAgent(sessionId),
+      extensionDispatch: target => this.extensionDispatch(target),
+      findSessionBinding: sessionId => this.versionContext.findSessionBinding(brandString<Branded<'SessionId'>>(sessionId)),
+      stage: this.stageRuntime,
+      extensionHost: this.extensionHost,
+      warn: message => this.ctx.logger.warn(message),
+    })
   }
 
   /** Host, catalog bindings and live bindings in the shape the dispatcher expects. */
@@ -251,6 +230,45 @@ export default class LoomService extends TypertRemoteService {
       extensionHost: this.extensionHost, bindings: this.versionContext, liveBindings: this.extensionSessionBindings,
       policySnapshot: () => catalog.snapshot(),
     }
+  }
+
+  /**
+   * Drop the execution rights a completed task's Sessions still hold.
+   *
+   * A finished task no longer writes its workspace, so leaving the Session as
+   * the owner would queue every other task behind work that will never run.
+   *
+   * @param task - task after a transition or stage action.
+   */
+  private async releaseCompletedExecution(task: TaskRecord): Promise<void> {
+    if (task.status !== 'completed') return
+    const sessionIds = [...new Set(task.attempts.flatMap(attempt => attempt.sessionIds))]
+    if (sessionIds.length === 0) return
+    for (const sessionId of sessionIds) {
+      await this.execution.releaseSession(brandString<Branded<'SessionId'>>(sessionId))
+    }
+    this.refreshSnapshot(await this.catalog)
+  }
+
+  /**
+   * Tell the Loom client when one of its Sessions cannot continue a turn.
+   *
+   * A context-window overflow is not a code failure: retrying repeats it, while
+   * a fresh Session on the same stage carries the work forward.
+   *
+   * @param sessionId - Session whose turn ended.
+   * @param event - the durable session event to classify.
+   */
+  private reportSessionWarning(sessionId: string, event: { readonly type: string; readonly data?: unknown }): void {
+    if (!isContextWindowOverflow(event)) return
+    if (!this.isLoomSession(sessionId)) return
+    this.ctx.emit('loom/session-warning', sessionId, 'context-window')
+  }
+
+  /** Whether a Session belongs to a task round or a Loom temporary Session. */
+  private isLoomSession(sessionId: string): boolean {
+    return (this.current?.temporarySessions ?? []).some(temporary => temporary.sessionId === sessionId)
+      || (this.current?.tasks ?? []).some(task => task.attempts.some(attempt => attempt.sessionIds.some(candidate => candidate === sessionId)))
   }
 
   private run<T>(operation: (catalog: Catalog) => T | Promise<T>): Promise<T> {
@@ -298,6 +316,31 @@ export default class LoomService extends TypertRemoteService {
   }
 
   /**
+   * Read the redacted Ouroboros connection settings.
+   *
+   * @returns the Settings view; the password itself never leaves the Host.
+   */
+  @Remote
+  async ouroborosConfig(): Promise<OuroborosConfigView> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    return this.flowHost.ouroborosConfig()
+  }
+
+  /**
+   * Persist and activate new Ouroboros connection settings.
+   *
+   * @param request - validated Settings fields; an absent password keeps the stored secret.
+   * @returns the redacted settings after the save.
+   */
+  @Remote
+  async updateOuroborosConfig(request: UpdateOuroborosConfigRequest): Promise<OuroborosConfigView> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    return this.flowHost.updateOuroborosConfig(request)
+  }
+
+  /**
    * Invoke one registered extension method for a trusted Session→Task binding.
    *
    * @param request - session, task, extension, method, and JSON-encoded input.
@@ -309,28 +352,13 @@ export default class LoomService extends TypertRemoteService {
   async callExtension(request: CallExtensionRequest): Promise<CallExtensionResult> {
     if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
     if (this.closed) throw serviceError('loom_disposed')
-    const input: unknown = (() => {
-      try {
-        return JSON.parse(request.input)
-      } catch {
-        throw serviceError('extension_input_invalid')
-      }
-    })()
-    try {
-      const value = await dispatchExtension(this.extensionDispatch(await this.catalog), { ...request, input })
-      this.ctx.emit('loom/extension-called', request.sessionId, request.extensionId, request.method)
-      return { value: JSON.stringify(value ?? null) }
-    } catch (error) {
-      if (error instanceof ExtensionDispatchError) {
-        this.ctx.logger.warn(`loom: ${request.extensionId}.${request.method} refused for session ${request.sessionId}`)
-        throw serviceError('extension_binding_required')
-      }
-      if (error instanceof ExtensionHostError) {
-        this.ctx.logger.warn(`loom: ${request.extensionId}.${request.method} failed for session ${request.sessionId}: ${error.code}: ${error.message}`)
-        throw serviceError('extension_call_failed', `${error.code}: ${error.message}`)
-      }
-      throw error
-    }
+    return callExtensionWithStages({
+      request,
+      invoke: async (target, input) => dispatchExtension(this.extensionDispatch(await this.catalog), { ...target, input }),
+      stage: this.stageRuntime,
+      refresh: async () => { this.refreshSnapshot(await this.catalog) },
+      warn: message => this.ctx.logger.warn(message),
+    })
   }
 
   @Remote
@@ -343,12 +371,15 @@ export default class LoomService extends TypertRemoteService {
    * @returns nothing; the next call resolves against the committed catalog.
    */
   @Remote
-  setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<void> {
-    return this.run(catalog => catalog.setExtensionEnabled(
+  async setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<void> {
+    await this.run(catalog => catalog.setExtensionEnabled(
       request.extensionId,
       request.enabled,
       request.taskId === undefined ? undefined : brandString<Branded<'loom.task'>>(request.taskId),
     ))
+    // Availability is live: a running stage that just lost its extension must
+    // surface a failure instead of waiting forever for a submission.
+    await this.stageRuntime.onExtensionDisabled(request.extensionId, request.taskId)
   }
 
   @Remote
@@ -373,7 +404,13 @@ export default class LoomService extends TypertRemoteService {
   generateLock(request: GenerateLockRequest): Promise<Lock> { return this.operations.generateLock(operation => this.run(operation), request) }
 
   @Remote
-  createTask(request: CreateTaskRequest): Promise<TaskRecord> { return this.operations.createTask(operation => this.run(operation), request) }
+  createTask(request: CreateTaskRequest): Promise<TaskRecord> {
+    return this.operations.createTask(
+      operation => this.run(operation),
+      request,
+      projectId => this.flowHost.resolveDevPolicy(projectId),
+    )
+  }
 
   @Remote
   updateTask(request: UpdateTaskRequest): Promise<TaskRecord> { return this.operations.updateTask(operation => this.run(operation), request) }
@@ -429,10 +466,40 @@ export default class LoomService extends TypertRemoteService {
   registerWorkspace(request: RegisterWorkspaceRequest): Promise<WorkspaceRecord> { return this.operations.registerWorkspace(operation => this.run(operation), request) }
 
   @Remote
-  startAttempt(request: StartAttemptRequest): Promise<TaskRecord> { return this.operations.startAttempt(operation => this.run(operation), request) }
+  async startAttempt(request: StartAttemptRequest): Promise<TaskRecord> {
+    const task = await this.operations.startAttempt(operation => this.run(operation), request)
+    return (await this.stageRuntime.start(String(task.id))) ?? task
+  }
 
   @Remote
-  attachSession(request: AttachSessionRequest): Promise<TaskRecord> { return this.operations.attachSession(operation => this.run(operation), request) }
+  async attachSession(request: AttachSessionRequest): Promise<TaskRecord> {
+    const task = await this.operations.attachSession(operation => this.run(operation), request)
+    await this.stageRuntime.onSessionAttached(String(task.id), request.sessionId, request.quiet !== true)
+    return task
+  }
+
+  /**
+   * Read the brief the current stage would inject.
+   *
+   * Starting a task attaches its Session quietly and pre-fills the composer with
+   * this text, so a human can extend the instructions before the Agent runs.
+   *
+   * @param request - task whose current stage brief is requested.
+   * @returns the stage id and the instruction text.
+   */
+  @Remote
+  async stageBrief(request: StageBriefRequest): Promise<StageBriefView> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    const parsed = stageBriefRequest.parse(request)
+    const task = this.current?.tasks.find(candidate => candidate.id === parsed.taskId)
+    const stage = task?.flow === undefined || task.flowState === undefined
+      ? undefined
+      : task.flow.stages[task.flowState.current]
+    if (task === undefined || stage === undefined) throw serviceError('invalid_task', 'the task has no current stage')
+    const text = await this.stageRuntime.stageBrief(String(task.id), String(stage.extensionId))
+    return { stageId: String(stage.extensionId), text: text ?? '' }
+  }
 
   @Remote
   registerTemporarySession(request: RegisterTemporarySessionRequest): Promise<TemporarySessionRecord> { return this.operations.registerTemporarySession(operation => this.run(operation), request) }
@@ -441,7 +508,30 @@ export default class LoomService extends TypertRemoteService {
   forgetTemporarySession(request: ForgetTemporarySessionRequest): Promise<void> { return this.operations.forgetTemporarySession(operation => this.run(operation), request) }
 
   @Remote
-  transitionTask(request: TransitionTaskRequest): Promise<TaskRecord> { return this.operations.transitionTask(operation => this.run(operation), request) }
+  async transitionTask(request: TransitionTaskRequest): Promise<TaskRecord> {
+    const task = await this.operations.transitionTask(operation => this.run(operation), request)
+    await this.releaseCompletedExecution(task)
+    return task
+  }
+
+  /**
+   * Apply one dev-flow stage action for the current task.
+   *
+   * @param request - task, action and optional rejection feedback.
+   * @returns the task after the stage transition.
+   */
+  @Remote
+  async stageAction(request: StageActionRequest): Promise<TaskRecord> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    const parsed = stageActionRequest.parse(request)
+    const call = this.stageRuntime.action(parsed)
+    this.pending.add(call)
+    void call.then(() => this.pending.delete(call), () => this.pending.delete(call))
+    const task = await call
+    await this.releaseCompletedExecution(task)
+    return task
+  }
 
   @Remote
   acquireExecution(request: ExecutionRequest): Promise<ExecutionState> { return this.operations.acquireExecution(operation => this.run(operation), request) }

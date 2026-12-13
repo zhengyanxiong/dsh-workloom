@@ -1,5 +1,5 @@
 /** Task-centred document: brief, execution sessions and the human acceptance decision. */
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { IconCheckOutlineRegular, IconChevronLeftOutlineRegular, Tag, type TagTone, extractMarkdownPlainText } from '../../ui/primitives.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { AuditEntry, CatalogSnapshot, ProjectRecord, TaskRecord, VersionRecord } from 'dsh-workloom/types'
@@ -13,8 +13,10 @@ import { ExecutionPanel, type ExecutionActions } from './LoomExecution.tsx'
 import { LoomOutcomePanel } from './LoomOutcomePanel.tsx'
 import { LoomExecutionQueue } from './LoomExecutionQueue.tsx'
 import { LoomExtensionsSection } from '../settings/LoomExtensionsSection.tsx'
+import { StageArtifacts, StageStepper } from '../devflow/index.ts'
 import type { LoomHostPort } from '../../../ports/loom-host.ts'
-import type { TaskAttemptRow } from '../../shared/projection.ts'
+import { displayTaskStatus, type TaskAttemptRow } from '../../shared/projection.ts'
+import { formatClock } from '../../shared/format.ts'
 import { absoluteTime, relativeTime } from '../../shared/time.ts'
 import classes from './LoomTaskWorkbench.module.css'
 
@@ -57,22 +59,26 @@ function lastSegment(value: string | undefined): string | undefined {
   return parts.at(-1)
 }
 
-/** One numbered stage with its index column and vertical track. */
-function Stage({ index, title, hint, children }: {
+/** One numbered, collapsible section with its index column and vertical track. */
+function Stage({ index, title, hint, sectionRef, children }: {
   readonly index: string
   readonly title: string
   readonly hint: string | undefined
+  /** Optional handle so the bottom pane can reveal this section. */
+  readonly sectionRef?: Ref<HTMLElement> | undefined
   readonly children: ReactNode
 }): ReactNode {
-  return <section className={classes.stage} aria-label={title}>
+  const [open, setOpen] = useState(true)
+  return <section ref={sectionRef} className={classes.stage} data-open={open ? 'true' : 'false'} aria-label={title}>
     <span className={classes.index} aria-hidden>{index}</span>
     <span className={classes.rail} aria-hidden />
     <div className={classes.body}>
-      <div className={classes.head}>
-        <h2 className={classes.headTitle}>{title}</h2>
+      <button type="button" className={classes.head} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        <span className={classes.headTitle}>{title}</span>
         {hint !== undefined && <span className={classes.headHint}>{hint}</span>}
-      </div>
-      <div className={classes.stageContent}>{children}</div>
+        <span aria-hidden className={classes.headChevron} />
+      </button>
+      {open && <div className={classes.stageContent}>{children}</div>}
     </div>
   </section>
 }
@@ -88,6 +94,8 @@ export interface LoomTaskWorkbenchProps {
   /** Registry listing for the task-scoped extension overrides. */
   readonly listExtensions: LoomHostPort['listExtensions']
   readonly setExtensionEnabled: LoomHostPort['setExtensionEnabled']
+  /** Re-read the catalog after a task-scoped extension toggle. */
+  readonly onCatalogChanged?: (() => void) | undefined
   readonly agentPresets?: readonly AgentPresetOption[] | undefined
   readonly actions: ExecutionActions
   readonly loadChanges: LoadWorkspaceChanges
@@ -98,8 +106,12 @@ export interface LoomTaskWorkbenchProps {
   readonly selectedSessionId?: string | undefined
   readonly onSelectSession?: ((sessionId: string) => void) | undefined
   readonly onOpenSession: (sessionId: string) => void
+  /** Open the task workspace comparison in the right-side preview. */
+  readonly onOpenWorkspaceDiff?: (() => void) | undefined
   /** Return to the board; rendered as the document's back affordance. */
   readonly onBack?: (() => void) | undefined
+  /** Bumped by the bottom pane to reveal the stage gate; 0 or undefined does nothing. */
+  readonly gateFocusToken?: number | undefined
 }
 
 /**
@@ -109,8 +121,9 @@ export interface LoomTaskWorkbenchProps {
  * @returns the task document.
  */
 export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
-  const { t, task, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onBack, listExtensions, setExtensionEnabled } = props
-  const status = STATUS_META[task.status]
+  const { t, task, project, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onOpenWorkspaceDiff, onBack, gateFocusToken, listExtensions, setExtensionEnabled, onCatalogChanged } = props
+  const shownStatus = displayTaskStatus(task)
+  const status = STATUS_META[shownStatus]
   const priority = PRIORITY_META[task.priority ?? 'normal']
   const items = acceptanceItems(task.description ?? '')
   const body = descriptionBody(task.description ?? '')
@@ -122,6 +135,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
   const workspaceLabel = latestWorkspace === undefined
     ? undefined
     : lastSegment(latestWorkspace.rootPath ?? latestWorkspace.path)
+  const presetName = task.agentPreset ?? project?.config.agentPreset
   const execution = latestAttempt === undefined
     ? undefined
     : snapshot.executions.find(candidate => candidate.workspaceId === latestAttempt.workspaceId)
@@ -130,7 +144,28 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
   const queueHint = waiting === 0
     ? t('workbench.queueEmpty')
     : t('workbench.queueWaiting').replace('{count}', String(waiting))
-  const outcomeCard = <LoomOutcomePanel t={t} task={task} snapshot={snapshot} actions={actions} loadChanges={loadChanges} wrap={wrap} onToggleWrap={onToggleWrap} embedded />
+  const agentRunning = latestAttempt?.sessions.some(session => session.running) ?? false
+  const outcomeCard = <LoomOutcomePanel
+    t={t}
+    task={task}
+    snapshot={snapshot}
+    actions={actions}
+    loadChanges={loadChanges}
+    wrap={wrap}
+    onToggleWrap={onToggleWrap}
+    embedded
+    agentRunning={agentRunning}
+  />
+  // A cleaned workspace can no longer answer a diff; hide the action instead of
+  // opening an empty comparison panel.
+  const openWorkspaceDiff = latestAttempt === undefined || latestWorkspace?.cleaned === true
+    ? undefined
+    : onOpenWorkspaceDiff
+  const gateSection = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (gateFocusToken === undefined || gateFocusToken === 0) return
+    gateSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [gateFocusToken])
   return <div className={classes.root}>
     <header className={classes.header}>
       <nav className={classes.crumb} aria-label={t('nav.tasks')}>
@@ -146,15 +181,19 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
       </nav>
       <h1 className={classes.title}>{task.title}</h1>
       <div className={classes.meta}>
-        <Tag tone={STATUS_TONE[task.status]}>{t(status.key)}</Tag>
+        <Tag tone={STATUS_TONE[shownStatus]}>{t(status.key)}</Tag>
         <Tag tone={task.priority === 'high' ? 'warning' : 'quiet'}>{t(priority.key)}</Tag>
+        {presetName !== undefined && <Tag tone="quiet">{presetName}</Tag>}
         {workspaceLabel !== undefined && <span className={classes.metaText}>{t('workbench.workspaceLabel').replace('{label}', workspaceLabel)}</span>}
         <span className={classes.metaText}>{t('workbench.sessionsCount').replace('{count}', String(sessions))}</span>
         <time data-loom-time className={classes.metaText} dateTime={absoluteTime(task.updatedAt)} title={absoluteTime(task.updatedAt)}>{relativeTime(task.updatedAt)}</time>
       </div>
+      <div className={classes.stepperRow}>
+        <StageStepper t={t} task={task} />
+      </div>
     </header>
     <div className={classes.scroll}>
-      <div className={classes.paper}>
+      <div key={String(task.id)} className={classes.paper}>
         <Stage index="01" title={t('workbench.description')} hint={undefined}>
           {body !== '' && <LoomMarkdown t={t} text={body} className={classes.description} />}
           {items.length > 0 && <ul className={classes.items}>{items.map((item, index) => <li key={`${String(index)}-${item.text}`} className={`${classes.item} ${item.done ? classes.itemDone : ''}`}>
@@ -186,10 +225,13 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
             onToggleWrap={onToggleWrap}
           />
         </Stage>
-        <Stage index="03" title={t('workbench.decision')} hint={undefined}>
+        <Stage index="03" title={t('workbench.flowArtifacts')} hint={t('workbench.flowArtifactsHint')}>
+          <StageArtifacts t={t} task={task} {...openWorkspaceDiff === undefined ? {} : { onOpenDiff: openWorkspaceDiff }} />
+        </Stage>
+        <Stage index="04" title={task.flow === undefined ? t('workbench.decision') : t('workbench.stageReview')} hint={undefined} sectionRef={gateSection}>
           {outcomeCard}
         </Stage>
-        <Stage index="04" title={t('workbench.extensions')} hint={t('workbench.extensionsHint')}>
+        <Stage index="05" title={t('workbench.extensions')} hint={t('workbench.extensionsHint')}>
           <LoomExtensionsSection
             t={t}
             catalog={snapshot.extensions}
@@ -197,13 +239,14 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
             taskId={String(task.id)}
             listExtensions={listExtensions}
             setExtensionEnabled={setExtensionEnabled}
+            onChanged={onCatalogChanged}
           />
         </Stage>
       </div>
       {recent.length > 0 && <section className={classes.activity} aria-label={t('workbench.activity')}>
         <h3 className={classes.activityHead}>{t('workbench.activity')}</h3>
         {recent.map(entry => <div key={entry.id} className={classes.activityRow}>
-          <span className={classes.activityTime}>{new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>
+          <span className={classes.activityTime}>{formatClock(entry.at) ?? '—'}</span>
           <span className={classes.activityBody}>
             <span>{t(AUDIT_LABEL[entry.event])}</span>
             <span>{t(ACTOR_LABEL[entry.actor])}</span>

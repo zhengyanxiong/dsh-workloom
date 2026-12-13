@@ -1,0 +1,22 @@
+{
+  // Declarations for the `./client` entry. The client bundle itself is emitted
+  // by tsdown as `lib/client.js`; this pass only publishes its types.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "composite": false,
+    "incremental": false,
+    "declaration": true,
+    "declarationMap": false,
+    "sourceMap": false,
+    "emitDeclarationOnly": true,
+    "rewriteRelativeImportExtensions": true,
+    "jsx": "react-jsx",
+    "outDir": "lib/types",
+    "rootDir": "src"
+  },
+  "include": [
+    "src/client/index.ts",
+    "src/client/theme/css-modules.d.ts"
+  ]
+}

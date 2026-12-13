@@ -8,8 +8,9 @@ import type { SessionBinding } from '@deepseek-ai/dsh-api-session-controller/cli
 import type { DraftInitializationOptions, DraftInitializationResult } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-api-gateway/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
-import type { SessionWorkspacePathApplication } from '@deepseek-ai/dsh-api-session-controller/types'
-import type { WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
+import type { NativeFileApplication, WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
+import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+import type {} from '@deepseek-ai/dsh-client-ui-file-drag/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   AttachSessionRequest, CleanupWorkspaceRequest, CommitWorkspaceRequest, CreateTaskRequest, CreateVersionRequest,
@@ -18,7 +19,12 @@ import type {
   ReorderExecutionQueueRequest, RepositoryBranchesRequest, StartAttemptRequest, TransitionTaskRequest, UpdateProjectRequest,
   UpdateTaskRequest, UpdateVersionRequest, UpdateWorkspaceRequest, WorkspaceChangesRequest, WorkspaceStatusResult,
   DeleteWorkspaceRequest, WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest,
-  LoomExtensionInfo, SetExtensionEnabledRequest, WorkspacePlan, WorkspacePlanRequest,
+  LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest, StageBriefRequest, WorkspacePlan, WorkspacePlanRequest,
+  UpdateOuroborosConfigRequest, DevFlowPersonaResult, DevFlowVariantsView, RollbackDevFlowPersonaRequest,
+  SaveDevFlowPersonaRequest, ResetStagePlaybookRequest, RestoreStagePlaybookRequest, SaveStagePlaybookRequest,
+  StagePlaybookResult, StagePlaybookView, DeleteDevBindingRequest, DeleteDevProfileRequest, DevProfileResult,
+  DevProfileSummary, DevProfileView, ProjectDevBindingSummary, ProjectDevBindingView, RestoreDevProfileRequest,
+  SaveDevBindingRequest, SaveDevProfileRequest,
 } from '../../api/index.ts'
 import type { LoomHostPort, LoomSessionArchiveOutcome } from '../../ports/loom-host.ts'
 import type { LoomJobsFace } from '../../ports/loom-jobs.ts'
@@ -44,7 +50,8 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     return result
   }
   return {
-    retainSession: id => ui.sessions.retain(id, { source: 'loom' }),
+    fileDrag: ui.fileDrag.actions,
+    retainSession: id => ui.sessions.retain(id, { source: 'loom', facets: { conversation: true } }),
     openResource: (address: string): boolean => {
       // A global main panel has no mounted native Session surface, so the
       // native right sidebar deliberately rejects writes; let Loom fall back.
@@ -85,7 +92,29 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     listAgentPresets: () => ui.remote.agentPresets.list(),
     listExtensions: (): Promise<RemoteResult<readonly LoomExtensionInfo[]>> => ui.remote.loom.extensions(),
     setExtensionEnabled: (request: SetExtensionEnabledRequest) => notified(ui.remote.loom.setExtensionEnabled(request)),
+    ouroborosConfig: () => ui.remote.loom.ouroborosConfig(),
+    updateOuroborosConfig: (request: UpdateOuroborosConfigRequest) => ui.remote.loom.updateOuroborosConfig(request),
+    devFlow: {
+      variants: (): Promise<RemoteResult<DevFlowVariantsView>> => ui.remote.loomDevFlow.variants(),
+      savePersona: (request: SaveDevFlowPersonaRequest): Promise<RemoteResult<DevFlowPersonaResult>> => ui.remote.loomDevFlow.savePersona(request),
+      rollbackPersona: (request: RollbackDevFlowPersonaRequest): Promise<RemoteResult<DevFlowPersonaResult>> => ui.remote.loomDevFlow.rollbackPersona(request),
+      stagePlaybooks: (): Promise<RemoteResult<readonly StagePlaybookView[]>> => ui.remote.loomDevFlow.stagePlaybooks(),
+      saveStagePlaybook: (request: SaveStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>> => ui.remote.loomDevFlow.saveStagePlaybook(request),
+      resetStagePlaybook: (request: ResetStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>> => ui.remote.loomDevFlow.resetStagePlaybook(request),
+      restoreStagePlaybook: (request: RestoreStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>> => ui.remote.loomDevFlow.restoreStagePlaybook(request),
+      profiles: (): Promise<RemoteResult<readonly DevProfileSummary[]>> => ui.remote.loomDevProfiles.profiles(),
+      profile: (id: string): Promise<RemoteResult<DevProfileView>> => ui.remote.loomDevProfiles.profile(id),
+      saveProfile: (request: SaveDevProfileRequest): Promise<RemoteResult<DevProfileResult>> => ui.remote.loomDevProfiles.saveProfile(request),
+      deleteProfile: (request: DeleteDevProfileRequest): Promise<RemoteResult<void>> => ui.remote.loomDevProfiles.deleteProfile(request),
+      restoreProfile: (request: RestoreDevProfileRequest): Promise<RemoteResult<DevProfileResult>> => ui.remote.loomDevProfiles.restoreProfile(request),
+      devBinding: (projectId: string): Promise<RemoteResult<ProjectDevBindingView>> => ui.remote.loomDevProfiles.binding(projectId),
+      devBindings: (projectIds: readonly string[]): Promise<RemoteResult<readonly ProjectDevBindingSummary[]>> => ui.remote.loomDevProfiles.bindings(projectIds),
+      saveDevBinding: (request: SaveDevBindingRequest): Promise<RemoteResult<ProjectDevBindingView>> => ui.remote.loomDevProfiles.saveBinding(request),
+      deleteDevBinding: (request: DeleteDevBindingRequest): Promise<RemoteResult<void>> => ui.remote.loomDevProfiles.deleteBinding(request),
+    },
     transitionTask: (request: TransitionTaskRequest) => notified(ui.remote.loom.transitionTask(request), 'notice.taskMoved'),
+    stageAction: (request: StageActionRequest) => notified(ui.remote.loom.stageAction(request), 'notice.taskMoved'),
+    stageBrief: (request: StageBriefRequest) => ui.remote.loom.stageBrief(request),
     workspaceChanges: (request: WorkspaceChangesRequest) => ui.remote.loom.workspaceChanges(request),
     workflowRuns: (request: WorkflowRunsRequest): Promise<RemoteResult<readonly WorkflowRunView[]>> => ui.remote.loom.workflowRuns(request),
     restoreWorkspaceArtifact: (request: RestoreWorkspaceArtifactRequest): Promise<RemoteResult<void>> => ui.remote.loom.restoreWorkspaceArtifact(request),
@@ -107,9 +136,9 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     },
     readFile: (sessionId, path, offset, signal): Promise<RemoteResult<WorkspaceFileText>> => ui.remote.workspaceFiles.read(sessionId, path, { offset }, signal),
     readBytes: (sessionId, path, signal): Promise<RemoteResult<WorkspaceFileBytes>> => ui.remote.workspaceFiles.readBytes(sessionId, path, {}, signal),
-    openPathApplications: (path, signal): Promise<RemoteResult<readonly SessionWorkspacePathApplication[]>> => ui.remote.session.workspacePathApplications({ path }, signal),
+    openPathApplications: (path, signal): Promise<RemoteResult<readonly NativeFileApplication[]>> => ui.remote.desktopFiles.applications({ path }, signal),
     openPathWith: async (path, application) => {
-      const result = await ui.remote.session.openWorkspacePath({ path, application })
+      const result = await ui.remote.desktopFiles.open({ path, application })
       return result.ok
     },
     commitWorkspace: (request: CommitWorkspaceRequest) => ui.remote.loom.commitWorkspace(request),
@@ -147,8 +176,9 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
       const workspace = await ui.workspaces.create({ path })
       return ui.sessions.create({ workspaceId: workspace.workspaceId, ...(agentPreset === undefined ? {} : { agentPreset }) })
     },
+    openWorkspaceSession: async (workspaceId: WorkspaceId) => ui.sessions.create({ workspaceId }),
     openPath: async (path, action = 'open') => {
-      const result = await ui.remote.session.openWorkspacePath(action === 'reveal' ? { path, action } : { path })
+      const result = await ui.remote.desktopFiles.open(action === 'reveal' ? { path, action } : { path })
       return result.ok
     },
   }

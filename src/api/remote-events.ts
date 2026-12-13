@@ -8,7 +8,7 @@ import type {} from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-typert-protocol'
 
 /** Extension calls that already passed Loom's availability policy. */
-type LoomRemoteEvent = 'loom/extension-called'
+type LoomRemoteEvent = 'loom/extension-called' | 'loom/session-warning'
 
 declare module '@deepseek-ai/cordis' {
   interface Events {
@@ -20,6 +20,13 @@ declare module '@deepseek-ai/cordis' {
      * @param method - the extension method that ran.
      */
     'loom/extension-called'(sessionId: string, extensionId: string, method: string): void
+    /**
+     * One Loom Session cannot continue its turn for an environmental reason.
+     * @mode emit
+     * @param sessionId - the Session whose turn ended early.
+     * @param kind - the concrete reason; `context-window` means the model window filled up.
+     */
+    'loom/session-warning'(sessionId: string, kind: 'context-window'): void
   }
 }
 

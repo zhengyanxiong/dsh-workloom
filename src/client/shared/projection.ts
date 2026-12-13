@@ -52,7 +52,7 @@ export interface RecentSessionInput {
   /** Empty sessions add noise; the sidebar lists only started conversations. */
   readonly blank?: boolean
   /** Subagent Sessions are not user workbench conversations. */
-  readonly origin?: 'subagent'
+  readonly origin?: 'subagent' | 'side' | 'rewind'
 }
 
 /** One running or attached Session with its owning task context. */
@@ -525,4 +525,34 @@ export function versionOccupancy(snapshot: CatalogSnapshot, versionId: VersionRe
     })
   }
   return rows
+}
+
+/**
+ * Tasks whose current dev-flow stage is waiting for a human decision.
+ *
+ * @param snapshot - authoritative catalog snapshot.
+ * @returns every task whose current stage is awaiting review.
+ */
+export function pendingApprovalTasks(snapshot: CatalogSnapshot): readonly TaskRecord[] {
+  return snapshot.tasks.filter((task) => {
+    const stage = task.flowState === undefined ? undefined : task.flowState.stages[task.flowState.current]
+    return stage?.status === 'awaiting_review'
+  })
+}
+
+/**
+ * Business status to show for one task, folding its stage gate in.
+ *
+ * A flow task keeps the catalog status `running` for its whole flow, so a task
+ * whose current stage waits for a human still reads "running". Display code
+ * asks this instead of reading `task.status` directly; persisted transitions
+ * keep using the catalog status.
+ *
+ * @param task - task whose presentation state is needed.
+ * @returns `review` while the current stage awaits a human, otherwise the status.
+ */
+export function displayTaskStatus(task: TaskRecord): TaskStatus {
+  const stage = task.flowState === undefined ? undefined : task.flowState.stages[task.flowState.current]
+  if (stage?.status === 'awaiting_review' && (task.status === 'running' || task.status === 'review')) return 'review'
+  return task.status
 }

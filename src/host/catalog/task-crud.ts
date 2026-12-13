@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { createTask as pendingTask, type Task } from '../../domain/task.ts'
+import { initialFlowState, type TaskFlowConfig } from '../../domain/flow.ts'
 import type { AuditEntry, AuditEvent } from '../../domain/audit.ts'
 import type { CatalogSnapshot, TaskRecord } from '../../api/records.ts'
 import type { CreateTaskOptions } from './contract.ts'
@@ -27,6 +28,14 @@ export interface TaskCrudRuntime {
   ): void
 }
 
+/** Admit one flow declaration: at least one stage, unique extension ids. */
+function admitFlow(flow: TaskFlowConfig): TaskFlowConfig {
+  if (flow.stages.length === 0) throw new CatalogError('invalid_task')
+  const ids = flow.stages.map(stage => stage.extensionId)
+  if (new Set(ids).size !== ids.length) throw new CatalogError('invalid_task')
+  return flow
+}
+
 /**
  * Create one pending task under a version.
  * @param runtime - Catalog transaction and audit surface.
@@ -43,6 +52,7 @@ export async function createTask(runtime: TaskCrudRuntime, versionId: TaskRecord
   if (!distinct(moduleIds)) throw new CatalogError('invalid_task')
   const priority = options.priority ?? 'normal'
   const agentPreset = options.agentPreset?.trim() ?? ''
+  const flow = options.flow === undefined ? undefined : admitFlow(options.flow)
   return runtime.transaction(draft => {
     const version = versionIn(draft, versionId)
     const project = draft.projects.find(candidate => candidate.id === version.projectId)
@@ -62,6 +72,8 @@ export async function createTask(runtime: TaskCrudRuntime, versionId: TaskRecord
       moduleIds,
       priority,
       updatedAt: nowIso(),
+      ...(flow === undefined ? {} : { flow, flowState: initialFlowState(flow) }),
+      ...(options.devPolicy === undefined ? {} : { devPolicy: options.devPolicy }),
     }
     draft.tasks.push(record)
     runtime.recordAudit(draft, 'task.created', 'human', { taskId: record.id, detail: admittedTitle })
@@ -85,8 +97,10 @@ export async function updateTask(runtime: TaskCrudRuntime, taskId: TaskRecord['i
   if (!distinct(moduleIds)) throw new CatalogError('invalid_task')
   const priority = options.priority ?? 'normal'
   const agentPreset = options.agentPreset?.trim() ?? ''
+  const flow = options.flow === undefined ? undefined : admitFlow(options.flow)
   return runtime.transaction(draft => {
     const task = taskIn(draft, taskId)
+    if (flow !== undefined && task.attempts.length > 0 && JSON.stringify(flow) !== JSON.stringify(task.flow)) throw new CatalogError('invalid_task')
     const version = versionIn(draft, task.versionId)
     const project = draft.projects.find(candidate => candidate.id === version.projectId)
     if (project === undefined || moduleIds.some(moduleId => !project.config.modules.some(module => module.id === moduleId))) throw new CatalogError('invalid_task')
@@ -99,6 +113,7 @@ export async function updateTask(runtime: TaskCrudRuntime, taskId: TaskRecord['i
       moduleIds,
       priority,
       updatedAt: nowIso(),
+      ...(flow === undefined ? {} : { flow, flowState: initialFlowState(flow) }),
     }
     draft.tasks[draft.tasks.indexOf(task)] = next
     runtime.recordAudit(draft, 'task.updated', 'human', { taskId: next.id, detail: admittedTitle })

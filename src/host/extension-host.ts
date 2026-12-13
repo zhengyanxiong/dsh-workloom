@@ -12,7 +12,10 @@ import type {
   LoomExtensionLogEvent,
   LoomExtensionLogger,
   LoomExtensionProfileConfig,
+  LoomExtensionCallServices,
+  LoomExtensionPorts,
   LoomExtensionTaskConfig,
+  LoomArtifactAccess,
   LoomSessionId,
   LoomTaskId,
   TaskExtensionPolicy,
@@ -48,6 +51,8 @@ interface Binding {
 
 interface ApiEntry {
   readonly extensionId: LoomExtensionId
+  readonly method: string
+  readonly summary: string | undefined
   readonly invoke: (input: unknown, caller: LoomExtensionCaller) => Promise<unknown>
 }
 
@@ -82,17 +87,40 @@ const validateBoolean = (value: boolean | undefined, label: string): boolean | u
   return value
 }
 
+const NULL_ARTIFACTS: LoomArtifactAccess = {
+  async write() {
+    throw new ExtensionHostError('extension_unavailable', 'the Host did not provide an artifact store')
+  },
+  async list() { return [] },
+  async read() { return undefined },
+}
+
 const toApiEntry = <Input, Output>(
   extensionId: LoomExtensionId,
   definition: ControlledApiDefinition<Input, Output>,
+  ports: LoomExtensionPorts | undefined,
 ): ApiEntry => ({
   extensionId,
-  invoke: async (input, caller) => definition.handle(definition.parse(input), caller),
+  method: definition.method,
+  summary: definition.summary,
+  invoke: async (input, caller) => {
+    const policies = ports?.policies
+    const evidence = ports?.evidence
+    const services: LoomExtensionCallServices = {
+      artifacts: ports === undefined ? NULL_ARTIFACTS : ports.artifacts.access({ extensionId, caller }),
+      ...(policies === undefined
+        ? {}
+        : { stagePolicy: () => policies.stagePolicy({ extensionId, caller }) }),
+      ...(evidence === undefined ? {} : { evidence: evidence.access({ extensionId, caller }) }),
+    }
+    return definition.handle(definition.parse(input), caller, services)
+  },
 })
 
 /** Create an in-memory, DSH-independent Loom extension host. */
 export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}): LoomExtensionHost {
   const logger = options.logger ?? NOOP_LOGGER
+  const ports = options.ports
   const definitions = new Map<LoomExtensionId, LoomExtensionDefinition<unknown>>()
   const configs = new Map<LoomExtensionId, unknown>()
   const activations = new Map<LoomExtensionId, ActivationRecord>()
@@ -159,7 +187,7 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
         if (apis.has(definition.method)) {
           throw new ExtensionHostError('duplicate_contribution', `duplicate API method: ${definition.method}`)
         }
-        const entry = toApiEntry(extensionId, definition)
+        const entry = toApiEntry(extensionId, definition, ports)
         apis.set(definition.method, entry)
         const disposer = (): void => { if (apis.get(definition.method) === entry) apis.delete(definition.method) }
         capabilityDisposers.push(disposer)
@@ -240,6 +268,16 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
       definitions.set(definition.id, definition as LoomExtensionDefinition<unknown>)
       configs.set(definition.id, validatedConfig)
       safeLog(logger, 'info', { event: 'extension_registered', extensionId: definition.id })
+      // Inventory, not usage, describes an installed extension: activate at
+      // registration so `listExtensions` reports its methods and capabilities
+      // before any Session resolves a policy. A failure leaves the definition
+      // registered and lets a later policy resolution retry activation.
+      try {
+        activate(definition.id, validatedConfig)
+      } catch {
+        // `activate` already logged `extension_activation_failed`; keep the
+        // registration so the extension can still be enabled and retried.
+      }
       return () => {
         const record = activations.get(definition.id)
         if (record !== undefined) {
@@ -285,7 +323,10 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
           extensionId: definition.id,
           defaultEnabled: definition.defaultEnabled,
           activated: record !== undefined,
-          methods: [...(record?.apis.keys() ?? [])],
+          methods: [...(record?.apis.values() ?? [])].map(entry => ({
+            method: entry.method,
+            ...(entry.summary === undefined ? {} : { summary: entry.summary }),
+          })),
           capabilities: [...(record?.capabilities ?? [])],
         }
       })

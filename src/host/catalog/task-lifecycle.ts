@@ -171,7 +171,13 @@ export function suggestTaskOutcome(runtime: TaskRuntime, taskId: TaskRecord['id'
       attemptId: current.id,
       ...(basis === undefined || basis === '' ? {} : { basis }),
     }
-    const transitioned = suggestion.suggestedStatus === 'review' && task.status === 'running' ? transitionTaskState(task, 'review', 'agent') : task
+    // A flow task's review is a stage gate. Its task-level status must stay
+    // running until the final stage is approved; only a non-flow task uses the
+    // legacy running→review acceptance transition here.
+    const flowReview = task.flow !== undefined && task.flowState !== undefined
+    const transitioned = suggestion.suggestedStatus === 'review' && task.status === 'running' && !flowReview
+      ? transitionTaskState(task, 'review', 'agent')
+      : task
     const updated: TaskRecord = { ...task, ...transitioned, outcome, updatedAt: nowIso() }
     draft.tasks[draft.tasks.indexOf(task)] = updated
     runtime.recordAudit(draft, suggestion.suggestedStatus === 'review' ? 'task.review-requested' : 'task.failure-suggested', 'agent', {

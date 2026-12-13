@@ -1,0 +1,56 @@
+/* Pane-local tint and pointer hint for a dock that a resize drag would close. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  backdrop-filter: blur(1.5px);
+  animation: loom-collapse-fade 120ms ease-out;
+  transition: opacity 180ms ease;
+}
+
+.scrim[data-leaving='true'] {
+  opacity: 0;
+}
+
+.hint {
+  position: fixed;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+  color: var(--color-ink);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+  font-weight: 500;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--color-bg) 75%, transparent);
+  animation: loom-collapse-fade 120ms ease-out;
+}
+
+.hintIcon {
+  display: inline-flex;
+  color: var(--color-accent);
+}
+
+
+[data-loom-reduced-motion='true'] .scrim,
+[data-loom-reduced-motion='true'] .hint {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrim,
+  .hint {
+    animation: none;
+    transition: none;
+  }
+}
+
+@keyframes loom-collapse-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

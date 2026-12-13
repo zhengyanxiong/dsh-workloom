@@ -30,19 +30,12 @@ for (const [name, path] of Object.entries(links)) {
 }
 const target = resolve(targetArgument ?? join(import.meta.dirname, '..', 'dist-local'))
 await rm(target, { recursive: true, force: true })
-await mkdir(join(target, 'src'), { recursive: true })
 await cp(join(import.meta.dirname, '..', 'lib'), join(target, 'lib'), { recursive: true })
 await cp(join(import.meta.dirname, '..', 'locale'), join(target, 'locale'), { recursive: true })
 await cp(join(import.meta.dirname, '..', 'icon.svg'), join(target, 'icon.svg'))
 await cp(join(import.meta.dirname, '..', 'cordis.patch.yml'), join(target, 'cordis.patch.yml'))
-await cp(join(import.meta.dirname, '..', 'src', 'types.ts'), join(target, 'src', 'types.ts'))
-const publicDirectories = ['api', 'domain', 'shared']
-for (const directory of publicDirectories) {
-  const source = join(import.meta.dirname, '..', 'src', directory)
-  await cp(source, join(target, 'src', directory), { recursive: true }).catch(error => {
-    if (error?.code !== 'ENOENT') throw error
-  })
-}
+await cp(join(import.meta.dirname, '..', 'presets'), join(target, 'presets'), { recursive: true })
+await cp(join(import.meta.dirname, '..', 'skills'), join(target, 'skills'), { recursive: true })
 for (const [name, path] of Object.entries(links)) {
   const destination = join(target, 'node_modules', ...name.split('/'))
   await mkdir(join(destination, '..'), { recursive: true })

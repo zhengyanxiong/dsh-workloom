@@ -8,8 +8,9 @@
 import type { SessionBinding, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { DraftInitializationOptions, DraftInitializationResult } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
-import type { SessionWorkspacePathApplication } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { NativeFileApplication, WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
+import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+import type { FileDragActions } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   AttachSessionRequest, CatalogSnapshot, CleanupWorkspaceRequest, CommitWorkspaceRequest, CreateTaskRequest,
@@ -21,8 +22,15 @@ import type {
   VersionRecord, WorkspaceChangesRequest, WorkspaceCommitResult, WorkspaceInspection, WorkspaceRecord,
   WorkspaceRepositoryChangesRecord, WorkspaceStatusResult, InspectWorkspaceRequest, DeleteWorkspaceRequest,
   WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlan, WorkspacePlanRequest,
-  LoomExtensionInfo, SetExtensionEnabledRequest,
+  LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest, StageBriefRequest, StageBriefView,
+  DevFlowPersonaResult, DevFlowVariantsView, RollbackDevFlowPersonaRequest, SaveDevFlowPersonaRequest,
+  
+  ResetStagePlaybookRequest, RestoreStagePlaybookRequest, SaveStagePlaybookRequest, StagePlaybookResult, StagePlaybookView,
+  DeleteDevBindingRequest, DeleteDevProfileRequest, DevProfileResult, DevProfileSummary, DevProfileView,
+  ProjectDevBindingSummary, ProjectDevBindingView, RestoreDevProfileRequest, SaveDevBindingRequest,
+  SaveDevProfileRequest,
 } from '../api/index.ts'
+import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
 import type { AgentPresetOption } from '../api/agent.ts'
 import type { LoomJobsFace } from './loom-jobs.ts'
 
@@ -42,9 +50,34 @@ export type LoomSessionArchiveOutcome =
   }
 
 /**
+ * Dev-flow preset variants and persona writes over the active profile patch.
+ */
+export interface LoomDevFlowPort {
+  variants(): Promise<RemoteResult<DevFlowVariantsView>>
+  savePersona(request: SaveDevFlowPersonaRequest): Promise<RemoteResult<DevFlowPersonaResult>>
+  rollbackPersona(request: RollbackDevFlowPersonaRequest): Promise<RemoteResult<DevFlowPersonaResult>>
+  stagePlaybooks(): Promise<RemoteResult<readonly StagePlaybookView[]>>
+  saveStagePlaybook(request: SaveStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>>
+  resetStagePlaybook(request: ResetStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>>
+  restoreStagePlaybook(request: RestoreStagePlaybookRequest): Promise<RemoteResult<StagePlaybookResult>>
+  /** Reusable development profiles and their project bindings. */
+  profiles(): Promise<RemoteResult<readonly DevProfileSummary[]>>
+  profile(id: string): Promise<RemoteResult<DevProfileView>>
+  saveProfile(request: SaveDevProfileRequest): Promise<RemoteResult<DevProfileResult>>
+  deleteProfile(request: DeleteDevProfileRequest): Promise<RemoteResult<void>>
+  restoreProfile(request: RestoreDevProfileRequest): Promise<RemoteResult<DevProfileResult>>
+  devBinding(projectId: string): Promise<RemoteResult<ProjectDevBindingView>>
+  devBindings(projectIds: readonly string[]): Promise<RemoteResult<readonly ProjectDevBindingSummary[]>>
+  saveDevBinding(request: SaveDevBindingRequest): Promise<RemoteResult<ProjectDevBindingView>>
+  deleteDevBinding(request: DeleteDevBindingRequest): Promise<RemoteResult<void>>
+}
+
+/**
  * Host catalog and native runtime capabilities owned by the registration context.
  */
 export interface LoomHostPort {
+  /** File-drag actions shared by the Workspace's image previews. */
+  readonly fileDrag: FileDragActions
   retainSession(id: SessionId): SessionReference
   /**
    * Opens a native resource when a session surface is mounted; false lets the caller use the
@@ -77,7 +110,17 @@ export interface LoomHostPort {
   listExtensions(): Promise<RemoteResult<readonly LoomExtensionInfo[]>>
   /** Record extension availability for the catalog, or for one task. */
   setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<RemoteResult<void>>
+  /** Read the redacted Ouroboros connection settings. */
+  ouroborosConfig(): Promise<RemoteResult<OuroborosConfigView>>
+  /** Persist and activate new Ouroboros settings. */
+  updateOuroborosConfig(request: UpdateOuroborosConfigRequest): Promise<RemoteResult<OuroborosConfigView>>
+  /** Dev-flow preset variants and persona writes over the active profile patch. */
+  readonly devFlow: LoomDevFlowPort
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
+  /** Apply one dev-flow stage action (approve, reject, retry, fallback, takeover, resume). */
+  stageAction(request: StageActionRequest): Promise<RemoteResult<TaskRecord>>
+  /** Read the current stage brief so a start can pre-fill the composer instead of running. */
+  stageBrief(request: StageBriefRequest): Promise<RemoteResult<StageBriefView>>
   registerWorkspace(request: RegisterWorkspaceRequest): Promise<RemoteResult<WorkspaceRecord>>
   repositoryBranches(request: RepositoryBranchesRequest): Promise<RemoteResult<RepositoryBranches>>
   inspectWorkspace(request: InspectWorkspaceRequest): Promise<RemoteResult<WorkspaceInspection>>
@@ -85,8 +128,10 @@ export interface LoomHostPort {
   listDirectory(path: string | undefined, signal: AbortSignal): Promise<RemoteResult<DirectoryListing>>
   requestDraftInitialization(binding: SessionBinding, options: DraftInitializationOptions): DraftInitializationResult
   createSessionInWorkspace(path: string, agentPreset?: string): Promise<SessionId>
+  /** Resolve the Workspace's blank Session and return it as the Loom selection. */
+  openWorkspaceSession(workspaceId: WorkspaceId): Promise<SessionId>
   openPath(path: string, action?: 'open' | 'reveal'): Promise<boolean>
-  openPathApplications(path: string, signal: AbortSignal): Promise<RemoteResult<readonly SessionWorkspacePathApplication[]>>
+  openPathApplications(path: string, signal: AbortSignal): Promise<RemoteResult<readonly NativeFileApplication[]>>
   openPathWith(path: string, application: string): Promise<boolean>
   readBytes(sessionId: SessionId, path: string, signal: AbortSignal): Promise<RemoteResult<WorkspaceFileBytes>>
   workspaceChanges(request: WorkspaceChangesRequest): Promise<RemoteResult<{ repositories: WorkspaceRepositoryChangesRecord[] }>>

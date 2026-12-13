@@ -5,7 +5,7 @@ import { LoomButton } from '../../ui/Button.tsx'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   AttachSessionRequest, CatalogSnapshot, CleanupWorkspaceRequest, CommitWorkspaceRequest, ExecutionRequest, ExecutionState, PrepareWorkspaceRequest, WorkspaceCommitResult,
-  ReleaseExecutionRequest, StartAttemptRequest, TaskRecord, TransitionTaskRequest, WorkspaceRecord, RegisterWorkspaceRequest,
+  ReleaseExecutionRequest, StartAttemptRequest, StageActionRequest, StageBriefRequest, StageBriefView, TaskRecord, TransitionTaskRequest, WorkspaceRecord, RegisterWorkspaceRequest,
   RepositoryBranches, RepositoryBranchesRequest, InspectWorkspaceRequest, WorkspaceInspection, ReorderExecutionQueueRequest,
   GenerateLockRequest, Lock, WorkspacePlan, WorkspacePlanRequest,
 } from 'dsh-workloom/types'
@@ -59,6 +59,10 @@ export interface ExecutionActions {
   startAttempt(request: StartAttemptRequest): Promise<RemoteResult<TaskRecord>>
   attachSession(request: AttachSessionRequest): Promise<RemoteResult<TaskRecord>>
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
+  /** Human stage actions for a dev-flow task. */
+  stageAction(request: StageActionRequest): Promise<RemoteResult<TaskRecord>>
+  /** Read the current stage brief so a start pre-fills the composer instead of running. */
+  stageBrief(request: StageBriefRequest): Promise<RemoteResult<StageBriefView>>
   createSessionInWorkspace(path: string, agentPreset?: string): Promise<SessionId>
   commitWorkspace?(request: CommitWorkspaceRequest): Promise<RemoteResult<WorkspaceCommitResult>>
   cleanupWorkspace(request: CleanupWorkspaceRequest): Promise<RemoteResult<void>>
@@ -420,11 +424,23 @@ interface StartFormProps {
   actions: ExecutionActions
 }
 
-/** Compose the editable first message that carries a task into the native composer. */
-export function taskDraftPrompt(t: Translate, task: TaskRecord): string {
+/**
+ * Compose the editable first message that carries a task into the native composer.
+ *
+ * The stage brief is appended when known, so the human reviews the contract the
+ * Agent is about to receive before sending it.
+ *
+ * @param t - translator.
+ * @param task - task whose title and description seed the draft.
+ * @param stageBrief - current stage instruction; omitted for tasks without a flow.
+ * @returns the composer text.
+ */
+export function taskDraftPrompt(t: Translate, task: TaskRecord, stageBrief?: string): string {
   const title = `${t('task.draftTitle')}${task.title}`
   const description = task.description?.trim() ?? ''
-  return description === '' ? title : `${title}\n\n${t('task.draftDescription')}\n${description}`
+  const head = description === '' ? title : `${title}\n\n${t('task.draftDescription')}\n${description}`
+  const brief = stageBrief?.trim() ?? ''
+  return brief === '' ? head : `${head}\n\n${t('task.draftStageBrief')}\n${brief}`
 }
 
 /** Select one ready workspace bound to the task's version; creation belongs to the version flow. */
@@ -489,13 +505,20 @@ function StartForm({ t, task, snapshot, versionId, agentPresets = [], actions }:
     try {
       const started = await actions.startAttempt({ taskId: task.id, workspaceId: selected.id })
       if (!started.ok) { report(t('task.start'), started.error.code, started.error.message); return }
+      // A disabled stage extension fails the stage at start; the stage card
+      // reports it, and a Session would only receive a brief nothing can check.
+      const stage = started.value.flowState === undefined ? undefined : started.value.flowState.stages[started.value.flowState.current]
+      if (started.value.flow !== undefined && stage?.status !== 'running') { actions.onChanged(); return }
       const resolvedPreset = preset === '' ? projectPreset : preset
       const sessionId = await actions.createSessionInWorkspace(selected.path, resolvedPreset)
-      const attached = await actions.attachSession({ taskId: task.id, sessionId })
+      // Attach quietly: the human reviews and extends the brief in the composer
+      // before the Agent starts working.
+      const attached = await actions.attachSession({ taskId: task.id, sessionId, quiet: true })
       if (!attached.ok) { report(t('op.attach'), attached.error.code, attached.error.message); return }
       const acquired = await actions.acquireExecution({ workspaceId: selected.id, sessionId })
       if (!acquired.ok) { report(t('op.acquire'), acquired.error.code, acquired.error.message); return }
-      actions.onSession(sessionId, taskDraftPrompt(t, task))
+      const brief = stage === undefined ? undefined : await actions.stageBrief({ taskId: task.id })
+      actions.onSession(sessionId, taskDraftPrompt(t, task, brief?.ok === true ? brief.value.text : undefined))
       actions.onChanged()
     } catch (error) {
       setFailure({ operation: t('task.start'), report: thrownFailureReport(error) })
@@ -546,6 +569,7 @@ function StartForm({ t, task, snapshot, versionId, agentPresets = [], actions }:
     <Button type="submit" variant="primary" className="loom-primary" disabled={busy || selected === undefined} style={{ alignSelf: 'flex-start' }}>
       {busy ? t('form.submitPending') : t('task.start')}
     </Button>
+    <p style={{ ...hint, margin: 0 }}>{t('task.startGateHint')}</p>
   </form>
 }
 

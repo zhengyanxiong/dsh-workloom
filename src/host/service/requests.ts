@@ -17,8 +17,20 @@ export const versionWorkspaceInput = z.discriminatedUnion('mode', [
 export const versionRequest = z.strictObject({ projectId: nonempty, name: nonempty, description: versionDescription, sources: z.array(z.strictObject({ sourceId: nonempty, ref: nonempty })).min(1), targets: z.array(versionTarget).min(1).optional(), workspaces: z.array(versionWorkspaceInput).min(1).optional() })
 export const updateProjectRequest = z.strictObject({ projectId: nonempty, config: z.unknown() })
 export const updateVersionRequest = z.strictObject({ versionId: nonempty, name: nonempty, description: versionDescription, sources: z.array(z.strictObject({ sourceId: nonempty, ref: nonempty })).min(1), targets: z.array(versionTarget).min(1).optional() })
-export const taskRequest = z.strictObject({ versionId: nonempty, workspaceId: nonempty.optional(), title: nonempty, agentPreset: nonempty.optional(), description: z.string().max(4000).optional(), moduleIds: z.array(nonempty).max(50).optional(), priority: z.enum(['low', 'normal', 'high']).optional() })
-export const updateTaskRequest = z.strictObject({ taskId: nonempty, title: nonempty, agentPreset: nonempty.optional(), description: z.string().max(4000).optional(), moduleIds: z.array(nonempty).max(50).optional(), priority: z.enum(['low', 'normal', 'high']).optional() })
+const gateCheckRequest = z.strictObject({ id: nonempty, label: nonempty })
+const gateSpecRequest = z.strictObject({
+  kind: z.enum(['auto', 'human']),
+  checks: z.array(gateCheckRequest).max(20).optional(),
+})
+export const taskFlowInput = z.strictObject({
+  presetId: z.string().max(200).optional(),
+  stages: z.array(z.strictObject({
+    extensionId: nonempty,
+    gate: gateSpecRequest.optional(),
+  })).min(1).max(20),
+})
+export const taskRequest = z.strictObject({ versionId: nonempty, workspaceId: nonempty.optional(), title: nonempty, agentPreset: nonempty.optional(), description: z.string().max(4000).optional(), moduleIds: z.array(nonempty).max(50).optional(), priority: z.enum(['low', 'normal', 'high']).optional(), flow: taskFlowInput.optional() })
+export const updateTaskRequest = z.strictObject({ taskId: nonempty, title: nonempty, agentPreset: nonempty.optional(), description: z.string().max(4000).optional(), moduleIds: z.array(nonempty).max(50).optional(), priority: z.enum(['low', 'normal', 'high']).optional(), flow: taskFlowInput.optional() })
 export const deleteProjectRequest = z.strictObject({ projectId: nonempty })
 export const deleteVersionRequest = z.strictObject({ versionId: nonempty })
 export const deleteTaskRequest = z.strictObject({ taskId: nonempty })
@@ -31,7 +43,8 @@ export const registerWorkspaceRequest = z.strictObject({ path: nonempty, version
 export const repositoryBranchesRequest = z.strictObject({ repo: nonempty })
 export const inspectWorkspaceRequest = z.strictObject({ path: nonempty, versionId: nonempty })
 export const attemptRequest = z.strictObject({ taskId: nonempty, workspaceId: nonempty, allowBusy: z.boolean().optional() })
-export const sessionRequest = z.strictObject({ taskId: nonempty, sessionId: nonempty })
+export const sessionRequest = z.strictObject({ taskId: nonempty, sessionId: nonempty, quiet: z.boolean().optional() })
+export const stageBriefRequest = z.strictObject({ taskId: nonempty })
 export const temporarySessionRequest = z.strictObject({ sessionId: nonempty, workspacePath: nonempty })
 export const forgetTemporarySessionRequest = z.strictObject({ sessionId: nonempty })
 export const transitionRequest = z.strictObject({ taskId: nonempty, target: z.enum(['pending', 'running', 'review', 'completed', 'failed']), actor: z.enum(['human', 'agent']), basis: z.string().max(2000).optional() })
@@ -46,3 +59,14 @@ export const executionRequest = z.strictObject({ workspaceId: nonempty, sessionI
 export const reorderExecutionQueueRequest = z.strictObject({ workspaceId: nonempty, sessionIds: z.array(nonempty) })
 export const releaseExecutionRequest = z.strictObject({ workspaceId: nonempty, sessionId: nonempty, generation: z.number().int().nonnegative() })
 
+
+export const stageActionRequest = z.strictObject({
+  taskId: nonempty,
+  action: z.enum(['request_review', 'approve', 'reject', 'retry', 'fallback', 'takeover', 'resume']),
+  feedback: z.string().max(2000).optional(),
+  basis: z.string().max(2000).optional(),
+}).superRefine((value, ctx) => {
+  if (value.action === 'reject' && (value.feedback === undefined || value.feedback.trim() === '')) {
+    ctx.addIssue({ code: 'custom', path: ['feedback'], message: 'feedback is required for reject' })
+  }
+})

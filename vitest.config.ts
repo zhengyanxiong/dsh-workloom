@@ -12,6 +12,10 @@ export default defineConfig({
     { find: 'react/jsx-runtime', replacement: require.resolve('react/jsx-runtime') },
     { find: 'react/jsx-dev-runtime', replacement: require.resolve('react/jsx-dev-runtime') },
     { find: /^react$/, replacement: require.resolve('react') },
+    // 0.3.0 ships these client packages as dynamic plugin packages whose Node
+    // entry is an empty Host face; run their Client sources in Node tests.
+    { find: /^@deepseek-ai\/dsh-client-ui-primitives\/client$/, replacement: require.resolve('@deepseek-ai/dsh-client-ui-primitives/src/client/index.ts') },
+    { find: /^@deepseek-ai\/dsh-client-ui-slots\/client$/, replacement: require.resolve('@deepseek-ai/dsh-client-ui-slots/src/client/index.ts') },
   ] },
   plugins: [standardDecoratorPlugin()],
   test: {

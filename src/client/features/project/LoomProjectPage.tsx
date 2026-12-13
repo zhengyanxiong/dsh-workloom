@@ -1,5 +1,5 @@
 /** Project route: one project's versions, workspaces, tasks and structure. */
-import { useState } from 'react'
+import { useState, type JSX } from 'react'
 import { IconBranchOutlineRegular, IconFolderOpenRegular, IconNewChatOutlineRegular, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskRecord, VersionRecord } from 'dsh-workloom/types'
 import { ACTOR_LABEL, AUDIT_LABEL } from '../../ui/labels.ts'
@@ -7,7 +7,7 @@ import { STATUS_META } from '../../ui/status.ts'
 import { formatTimestamp, shortCommit } from '../../shared/format.ts'
 import { LoomButton } from '../../ui/Button.tsx'
 import { LoomWorkspaceList, type LoadWorkspaceStatus } from '../workspace/LoomWorkspaceList.tsx'
-import { versionWorkspaceRows } from '../../shared/projection.ts'
+import { displayTaskStatus, versionWorkspaceRows } from '../../shared/projection.ts'
 import { LoomSelect } from '../../ui/Select.tsx'
 import { absoluteTime, relativeTime } from '../../shared/time.ts'
 import type { LoomKey } from '../../shared/locales.ts'
@@ -85,7 +85,7 @@ export function LoomProjectPage({ t, snapshot, project, version, onProject, onVe
     .filter((row, index, rows) => rows.findIndex(other => other.workspace.id === row.workspace.id) === index)
   const artifactRows = projectWorkspaceRows.flatMap(row => (row.workspace.artifacts ?? []).map(artifact => ({ workspace: row.workspace, artifact })))
   const projectSessions = projectTasks.reduce((total, task) => total + task.attempts.reduce((sum, attempt) => sum + attempt.sessionIds.filter(sessionId => archivedSessionIds?.has(sessionId) !== true).length, 0), 0)
-  const projectRunning = projectTasks.filter(task => task.status === 'running').length
+  const projectRunning = projectTasks.filter(task => displayTaskStatus(task) === 'running').length
   const stats: readonly ProjectStat[] = [
     { id: 'subProjects', label: 'project.subProjects', value: pageProject.config.subProjects?.length ?? 0 },
     { id: 'versions', label: 'project.versions', value: versions.length },
@@ -94,11 +94,11 @@ export function LoomProjectPage({ t, snapshot, project, version, onProject, onVe
     { id: 'sessions', label: 'sessions', value: projectSessions },
   ]
   const buckets: readonly StatusBucket[] = [
-    { id: 'running', label: STATUS_META.running.key, count: tasks.filter(task => task.status === 'running').length, color: STATUS_META.running.color },
-    { id: 'review', label: STATUS_META.review.key, count: tasks.filter(task => task.status === 'review').length, color: STATUS_META.review.color },
-    { id: 'completed', label: STATUS_META.completed.key, count: tasks.filter(task => task.status === 'completed').length, color: STATUS_META.completed.color },
-    { id: 'pending', label: STATUS_META.pending.key, count: tasks.filter(task => task.status === 'pending').length, color: STATUS_META.pending.color },
-    { id: 'failed', label: STATUS_META.failed.key, count: tasks.filter(task => task.status === 'failed').length, color: STATUS_META.failed.color },
+    { id: 'running', label: STATUS_META.running.key, count: tasks.filter(task => displayTaskStatus(task) === 'running').length, color: STATUS_META.running.color },
+    { id: 'review', label: STATUS_META.review.key, count: tasks.filter(task => displayTaskStatus(task) === 'review').length, color: STATUS_META.review.color },
+    { id: 'completed', label: STATUS_META.completed.key, count: tasks.filter(task => displayTaskStatus(task) === 'completed').length, color: STATUS_META.completed.color },
+    { id: 'pending', label: STATUS_META.pending.key, count: tasks.filter(task => displayTaskStatus(task) === 'pending').length, color: STATUS_META.pending.color },
+    { id: 'failed', label: STATUS_META.failed.key, count: tasks.filter(task => displayTaskStatus(task) === 'failed').length, color: STATUS_META.failed.color },
   ]
   const visibleBuckets = buckets.filter(bucket => bucket.count > 0)
   const distributionAria = `${t('project.taskDistribution')} · ${visibleBuckets.map(bucket => `${t(bucket.label)} ${String(bucket.count)}`).join(' · ')}`
@@ -166,7 +166,7 @@ export function LoomProjectPage({ t, snapshot, project, version, onProject, onVe
               {visibleBuckets.length > 0 && <div className={classes.statusInline} role="group" aria-label={distributionAria}>{visibleBuckets.map(bucket => <span key={bucket.id} className={classes.statusItem}><span className={classes.statusItemDot} style={{ background: bucket.color }} /><span>{t(bucket.label)}</span><span className={classes.statusItemCount}>{String(bucket.count)}</span></span>)}</div>}
               <button type="button" className={classes.sectionLink} onClick={onBoard}>{t('view.kanban')} →</button>
             </div>
-            <table className={classes.table}><thead><tr><th className={classes.colTask}>{t('nav.tasks')}</th><th className={classes.colWorkspace}>{t('project.workspaces')}</th><th className={classes.colStatus}>{t('ctx.status')}</th><th className={classes.colUpdate}>{t('project.updated')}</th></tr></thead><tbody>{tasks.slice(0, 8).map(task => <tr key={task.id} className={classes.tableRow} tabIndex={0} onClick={() => onTask(task)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onTask(task) } }}><td className={classes.taskTitle}>{task.title}</td><td>{workspaces.find(workspace => workspace.id === task.attempts.at(-1)?.workspaceId)?.label ?? '—'}</td><td><span className={classes.statusTag}><span className={classes.statusDot} style={{ background: STATUS_META[task.status].color }} />{t(STATUS_META[task.status].key)}</span></td><td style={{ textAlign: 'right' }}><time data-loom-time dateTime={absoluteTime(task.updatedAt)}>{relativeTime(task.updatedAt)}</time></td></tr>)}</tbody></table>
+            <table className={classes.table}><thead><tr><th className={classes.colTask}>{t('nav.tasks')}</th><th className={classes.colWorkspace}>{t('project.workspaces')}</th><th className={classes.colStatus}>{t('ctx.status')}</th><th className={classes.colUpdate}>{t('project.updated')}</th></tr></thead><tbody>{tasks.slice(0, 8).map(task => <tr key={task.id} className={classes.tableRow} tabIndex={0} onClick={() => onTask(task)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onTask(task) } }}><td className={classes.taskTitle}>{task.title}</td><td>{workspaces.find(workspace => workspace.id === task.attempts.at(-1)?.workspaceId)?.label ?? '—'}</td><td><span className={classes.statusTag}><span className={classes.statusDot} style={{ background: STATUS_META[displayTaskStatus(task)].color }} />{t(STATUS_META[displayTaskStatus(task)].key)}</span></td><td style={{ textAlign: 'right' }}><time data-loom-time dateTime={absoluteTime(task.updatedAt)}>{relativeTime(task.updatedAt)}</time></td></tr>)}</tbody></table>
             {tasks.length === 0 && <p className={classes.hint}>{t('task.empty')}</p>}
           </section>
           <section className={classes.card}>

@@ -2,11 +2,235 @@
 
 All notable changes to `dsh-workloom` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
-follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Workloom is
-an early preview, so minor versions may still change the catalog format.
-Releases start at 0.1.8 in this repository.
+follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Catalog
+format changes that need a manual migration are documented in the release that
+introduces them. Releases start at 0.1.8 in this repository.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-13
+
+### Added
+
+- Dev-flow presets now carry the DSH standard agent capabilities: background
+  jobs, web search/fetch, goals, plan mode, and subagent/workflow delegation.
+
+- Reusable development profiles (`Settings → 开发规范`). A profile owns one
+  contract per stage: goal, how-to, done criteria, output sections, reviewer
+  checks, required inputs, project commands, a real-Ouroboros-run requirement,
+  references and examples. Two profiles ship: `builtin-default` (generated from the stage
+  playbook defaults) and `backend-standard` (the fuller requirement, design, code
+  and real-test contract). User profiles live in
+  `<DSH_HOME>/loom/dev-profiles.json` (mode `0600`) with revision locking, a
+  20-entry history, restore and usage counts.
+- Project bindings reference profiles in priority order, support project
+  overrides and resolve them per rule. A more specific layer wins; within a scope
+  the newest edit wins; a newer broader edit becomes a user-decided conflict that
+  blocks new task creation until resolved.
+- Tasks freeze the resolved policy at creation. Stage briefs and reviewer checks
+  read only that snapshot, so later profile edits never rewrite an in-flight task.
+- Stage briefs are budgeted: only the current stage is injected, capped at
+  12,000 characters, dropping examples, references, then instructions before the
+  hard cap. The profile editor shows the rendered brief and its size.
+- Stage runs: every execution of a stage records an iteration, session, attempt,
+  policy revision, artifact ids and check outcome. Retrying a stage appends a new
+  run; the task stage pane shows the current run and the run history.
+- Legacy global stage playbooks are imported once into the `legacy-custom`
+  shared profile and remain the implicit binding for unbound projects.
+- Code stage evidence: `commands.lint/typecheck/test` now really run in the task
+  workspace through the Host's sandboxed shell executor, with a 120s
+  per-command and 300s total budget; failures carry the exit code and output
+  tail, and missing shell/workspace degrades to human review.
+- Test stage evidence: `requireRealRun` now queries Ouroboros for the run id in
+  the report section and requires a real `passed` run; failed, running, missing
+  or unreachable runs are reported instead of trusting the text.
+- Stage checks now receive the task's resolved policy through the extension
+  host; previously they silently fell back to the shipped built-in sections.
+- The project binding tab is an overview: every project shows its referenced
+  profiles, conflicts, override count and revision, with explicit edit and
+  unbind actions. Unbinding deletes the stored binding so the project falls back
+  to the default.
+- Starting a task no longer sends the stage brief behind the user's back: the
+  attempt starts, the Session attaches quietly, and the composer is pre-filled
+  with the task description plus the current stage brief so it can be extended
+  before the Agent runs. `attachSession` accepts `quiet` to record an attachment
+  without prompting, and the new `stageBrief` Remote returns the text that would
+  be injected.
+- The bottom stage pane attributes every activity row to its stage, shows the
+  approval basis (checklist and submitted artifact) while a gate waits, and the
+  "awaiting you" marker scrolls the task detail to the gate card.
+- A turn that ends on the model context window raises `loom/session-warning`;
+  the Loom client reports it with the recovery path instead of leaving the user
+  at a dead end.
+- Every `dev-flow-*` preset now mounts the context-compaction group
+  (`compaction-basic`, `command-compact`, `tool-result-pruner`) in its own
+  isolated scope. `dsh-web-app` disables the host-plane rows and leaves
+  compaction to presets, so dev-flow agents previously had no automatic
+  condensation, no overflow recovery and no `/compact` — a long stage could
+  exhaust the model window with no warning.
+
+- Built-in design, code, test, accept and delivery stage extensions with shared
+  `submit`/`list`/`check` APIs; the check contract now comes from the resolved
+  project policy. The test stage reuses the Ouroboros capability.
+- The `dev-flow-standard` task default now declares all six stages, and the
+  stage author skill documents each stage's required sections and APIs.
+- Stage nodes expose a hover/focus card with the current status, gate checks and
+  latest artifact.
+- The task form's advanced flow editor uses ordered stage cards with move,
+  remove and gate toggles.
+- Stage checks now require concrete evidence: code file/command, test run id or
+  report link, acceptance matrix/blockers, and delivery CI status.
+- Stage playbooks add a maintained per-stage goal, how-to, additional done
+  criteria and output descriptions. Six shipped defaults cover requirement
+  through delivery. The old global overrides moved to the `legacy-custom`
+  development profile.
+- The Host injects the effective stage policy as the Agent's stage instruction
+  when a Session joins a running stage and when a human gate advances, retries,
+  falls back or resumes.
+- The Dev-flow overview marks a variant with an amber "extensions off" badge
+  when any stage in that variant's bound flow uses a disabled extension; the
+  orchestration tab lists the affected stage ids.
+- Settings gains a two-level Dev-flow section: full-width variant cards open a
+  detail page with a back action and two tabs. The role tab edits prefix,
+  suffix, complete and runtime context with revision locking and a 20-entry
+  timeline with restore. The orchestration tab edits that variant's own stage
+  order and gates, stored per preset in the browser. New tasks use the default
+  variant's flow.
+- Preset persona writes go through DSH's `configEditor.edit()`; Workloom keeps
+  the atomic write, HMR reconciliation and failure rollback in the Host and
+  stores revision snapshots in `<DSH_HOME>/loom/devflow-revisions.json`.
+- `dev-flow-backend` and `dev-flow-frontend` variants ship beside the standard
+  preset, with distinct personas and the same tools and skills.
+- Dev-flow stage model: tasks may declare `flow.stages`, carry a seven-state
+  `flowState`, and store Host-owned `artifacts`. A new `stageAction` Remote
+  approves, rejects, retries, falls back, takes over and resumes the current
+  stage.
+- Extensions may declare a static `gateChecks` checklist; `LoomExtensionInfo`
+  exposes it and the stage machine resolves flow overrides over the extension
+  default.
+- Controlled API handlers receive Host-owned artifact services. `submit` text
+  is deduplicated by content, bounded by `STAGE_ARTIFACT_MAX_CHARS`, and guarded
+  by an `expectedUpdatedAt` optimistic lock.
+- Dev-flow is built in: the `requirement` stage, the `dev-flow-standard`
+  preset, the `requirement-author` skill and the Ouroboros test stage (Host API
+  plus Tests tab) ship with this package. The isolated `devflow-smoke` harness
+  installs only `dsh-workloom` and verifies the full stage loop on port 3091.
+- Stage artifacts now have a Host-written Markdown copy under
+  `<DSH_HOME>/loom/artifacts/<task>/<stage>/<artifact>.md`; startup backfills
+  paths for artifacts recorded before files existed.
+- Settings gains an Ouroboros section for the base URL, environment, user,
+  password and timeout. The password is write-only, stored in an owner-only
+  file beside the catalog, and falls back to `OURO_MASTER_PASSWORD`.
+
+### Changed
+
+- Upgrade to DeepSeek Harness `0.3.0-rc.1`: React 19 and Node.js 24.22.3 baselines,
+  Session data/store and `desktopFiles` Remote APIs, `ui-session-status` for
+  `useSessionStatus`, `/client` specifiers for the dynamic UI packages, and regenerated
+  Typert declarations with their declaration map.
+- `prepack` and `install-local` regenerate the Typert declarations before building,
+  so a packed bundle carries every exported artifact.
+- Published packages now ship compiled output only: `files` covers `lib/`,
+  `./types` and `./extensions` resolve compiled declarations, and PR CI uploads
+  the `dsh-workloom-tarball` artifact for installation.
+- The workbench tab order is Overview, Board, Projects, Tasks, Sessions; dock
+  splitters tint only their own pane and follow the pointer with a directional chevron,
+  then animate shut; Settings sections no longer repeat
+  their page title; About flags major upgrades whose DSH range the runtime misses;
+  the top bar restores the Desktop window drag region.
+- Stage checks now read the resolved project policy: required output sections come
+  from the stage policy, while content-evidence patterns stay code-owned. The
+  hardcoded per-stage section lists and `requirement-parse` are gone.
+- `LoomExtensionInfo` no longer returns `gateChecks`; the reviewer checklist is
+  project-policy data, not extension metadata.
+- The Settings dev-flow page no longer links to a global stage-playbook editor;
+  stage contracts are edited inside a development profile.
+- Stage summaries in the task pane show the current run number and policy
+  revision.
+- A flow task whose current stage waits for a human now presents the `review`
+  business status in the task header, sidebar, project table and version graph.
+  The catalog status still stays `running`, so approval routing is unchanged.
+- Output sections in the profile editor label the section title, the section
+  brief and the required flag separately, and the hint states that a required
+  section is enforced by the stage check.
+- Project commands are edited only on the code stage and the Ouroboros opt-in
+  only on the test stage, which are the stages whose checks consume them; the
+  commands hint states the real execution budget. Stage briefs include project
+  commands only for the code stage, so no stage promises commands nothing runs.
+- Native form controls follow the Loom appearance through `color-scheme`; a dark
+  DSH page under a light Loom no longer renders checkboxes as black squares.
+- Registered extensions activate at registration, so Settings and the task
+  extension list report their methods and capabilities immediately instead of
+  showing every built-in as "not activated yet" until a Session happens to call
+  one. The inactive state now means the Host failed to instantiate it, and a
+  later policy resolution retries.
+- A controlled API may declare a one-line `summary`; the extension inventory
+  renders it under each method id, and capability kinds read as localizable
+  words (`Controlled API · …`) instead of raw discriminators. Every built-in
+  stage and Ouroboros method now carries copy.
+- The task extension section states that its switches apply to that task only
+  and never change the global setting; the previous "task setting overrides
+  global" wording read as if it rewrote the global switch.
+- `loom_list_extensions` gives the Agent the registered extension ids, method
+  ids and one-line summaries at runtime, so it no longer has to read the
+  Workloom source to discover an extension API. `loom_call_extension` points at
+  it in its description.
+- The stage skill documents the exact payloads for `<stage>.submit/list/check`
+  and every Ouroboros method, and states that `create-run` starts a case that
+  already exists in Ouroboros and that `test.check` verifies the last `run_...`
+  id in `## 报告`. The shipped test-stage instructions name the methods too.
+- Ouroboros case authoring closes inside Loom: `list-environments`,
+  `list-modules`, `lint-case` and `create-case` are controlled APIs, so an Agent
+  no longer needs the Master CLI or the Workloom source. `create-case` refuses
+  YAML whose `project:` differs from the requested project — a case for
+  `auth_service` was silently landing under `default` because only the YAML
+  field decides the project.
+- A run's environment is resolved per project instead of from the single
+  configured `envId`: `create-run` reads the case's project, picks that project's
+  environment (the configured one when it belongs there, otherwise the only
+  one), and requires an explicit `envId` when the project has several. A project
+  with no environment fails with that reason instead of running in the default
+  project's environment.
+- Ouroboros project and environment inventory: `list-projects` is a controlled
+  API, and `Settings → Ouroboros` lists every Master project with its
+  environments, marking a project that has none as unable to run its cases. This
+  is the user-facing prompt the run error alone could not give.
+- The Ouroboros section is connection-only: the environment-ID field, the
+  per-project environment list and the create-environment button are gone,
+  because a run resolves its environment from the case's own project. The stored
+  `envId` stays in the file for compatibility but no longer influences a run; a
+  project with several environments requires an explicit `envId`.
+- `ouroboros.create-environment` remains as a controlled API for an Agent whose
+  project has no environment yet, so a run can still be made possible from
+  inside a task.
+- Completing a task releases its Sessions' execution rights: approving the final
+  gate or a human `transitionTask` to `completed` drops the workspace owner and
+  any queued entry, so a finished task cannot hold a workspace no one will
+  write. The release is audited as `execution.released`.
+
+- Dev-flow is a built-in Workloom capability rather than an optional profile
+  bundle. The requirement/preset packages and the Ouroboros test stage moved
+  into this package; the dev-flow repository is archived and needs no install.
+- `loom_request_review` notifies the stage machine after recording its evidence;
+  a human gate moves the task to `awaiting_review` and a rejection enqueues the
+  feedback draft into the bound Session.
+- `initialFlowState` keeps every stage pending until the first attempt starts;
+  `startFlowState` enters stage one.
+- A flow task's decision area is now the current stage review only; the generic
+  acceptance form remains for tasks without a flow.
+- The task form separates the Agent preset from the development-flow choice and
+  describes the two flow options as cards instead of variant chips.
+- Artifact content renders as Markdown, shows its on-disk path and opens the
+  workspace comparison in the right-side preview; a cleaned workspace hides
+  the Diff action. Task-detail sections are collapsible.
+- The right-side workspace Diff opens in a 680px rail and uses a side-by-side
+  tree/hunks layout; dragging the rail below 620px switches it to the stacked
+  layout. The task summary stays pinned while the context aside scrolls, and
+  each numbered task-detail section header sticks while that section scrolls.
+- Manual review requests stay disabled while the bound Agent Session is running
+  or before a stage artifact exists.
+- The profile library re-reads profiles when the library tab is shown and after
+  a binding is saved or removed, so usage counts no longer stay at zero right
+  after binding.
+
 
 ### Added
 
@@ -43,7 +267,28 @@ Releases start at 0.1.8 in this repository.
 
 ### Fixed
 
-- Automatic workspace repository directories no longer have extra subproject prefixes when they shouldn't be. The fix ensures that repositories are placed at the root level when `subProjectId` is 'default' or undefined, and only uses subproject directories when there's an actual subproject involved.
+- Extension toggles now re-read the catalog as soon as the write succeeds, so
+  the dev-flow preset warning badges update immediately instead of waiting for
+  the next snapshot poll or a page refresh.
+- Turning an extension off now fails a running stage that depends on it with an
+  `extension_disabled` failure instead of leaving the Task waiting for a call
+  that can never succeed. Re-enabling and retrying resumes the stage; pending
+  and awaiting-review stages are left untouched, and a task-level override can
+  keep one Task running.
+- The Ouroboros Tests tab now keeps `externalRef` and `triggeredBy` when it
+  decodes run summaries, so runs started for the task no longer render as
+  "unattributed" even though the task filter lists them.
+- The built-in dev-flow preset now supplies the required `tool-fs-search` and
+  `tool-todo` composition fields, so a real Agent Session can mount it.
+- A flow task keeps its `running` status when `loom_request_review` records a
+  stage gate; only non-flow tasks use the legacy running→review transition.
+- Approving a stage now sends the next-stage instruction through the native
+  Session controller, which resumes an idle persisted Session before admitting
+  the prompt; the Agent continues without a manual "continue" message.
+- A direct workspace whose Lock commit is absent now falls back to the empty
+  tree, so work the Agent already committed still appears in the Diff instead
+  of only untracked leftovers. Editor swap and `.DS_Store` files are ignored.
+- Automatic workspace repository directories no longer have extra subproject prefixes when they should not. Repositories sit at the root level when `subProjectId` is `default` or undefined, and only use subproject directories for a real subproject.
 - The Session header's "Task details" button now opens the task workbench from
   the Sessions tab instead of only closing the session panel and returning to
   the session list.

@@ -1,4 +1,5 @@
 /** Advanced board filters revealed by the board toolbar. */
+import type { JSX } from 'react'
 import { IconSearchOutlineRegular } from '../../ui/primitives.ts'
 import { LoomButton } from '../../ui/Button.tsx'
 import { LoomSelect, type LoomSelectOption } from '../../ui/Select.tsx'

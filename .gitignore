@@ -15,3 +15,5 @@ release-assets/
 dist-smoke/
 .smoke-dsh/
 .smoke-chrome/
+
+.smoke-devflow/

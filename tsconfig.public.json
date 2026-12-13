@@ -1,0 +1,21 @@
+{
+  // Compiles the package's public type entries and the runtime extension
+  // contract into `lib/`, so the published bundle carries no `src/` files.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "composite": false,
+    "incremental": false,
+    "declaration": true,
+    "declarationMap": false,
+    "sourceMap": false,
+    "emitDeclarationOnly": false,
+    "rewriteRelativeImportExtensions": true,
+    "outDir": "lib",
+    "rootDir": "src"
+  },
+  "include": [
+    "src/types.ts",
+    "src/api/extensions.ts"
+  ]
+}

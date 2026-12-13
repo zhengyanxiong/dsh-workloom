@@ -1,5 +1,5 @@
 /** Token-styled single-select combobox with a custom option panel. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { IconCheckOutlineRegular, IconChevronDownOutlineRegular } from './primitives.ts'
 import classes from './Select.module.css'
 

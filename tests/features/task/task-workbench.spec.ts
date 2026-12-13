@@ -86,3 +86,13 @@ it('renders the back affordance only when the page owns one', () => {
   expect(render()).not.toContain(en['workbench.back'])
   expect(render(() => undefined)).toContain(en['workbench.back'])
 })
+
+it('states that task extension switches never change the global setting', () => {
+  const html = render()
+  // The task-scoped section must read as "this task only"; "override global"
+  // reads as if the task could rewrite the global switch. Quotes in the copy
+  // are HTML-escaped, so assert on the unquoted phrase.
+  expect(en['workbench.extensionsHint']).toContain('apply to this task only')
+  expect(en['workbench.extensionsHint']).not.toContain('override wins')
+  expect(html).toContain('apply to this task only')
+})

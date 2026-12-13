@@ -11,7 +11,7 @@
   font-family: var(--font-body);
   font-size: var(--text-compact-size);
 }
-.body { flex: 1; display: flex; min-height: 0; }
+.body { position: relative; flex: 1; display: flex; min-height: 0; }
 .sidebar {
   width: 240px;
   flex: none;

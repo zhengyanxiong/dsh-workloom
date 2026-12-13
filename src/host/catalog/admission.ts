@@ -70,6 +70,21 @@ export function parseCatalog(value: unknown): CatalogSnapshot {
     if (taskProject === undefined || !distinct(task.moduleIds) || task.moduleIds.some(moduleId => !taskProject.config.modules.some(module => module.id === moduleId))) throw new CatalogError('invalid_catalog')
     if (task.status === 'pending' ? task.attempts.length !== 0 : task.attempts.at(-1)?.status !== task.status) fail()
     if (task.outcome?.attemptId !== undefined && !task.attempts.some(attempt => attempt.id === task.outcome!.attemptId)) fail()
+    if (task.flowState !== undefined) {
+      const flow = task.flow
+      if (flow === undefined) throw new CatalogError('invalid_catalog')
+      if (task.flowState.stages.length !== flow.stages.length || task.flowState.current >= flow.stages.length) fail()
+      for (const [index, stage] of task.flowState.stages.entries()) {
+        const declared = flow.stages[index]
+        if (declared === undefined || declared.extensionId !== stage.extensionId) fail()
+      }
+    }
+    if (task.artifacts !== undefined) {
+      const flow = task.flow
+      if (flow === undefined) throw new CatalogError('invalid_catalog')
+      const stageIds = new Set(flow.stages.map(stage => stage.extensionId))
+      if (task.artifacts.some(artifact => !stageIds.has(artifact.stageId))) fail()
+    }
     for (const attempt of task.attempts) {
       attempts.push(attempt.id)
       const workspace = data.workspaces.find(w => w.id === attempt.workspaceId)

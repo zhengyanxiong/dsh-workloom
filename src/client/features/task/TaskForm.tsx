@@ -11,6 +11,7 @@ import type { LoomKey } from '../../shared/locales.ts'
 import { alert, card, field, fieldLabel, footer, footerSpacer, formStyle, hint, input, previewRow, stack, textarea } from '../forms/styles.ts'
 import { FailureNotice } from '../forms/FailureNotice.tsx'
 import { taskRequest } from '../forms/drafts.ts'
+import { DEV_FLOW_STAGE_IDS, DevFlowRibbon, DevFlowVariant, TaskFlowFields, stageLabelKey, type TaskFlowStageDraft } from '../devflow/index.ts'
 import { Translate } from '../forms/types.ts'
 import { WorkspaceChoice, type WorkspaceCreateOutcome, type WorkspaceCreationInput } from '../workspace/WorkspaceChoice.tsx'
 import { workspaceSourceGroups } from '../workspace/workspace-refs.ts'
@@ -40,6 +41,12 @@ interface TaskFormProps {
   pickDirectory?: ((startPath?: string) => Promise<string | null>) | undefined
   /** Preset catalog for the per-task Agent preset override. */
   agentPresets?: readonly AgentPresetOption[] | undefined
+  /** Per-variant default flows; each dev-flow preset owns its own stage list. */
+  devFlowStagesByPreset?: Readonly<Record<string, readonly TaskFlowStageDraft[]>> | undefined
+  /** Legacy single default flow, kept for callers that have no preset map. */
+  devFlowStages?: readonly TaskFlowStageDraft[] | undefined
+  /** Loom-local default dev-flow variant, used when the project declares no preset. */
+  defaultAgentPreset?: string | undefined
   create(request: CreateTaskRequest): Promise<RemoteResult<TaskRecord>>
   update?(request: UpdateTaskRequest): Promise<RemoteResult<TaskRecord>>
   task?: TaskRecord
@@ -59,9 +66,11 @@ const TASK_STEPS: readonly { readonly key: TaskStep; readonly label: LoomKey }[]
 ]
 const PRIORITY_LABEL: Readonly<Record<TaskPriority, LoomKey>> = { low: 'task.priority.low', normal: 'task.priority.normal', high: 'task.priority.high' }
 
+
 /** Create or edit one task under the selected version. */
-export function TaskForm({ t, version, project, workspaces, versionWorkspaces, onRefresh, inspectWorkspacePlan, generateLock, createWorkspace, useWorkspaceDirectory, pickDirectory, agentPresets = [], create, update, task, onCreated, open: controlledOpen, onOpenChange, onBusyChange }: TaskFormProps) {
+export function TaskForm({ t, version, project, workspaces, versionWorkspaces, onRefresh, inspectWorkspacePlan, generateLock, createWorkspace, useWorkspaceDirectory, pickDirectory, agentPresets = [], devFlowStagesByPreset, devFlowStages, defaultAgentPreset, create, update, task, onCreated, open: controlledOpen, onOpenChange, onBusyChange }: TaskFormProps) {
   const editing = task !== undefined
+  const fallbackFlowStages: readonly TaskFlowStageDraft[] = devFlowStages ?? DEV_FLOW_STAGE_IDS.map(extensionId => ({ extensionId, gate: 'human' as const }))
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
   const setOpen = (value: boolean): void => { setInternalOpen(value); onOpenChange?.(value) }
@@ -71,9 +80,36 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'normal')
   const [moduleIds, setModuleIds] = useState<string[]>([...(task?.moduleIds ?? [])])
   const [workspaceId, setWorkspaceId] = useState<string>(workspaces?.[0]?.id ?? '')
-  const [agentPreset, setAgentPreset] = useState(task?.agentPreset ?? '')
-  const projectPreset = agentPresets.find(preset => preset.id === project.config.agentPreset)
-  const projectPresetLabel = project.config.agentPreset === undefined ? t('project.agentPresetDefault') : projectPreset?.name ?? project.config.agentPreset
+  const projectPresetId = project.config.agentPreset
+  const suggestedPreset = defaultAgentPreset !== undefined && agentPresets.some(preset => preset.id === defaultAgentPreset)
+    ? defaultAgentPreset
+    : ''
+  const initialPreset = task?.agentPreset ?? (projectPresetId === undefined ? suggestedPreset : '')
+  const [agentPreset, setAgentPreset] = useState(initialPreset)
+  const projectDevFlow = projectPresetId?.startsWith('dev-flow-') ?? false
+  const presetDevFlow = initialPreset.startsWith('dev-flow-')
+  const stagesForPreset = (presetId: string | undefined): readonly TaskFlowStageDraft[] => {
+    const resolved = presetId === undefined || presetId === '' ? projectPresetId ?? defaultAgentPreset : presetId
+    return (resolved === undefined ? undefined : devFlowStagesByPreset?.[resolved]) ?? fallbackFlowStages
+  }
+  const [flowEnabled, setFlowEnabled] = useState(task?.flow !== undefined || (!editing && (projectDevFlow || presetDevFlow)))
+  const [advancedFlow, setAdvancedFlow] = useState(false)
+  const [flowStages, setFlowStages] = useState<readonly TaskFlowStageDraft[]>(() =>
+    task?.flow?.stages.map(stage => ({ extensionId: String(stage.extensionId), gate: stage.gate?.kind ?? 'human' }))
+      ?? (!editing && (projectDevFlow || presetDevFlow) ? stagesForPreset(initialPreset) : []))
+  const projectPreset = agentPresets.find(preset => preset.id === projectPresetId)
+  const projectPresetLabel = projectPresetId === undefined ? t('project.agentPresetDefault') : projectPreset?.name ?? projectPresetId
+  const setFlow = (value: boolean): void => {
+    setFlowEnabled(value)
+    if (value && flowStages.length === 0) setFlowStages(stagesForPreset(agentPreset))
+  }
+  const selectPreset = (presetId: string): void => {
+    setAgentPreset(presetId)
+    const resolved = presetId === '' ? projectPresetId ?? defaultAgentPreset : presetId
+    if (editing || resolved === undefined || !resolved.startsWith('dev-flow-')) return
+    setFlowStages(stagesForPreset(presetId))
+    setFlowEnabled(true)
+  }
   const [createdWorkspace, setCreatedWorkspace] = useState<{ id: string; path: string; rootPath?: string | undefined; label?: string | undefined }>()
   const workspaceOptions = createdWorkspace === undefined || (workspaces ?? []).some(workspace => workspace.id === createdWorkspace.id)
     ? workspaces ?? []
@@ -91,7 +127,13 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
   const reportBusy = (value: boolean): void => { setBusy(value); onBusyChange?.(value) }
   const [failure, setFailure] = useState<string>()
   if (!open) return editing ? null : <Button variant="outline" icon={<IconPlusOutlineRegular />} onClick={() => setOpen(true)}>{t('task.new')}</Button>
-  const request = taskRequest(version, title, { description, priority, moduleIds, agentPreset }, workspaceId)
+  const flow = flowEnabled && flowStages.length > 0
+    ? {
+        ...(agentPreset.trim() === '' ? {} : { presetId: agentPreset.trim() }),
+        stages: flowStages.map(stage => ({ extensionId: stage.extensionId, gate: { kind: stage.gate } })),
+      }
+    : undefined
+  const request = taskRequest(version, title, { description, priority, moduleIds, agentPreset, ...(flow === undefined ? {} : { flow }) }, workspaceId)
   const stepIndex = TASK_STEPS.findIndex(candidate => candidate.key === step)
   const titleReady = title.trim() !== ''
   function canVisit(candidate: TaskStep): boolean {
@@ -130,6 +172,7 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
           ...(request.description === undefined ? {} : { description: request.description }),
           ...(request.moduleIds === undefined ? {} : { moduleIds: request.moduleIds }),
           ...(request.priority === undefined ? {} : { priority: request.priority }),
+          ...(request.flow === undefined ? {} : { flow: request.flow }),
         })
         : await create(request)
       if (result === undefined || !result.ok) { setFailure(result === undefined ? t('state.error') : result.error.message); return }
@@ -149,6 +192,44 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
       <label style={field}><span style={fieldLabel}>{t('task.description')}</span>
         <textarea aria-label={t('task.description')} placeholder={t('task.description')} value={description} maxLength={4000} rows={6} onChange={event => setDescription(event.target.value)} style={textarea} />
       </label>
+      <div style={field}>
+        <span style={fieldLabel}>{t('task.agentPreset')}</span>
+        <LoomSelect
+          block
+          ariaLabel={t('task.agentPreset')}
+          value={agentPreset}
+          options={[
+            { value: '', label: t('task.agentPresetProjectDefault').replace('{name}', projectPresetLabel) },
+            ...agentPresets.map(preset => ({ value: preset.id, label: preset.name ?? preset.id })),
+          ]}
+          onChange={selectPreset}
+        />
+        <p style={hint}>{t('task.agentPresetHint')}</p>
+      </div>
+      <div style={field}>
+        <span style={fieldLabel}>{t('task.devFlowTitle')}</span>
+        <DevFlowVariant t={t} enabled={flowEnabled} onChange={setFlow} />
+        {flowEnabled && <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+          <DevFlowRibbon
+            t={t}
+            stages={flowStages}
+            action={<Button type="button" variant="ghost" size="sm" onClick={() => setAdvancedFlow(value => !value)}>
+              {advancedFlow ? t('task.flowAdvancedHide') : t('task.flowAdvanced')}
+            </Button>}
+          />
+          <p style={hint}>{t('task.flowHint')}</p>
+        </div>}
+      </div>
+      {flowEnabled && advancedFlow && <TaskFlowFields
+        t={t}
+        enabled={flowEnabled}
+        stages={flowStages}
+        onEnabledChange={setFlow}
+        onStagesChange={stages => {
+          setFlowStages(stages)
+          if (stages.length === 0) setFlowEnabled(false)
+        }}
+      />}
     </section>}
     {(editing || step === 'scope') && <section style={stack}>
       <p style={hint}>{t('task.draftHint')}</p>
@@ -186,19 +267,6 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
           onChange={value => setPriority(value as TaskPriority)}
         />
       </label>
-      <label style={field}><span style={fieldLabel}>{t('task.agentPreset')}</span>
-        <LoomSelect
-          block
-          ariaLabel={t('task.agentPreset')}
-          value={agentPreset}
-          options={[
-            { value: '', label: t('task.agentPresetProjectDefault').replace('{name}', projectPresetLabel) },
-            ...agentPresets.map(preset => ({ value: preset.id, label: preset.name ?? preset.id })),
-          ]}
-          onChange={value => setAgentPreset(value)}
-        />
-        <p style={hint}>{t('task.agentPresetHint')}</p>
-      </label>
       <div style={field}>
         <span style={fieldLabel}>{t('task.modules')}</span>
         {project.config.modules.length === 0 && <p style={hint}>{t('task.noModules')}</p>}
@@ -215,6 +283,7 @@ export function TaskForm({ t, version, project, workspaces, versionWorkspaces, o
         <div style={field}><span style={fieldLabel}>{t('task.name')}</span><span>{request.title}</span></div>
         <div style={field}><span style={fieldLabel}>{t('task.version')}</span><span>{version.name}</span></div>
         <div style={field}><span style={fieldLabel}>{t('task.priority')}</span><span>{t(PRIORITY_LABEL[request.priority ?? 'normal'])}</span></div>
+        {request.flow !== undefined && <div style={field}><span style={fieldLabel}>{t('task.flow')}</span><span>{request.flow.stages.map(stage => t(stageLabelKey(stage.extensionId))).join(' → ')}</span></div>}
         <div style={field}><span style={fieldLabel}>{t('task.modules')}</span>
           {selectedModules.length === 0 ? <span style={hint}>{t('task.noModules')}</span> : selectedModules.map(module => <div key={module.id} style={previewRow}>
             <span style={{ color: COLORS.text, overflowWrap: 'anywhere' }}>{module.path}</span>

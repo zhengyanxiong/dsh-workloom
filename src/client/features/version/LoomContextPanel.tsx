@@ -68,6 +68,16 @@ const title: CSSProperties = { margin: 0, color: COLORS.text, fontSize: 'var(--t
 const subtitle: CSSProperties = { margin: 0, color: COLORS.faint, fontSize: 'var(--text-label-size)', lineHeight: 1.4, overflowWrap: 'anywhere' }
 const actions: CSSProperties = { display: 'flex', alignItems: 'center', gap: 2, flex: 'none' }
 const section: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, padding: '11px 14px', borderBottom: `0.5px solid ${COLORS.border}` }
+// The task summary stays at the top of the scrolling aside so status, stage
+// and edit stay reachable while the reader moves through workspace details.
+const stickyTask: CSSProperties = {
+  ...section,
+  position: 'sticky',
+  top: 0,
+  zIndex: 3,
+  background: COLORS.panel2,
+  boxShadow: `0 1px 0 ${COLORS.border}`,
+}
 const iconOnly: CSSProperties = { color: COLORS.faint }
 const muted: CSSProperties = { margin: 0, color: COLORS.dim, fontSize: 'var(--text-label-size)', lineHeight: 1.5 }
 const hint: CSSProperties = { margin: 0, color: COLORS.faint, fontSize: 'var(--text-micro-size)', lineHeight: 1.5 }
@@ -278,6 +288,13 @@ export function LoomContextPanel({ t, snapshot, project, version, task, versionC
       </div>
       {project !== undefined && <p style={subtitle}>{project.config.name}</p>}
     </header>
+    {task !== undefined && <section style={stickyTask}>
+      <SectionHeading title={t('task.details')} action={onEditTask === undefined ? undefined : <IconAction label={t('task.edit')} icon={<IconEditOutlineRegular />} onClick={onEditTask} />} />
+      <Row k={t('task.name')} v={task.title} mono={false} />
+      <Row k={t('ctx.status')} v={t(STATUS_META[task.status].key)} mono={false} />
+      <Row k={t('task.priority')} v={t(PRIORITY_META[task.priority ?? 'normal'].key)} mono={false} />
+      {task.flow !== undefined && task.flowState !== undefined && <Row k={t('ctx.stage')} v={`${String(task.flowState.current + 1)} / ${String(task.flow.stages.length)}`} mono={false} />}
+    </section>}
     {sessionRuntime}
     {versionGraph}
     {project === undefined ? <section style={section}><p style={muted}>{snapshot.projects.length === 0 ? t('project.empty') : t('ctx.selectProject')}</p></section> : <>
@@ -291,12 +308,6 @@ export function LoomContextPanel({ t, snapshot, project, version, task, versionC
         </div>}
       </section>
       {version !== undefined && <VersionContextSection t={t} context={versionContext} occupancy={versionOccupancy(snapshot, version.id)} liveTaskIds={liveTaskIds} runningSessionIds={runningSessionIds} />}
-      {task !== undefined && <section style={section}>
-        <SectionHeading title={t('task.details')} action={onEditTask === undefined ? undefined : <IconAction label={t('task.edit')} icon={<IconEditOutlineRegular />} onClick={onEditTask} />} />
-        <Row k={t('task.name')} v={task.title} mono={false} />
-        <Row k={t('ctx.status')} v={t(STATUS_META[task.status].key)} mono={false} />
-        <Row k={t('task.priority')} v={t(PRIORITY_META[task.priority ?? 'normal'].key)} mono={false} />
-      </section>}
       {task !== undefined && <section style={section}>
         <SectionHeading title={t('ctx.workspace')} />
         {workspace === undefined ? <p style={muted}>{t('workspace.empty')}</p> : <>

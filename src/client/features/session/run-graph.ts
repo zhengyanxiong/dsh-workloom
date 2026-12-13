@@ -12,7 +12,7 @@ export interface RunGraphSessionInput {
   readonly label: string
   readonly running: boolean
   readonly updatedAt: number
-  readonly origin?: 'subagent' | undefined
+  readonly origin?: 'subagent' | 'side' | 'rewind' | undefined
   /** Workflow records owned by this Session. */
   readonly workflowRuns?: readonly WorkflowRunView[] | undefined
 }
@@ -23,7 +23,7 @@ export interface RunGraphSessionSummary {
   readonly displayTitle?: string | undefined
   readonly running?: boolean | undefined
   readonly updatedAt?: number | undefined
-  readonly origin?: 'subagent' | undefined
+  readonly origin?: 'subagent' | 'side' | 'rewind' | undefined
 }
 
 /**
@@ -86,7 +86,7 @@ export interface RunGraphNode {
   readonly updatedAt?: number | undefined
   readonly progress?: string | undefined
   readonly detail?: string | undefined
-  readonly origin?: 'subagent' | undefined
+  readonly origin?: 'subagent' | 'side' | 'rewind' | undefined
   readonly children: readonly RunGraphNode[]
 }
 

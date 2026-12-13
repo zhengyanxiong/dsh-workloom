@@ -7,12 +7,15 @@
 import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { ProjectConfig } from '../../domain/project.ts'
 import type { Lock, TaskEvidence, TaskStatus } from '../../domain/task.ts'
+import type { StageArtifact, TaskFlowConfig, TaskFlowState } from '../../domain/flow.ts'
+import type { AuditEvent } from '../../domain/audit.ts'
 import type { VersionTarget } from '../../domain/version.ts'
 import type { ExecutionOwner, ExecutionState, StopOutcome } from '../../domain/execution.ts'
 import type { WorkspaceMode, WorkspaceRepositoryBinding } from '../../domain/workspace.ts'
 import type { WorkspaceRepositoryChanges } from '../../git/workspace.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskPriority, TaskRecord, TemporarySessionRecord, VersionRecord, WorkspaceArchiveProgress, WorkspaceArtifactRecord, WorkspaceRecord } from '../../api/records.ts'
 import type { WorkspacePlan } from '../../api/workspace-requests.ts'
+import type { ResolvedDevPolicy } from '../../api/dev-profile.ts'
 
 /**
  * A Session's advisory completion report; only a human transition confirms it.
@@ -122,6 +125,19 @@ export interface CreateTaskOptions {
   readonly description?: string | undefined
   readonly moduleIds?: readonly Branded<'loom.module'>[] | undefined
   readonly priority?: TaskPriority | undefined
+  /** Declared dev-flow stages; omitted keeps the legacy task lifecycle. */
+  readonly flow?: TaskFlowConfig | undefined
+  /** Project policy resolved for the new task; frozen for its whole lifetime. */
+  readonly devPolicy?: ResolvedDevPolicy | undefined
+}
+
+/** Runtime stage patch persisted atomically with an optional task status. */
+export interface ApplyStageStateInput {
+  readonly flowState: TaskFlowState
+  readonly targetStatus?: TaskStatus | undefined
+  readonly actor: 'human' | 'agent'
+  readonly audit: AuditEvent
+  readonly detail?: string | undefined
 }
 
 /**
@@ -187,6 +203,16 @@ export interface Catalog {
   registerTemporarySession(sessionId: Branded<'SessionId'>, workspacePath: string): Promise<TemporarySessionRecord>
   forgetTemporarySession(sessionId: Branded<'SessionId'>): Promise<void>
   transitionTask(taskId: TaskRecord['id'], target: TaskStatus, actor: 'human' | 'agent', confirmation?: TaskConfirmation): Promise<TaskRecord>
+  /** Enter the first stage of a declared flow; idempotent once a stage is active. */
+  startFlow(taskId: TaskRecord['id']): Promise<TaskRecord>
+  /** Persist one stage-state transition with an optional task status change. */
+  applyStageState(taskId: TaskRecord['id'], input: ApplyStageStateInput): Promise<TaskRecord>
+  /** Append one Host-owned stage artifact; identical content is deduplicated. */
+  addStageArtifact(taskId: TaskRecord['id'], input: Omit<StageArtifact, 'id' | 'at' | 'updatedAt'> & { readonly id?: string | undefined }): Promise<StageArtifact>
+  /** Record the Host-written Markdown copy for an artifact created before files were kept. */
+  attachStageArtifactFile(taskId: TaskRecord['id'], artifactId: string, filePath: string): Promise<TaskRecord>
+  /** Record a submitted artifact on the stage run that produced it. */
+  recordStageRunArtifact(taskId: TaskRecord['id'], artifactId: string): Promise<TaskRecord>
   /**
    * Record one Agent report; a review suggestion may move running→review, never to completed.
    */

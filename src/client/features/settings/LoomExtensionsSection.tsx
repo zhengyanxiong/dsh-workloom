@@ -1,5 +1,5 @@
 /** Extension availability and contribution details shared by the settings page and the task workbench. */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import type { ExtensionCapability, LoomExtensionInfo, LoomExtensionTaskConfig, SetExtensionEnabledRequest } from 'dsh-workloom/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { Switch } from '../../ui/primitives.ts'
@@ -19,6 +19,8 @@ export interface LoomExtensionsSectionProps {
   readonly taskId?: string | undefined
   readonly listExtensions: () => Promise<RemoteResult<readonly LoomExtensionInfo[]>>
   readonly setExtensionEnabled: (request: SetExtensionEnabledRequest) => Promise<RemoteResult<void>>
+  /** Re-read the catalog after a successful write so badges and flows agree. */
+  readonly onChanged?: (() => void) | undefined
 }
 
 /**
@@ -27,14 +29,14 @@ export interface LoomExtensionsSectionProps {
  * @param capability - one registered capability.
  * @returns the contribution kind and the id it owns.
  */
-function capabilityDetail(capability: ExtensionCapability): string {
+function capabilityDetail(capability: ExtensionCapability, t: Translate): string {
   switch (capability.kind) {
-    case 'service': return `service · ${capability.serviceId}`
-    case 'tool': return `tool · ${capability.toolName}`
-    case 'projection': return `projection · ${capability.projectionKey}`
-    case 'event': return `event · ${capability.eventName}`
-    case 'api': return `api · ${capability.method}`
-    case 'ui': return `ui · ${capability.slot} · ${capability.viewId}`
+    case 'service': return `${t('settings.capabilityService')} · ${capability.serviceId}`
+    case 'tool': return `${t('settings.capabilityTool')} · ${capability.toolName}`
+    case 'projection': return `${t('settings.capabilityProjection')} · ${capability.projectionKey}`
+    case 'event': return `${t('settings.capabilityEvent')} · ${capability.eventName}`
+    case 'api': return `${t('settings.capabilityApi')} · ${capability.method}`
+    case 'ui': return `${t('settings.capabilityUi')} · ${capability.slot} · ${capability.viewId}`
   }
 }
 
@@ -48,7 +50,7 @@ function capabilityDetail(capability: ExtensionCapability): string {
  * @param props - translator, catalog state, optional task scope and the Host calls.
  * @returns the extension rows, or one message when none exist.
  */
-export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listExtensions, setExtensionEnabled }: LoomExtensionsSectionProps): JSX.Element {
+export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listExtensions, setExtensionEnabled, onChanged }: LoomExtensionsSectionProps): JSX.Element {
   const [registered, setRegistered] = useState<readonly LoomExtensionInfo[] | undefined>(undefined)
   const [overrides, setOverrides] = useState<Readonly<Record<string, boolean>>>({})
   const [taskState, setTaskState] = useState<Readonly<Record<string, boolean | null>>>({})
@@ -71,6 +73,7 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
     try {
       const result = await setExtensionEnabled({ extensionId: id, enabled: next })
       if (!result.ok) throw new Error(result.error.message)
+      onChanged?.()
     } catch {
       setOverrides(current => {
         const reverted = { ...current }
@@ -87,6 +90,7 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
     try {
       const result = await setExtensionEnabled({ extensionId: id, enabled: next, ...(taskId === undefined ? {} : { taskId }) })
       if (!result.ok) throw new Error(result.error.message)
+      onChanged?.()
     } catch {
       setTaskState(current => {
         const reverted = { ...current }
@@ -102,6 +106,7 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
   if (registered.length === 0) return <p className={classes.hint}>{t('settings.extensionsEmpty')}</p>
 
   return <div className={classes.panel}>
+    <p className={classes.hint}>{t('settings.extensionsToggleHint')}</p>
     {registered.map((info, index) => {
       const id = String(info.extensionId)
       const open = expanded === id
@@ -109,8 +114,9 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
       const override = taskState[id] !== undefined ? taskState[id] : taskOverrides?.[id]?.enabled
       const enabled = override ?? globalEnabled
       const scoped = taskId !== undefined
-      // Contributions exist only after the extension activates for a bound
-      // Session, so an idle extension reports zero methods instead of nothing.
+      // A registered extension is activated by the Host at registration, so its
+      // contributions are readable before any Session resolves a policy; the
+      // inactive branch only covers an extension whose activation failed.
       const meta = info.activated
         ? [
           `${info.methods.length} ${t('settings.extensionMethods')}`,
@@ -141,11 +147,14 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
             <span className={classes.extGroup}>{t('settings.extensionDetailMethods')}</span>
             {info.methods.length === 0
               ? <span className={classes.extEmpty}>{t('settings.extensionDetailEmpty')}</span>
-              : info.methods.map(method => <code key={method} className={classes.extItem}>{method}</code>)}
+              : info.methods.map(entry => <div key={entry.method} className={classes.extMethod}>
+                <code className={classes.extItem}>{entry.method}</code>
+                {entry.summary !== undefined && <span className={classes.extSummary}>{entry.summary}</span>}
+              </div>)}
             <span className={classes.extGroup}>{t('settings.extensionDetailCapabilities')}</span>
             {info.capabilities.length === 0
               ? <span className={classes.extEmpty}>{t('settings.extensionDetailEmpty')}</span>
-              : info.capabilities.map(capability => <code key={capabilityDetail(capability)} className={classes.extItem}>{capabilityDetail(capability)}</code>)}
+              : info.capabilities.map(capability => <code key={capabilityDetail(capability, t)} className={classes.extItem}>{capabilityDetail(capability, t)}</code>)}
           </div>}
         </div>
         {scoped

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 import type { ProjectRecord, VersionRecord } from 'dsh-workloom/types'
 
 /** Sidebar sections that can be collapsed. */
-export type LoomSidebarSection = 'pinned' | 'projects' | 'sessions'
+export type LoomSidebarSection = 'approvals' | 'pinned' | 'projects' | 'sessions'
 
 /** Expansion surface consumed by the project tree. */
 export interface LoomTreeExpansion {

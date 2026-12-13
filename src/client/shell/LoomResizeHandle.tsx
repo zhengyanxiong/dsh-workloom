@@ -22,6 +22,12 @@ export interface LoomResizeHandleProps {
   readonly onChange: (value: number) => void
   /** Optional class for responsive hiding. */
   readonly className?: string
+  /** Collapse the pane when a drag reaches or passes this size. */
+  readonly collapseAt?: number
+  /** Reports the active drag's collapse state and pointer, while it would collapse. */
+  readonly onCollapseIntent?: (active: boolean, point?: { readonly x: number; readonly y: number }) => void
+  /** Called on release after a drag reached the collapse threshold. */
+  readonly onCollapse?: () => void
 }
 
 /**
@@ -48,6 +54,16 @@ export function nextSize(start: number, delta: number, invert: boolean, min: num
   return clampSize(start + (invert ? -delta : delta), min, max)
 }
 
+/**
+ * Whether a drag position has reached a pane's collapse threshold.
+ * @param value - proposed size before clamping.
+ * @param collapseAt - threshold, if the pane supports collapsing.
+ * @returns true when releasing here should collapse the pane.
+ */
+export function reachedCollapse(value: number, collapseAt: number | undefined): boolean {
+  return collapseAt !== undefined && value <= collapseAt
+}
+
 const BASE: CSSProperties = { flex: 'none', position: 'relative', zIndex: 6, touchAction: 'none', outline: 'none' }
 
 /**
@@ -55,9 +71,10 @@ const BASE: CSSProperties = { flex: 'none', position: 'relative', zIndex: 6, tou
  * @param props - orientation, bounds, and the size callback.
  * @returns the separator element.
  */
-export function LoomResizeHandle({ label, orientation, value, min, max, invert, onChange, className }: LoomResizeHandleProps): ReactNode {
+export function LoomResizeHandle({ label, orientation, value, min, max, invert, onChange, className, collapseAt, onCollapseIntent, onCollapse }: LoomResizeHandleProps): ReactNode {
   const [dragging, setDragging] = useState(false)
   const [hover, setHover] = useState(false)
+  const collapseRef = useRef(false)
   const drag = useRef<{ start: number; value: number } | undefined>(undefined)
   useEffect(() => {
     if (!dragging) return
@@ -67,19 +84,39 @@ export function LoomResizeHandle({ label, orientation, value, min, max, invert, 
       const current = drag.current
       if (current === undefined) return
       const delta = orientation === 'vertical' ? event.clientX - current.start : event.clientY - current.start
-      onChange(nextSize(current.value, delta, invert, min, max))
+      const proposed = current.value + (invert ? -delta : delta)
+      const collapse = reachedCollapse(proposed, collapseAt) && onCollapse !== undefined
+      if (collapse) {
+        onCollapseIntent?.(true, {
+          x: Math.max(8, Math.min(event.clientX + 16, window.innerWidth - 220)),
+          y: Math.max(8, Math.min(event.clientY + 18, window.innerHeight - 40)),
+        })
+      } else if (collapseRef.current) {
+        onCollapseIntent?.(false)
+      }
+      collapseRef.current = collapse
+      onChange(clampSize(proposed, min, max))
     }
-    const stop = (): void => { drag.current = undefined; setDragging(false) }
+    const finish = (commit: boolean): void => {
+      const collapse = commit && collapseRef.current && onCollapse !== undefined
+      drag.current = undefined
+      collapseRef.current = false
+      setDragging(false)
+      onCollapseIntent?.(false)
+      if (collapse) onCollapse?.()
+    }
+    const up = (): void => { finish(true) }
+    const cancel = (): void => { finish(false) }
     window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', stop)
-    window.addEventListener('pointercancel', stop)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
     return () => {
       document.body.style.userSelect = previousSelect
       window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', stop)
-      window.removeEventListener('pointercancel', stop)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
     }
-  }, [dragging, orientation, invert, min, max, onChange])
+  }, [dragging, orientation, invert, min, max, onChange, collapseAt, onCollapse, onCollapseIntent])
   const vertical = orientation === 'vertical'
   const active = dragging || hover
   return <div

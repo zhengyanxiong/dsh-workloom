@@ -1,4 +1,5 @@
 /** Global Loom shell CSS that depends on the live preferences. */
+import type { JSX } from 'react'
 export interface LoomGlobalStylesProps {
   readonly fontSize: number
 }

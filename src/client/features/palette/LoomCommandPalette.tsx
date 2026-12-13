@@ -1,6 +1,6 @@
 /** Command palette for jumping to pages, projects, versions, tasks and sessions. */
 import { LOOM_PORTAL_CLASS } from '../../theme/LoomTheme.tsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import {
   IconBranchOutlineRegular, IconBrowseOutlineRegular, IconChecklistOutlineRegular,
   IconFolderOpenRegular, IconNewChatOutlineRegular, IconSearchOutlineRegular, Modal,

@@ -7,6 +7,7 @@
  */
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import { findSessionAttempt, type Catalog, type TaskSuggestion } from './catalog.ts'
+import type { LoomExtensionInfo } from '../api/extensions.ts'
 import type { TaskEvidence, TaskTestResult } from '../domain/task.ts'
 
 /** JSON Schema subset accepted by the native tool registry. */
@@ -65,6 +66,33 @@ export type LoomExtensionCall = (request: {
 /** Native tool registry subset the Host registers through. */
 export interface LoomToolRegistrar {
   register(definition: LoomToolDefinition): () => void
+}
+
+/** Render the extension inventory as one line per method. */
+function describeExtensions(value: unknown): string {
+  const extensions = typeof value === 'object' && value !== null && Array.isArray(Reflect.get(value, 'extensions'))
+    ? Reflect.get(value, 'extensions') as readonly unknown[]
+    : []
+  const lines: string[] = []
+  for (const item of extensions) {
+    if (typeof item !== 'object' || item === null) continue
+    const id = Reflect.get(item, 'extensionId')
+    if (typeof id !== 'string') continue
+    const methods = Reflect.get(item, 'methods')
+    lines.push(`extension ${id}:`)
+    if (!Array.isArray(methods) || methods.length === 0) {
+      lines.push('  (no controlled API methods)')
+      continue
+    }
+    for (const entry of methods) {
+      if (typeof entry !== 'object' || entry === null) continue
+      const method = Reflect.get(entry, 'method')
+      if (typeof method !== 'string') continue
+      const summary = Reflect.get(entry, 'summary')
+      lines.push(`  - ${method}${typeof summary === 'string' ? ` — ${summary}` : ''}`)
+    }
+  }
+  return lines.length === 0 ? 'no extension is registered' : lines.join('\n')
 }
 
 const testResultSchema: LoomToolSchema = {
@@ -235,7 +263,19 @@ function describeExtensionResult(value: unknown): string {
  * @param callExtension - optional policy-checked extension dispatch for the calling Session.
  * @returns a disposer that unregisters every tool it registered.
  */
-export function registerLoomAgentTools(tools: LoomToolRegistrar, catalog: Catalog, refresh?: () => void, takeover?: LoomTakeover, callExtension?: LoomExtensionCall): () => void {
+export function registerLoomAgentTools(
+  tools: LoomToolRegistrar,
+  catalog: Catalog,
+  refresh?: () => void,
+  takeover?: LoomTakeover,
+  callExtension?: LoomExtensionCall,
+  onReview?: (input: {
+    readonly sessionId: string
+    readonly taskId: string
+    readonly basis?: string | undefined
+  }) => void,
+  listExtensions?: () => readonly LoomExtensionInfo[],
+): () => void {
   const disposers: (() => void)[] = []
   disposers.push(tools.register({
     name: 'loom_request_review',
@@ -258,6 +298,18 @@ export function registerLoomAgentTools(tools: LoomToolRegistrar, catalog: Catalo
         ...(basis === undefined || basis.trim() === '' ? {} : { basis }),
       }))
       refresh?.()
+      const session = exec.agent?.session
+      if (session !== undefined) {
+        try {
+          onReview?.({
+            sessionId: session.id,
+            taskId: result.taskId,
+            ...(basis === undefined || basis.trim() === '' ? {} : { basis }),
+          })
+        } catch {
+          // The review is already recorded; a stage-observation failure must not undo it.
+        }
+      }
       return result
     },
   }))
@@ -307,10 +359,59 @@ export function registerLoomAgentTools(tools: LoomToolRegistrar, catalog: Catalo
       return result
     },
   }))
+  if (listExtensions !== undefined) {
+    disposers.push(tools.register({
+      name: 'loom_list_extensions',
+      description: 'List the Loom extensions available to this Session: every extension id, its controlled API method ids and a one-line summary of each method. Call this before loom_call_extension instead of reading the Workloom source to learn which methods exist and what they expect.',
+      parameters: { type: 'object', additionalProperties: false, properties: {} },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            extensions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  extensionId: { type: 'string' },
+                  methods: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      additionalProperties: false,
+                      properties: {
+                        method: { type: 'string' },
+                        summary: { type: 'string' },
+                      },
+                      required: ['method'],
+                    },
+                  },
+                },
+                required: ['extensionId', 'methods'],
+              },
+            },
+          },
+          required: ['extensions'],
+        },
+        render: (_args, value) => [{ type: 'text', text: describeExtensions(value) }],
+      },
+      execute: async () => ({
+        extensions: listExtensions().map(info => ({
+          extensionId: String(info.extensionId),
+          methods: info.methods.map(entry => ({
+            method: entry.method,
+            ...(entry.summary === undefined ? {} : { summary: entry.summary }),
+          })),
+        })),
+      }),
+    }))
+  }
   if (callExtension !== undefined) {
     disposers.push(tools.register({
       name: 'loom_call_extension',
-      description: 'Call one business API that a Loom extension exposes for the Task this Session is working on. Loom checks the Session→Task binding and the Task extension policy first, so a disabled extension reports why instead of running; failures keep the extension code and message.',
+      description: 'Call one business API that a Loom extension exposes for the Task this Session is working on. Call loom_list_extensions first to learn the method ids and what each one expects. Loom checks the Session→Task binding and the Task extension policy first, so a disabled extension reports why instead of running; failures keep the extension code and message.',
       parameters: {
         type: 'object', additionalProperties: false,
         properties: {

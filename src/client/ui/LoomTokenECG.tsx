@@ -1,6 +1,6 @@
 /** Token-activity trace for the execution-gate owner card. */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TokenUsageView } from '../shared/projection.ts'
 import { COLORS } from './tokens.ts'
 import { LoomECG } from './LoomECG.tsx'

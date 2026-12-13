@@ -1,5 +1,5 @@
 /** Choose one ready workspace or create an independent one in the same control. */
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type JSX } from 'react'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   GenerateLockRequest, Lock, ProjectRecord, VersionRecord, WorkspacePlan, WorkspacePlanRequest, WorkspaceRecord,

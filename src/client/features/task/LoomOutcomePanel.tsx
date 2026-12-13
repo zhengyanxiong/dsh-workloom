@@ -2,7 +2,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Button, IconBranchOutlineRegular, IconCheckOutlineRegular, IconWarningTriangleOutlineRegular, Tag } from '../../ui/primitives.ts'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { CatalogSnapshot, TaskOutcome, TaskRecord, TransitionTaskRequest } from 'dsh-workloom/types'
+import type { CatalogSnapshot, StageActionRequest, TaskOutcome, TaskRecord, TransitionTaskRequest } from 'dsh-workloom/types'
 import { LoomDiff, type LoadWorkspaceChanges } from '../preview/LoomDiff.tsx'
 import { COLORS } from '../../ui/tokens.ts'
 import { failureReport, thrownFailureReport } from '../../ui/failure.ts'
@@ -10,12 +10,14 @@ import type { FailureReport } from '../../ui/failure.ts'
 import { formatTimestamp } from '../../shared/format.ts'
 import { metaLine } from '../../ui/styles.ts'
 import type { LoomKey } from '../../shared/locales.ts'
+import { StageGateCard } from '../devflow/index.ts'
 
 type Translate = (key: LoomKey) => string
 
 /** Wire transition the decision panel owns; the wider execution panel does not duplicate it. */
 export interface LoomOutcomeActions {
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
+  stageAction(request: StageActionRequest): Promise<RemoteResult<TaskRecord>>
   onChanged(): void
 }
 
@@ -31,6 +33,8 @@ export interface LoomOutcomePanelProps {
   readonly onToggleWrap: () => void
   /** Render without the outer card chrome and duplicate heading (page owns the stage title). */
   readonly embedded?: boolean
+  /** Whether the bound Agent Session is still producing work. */
+  readonly agentRunning?: boolean | undefined
 }
 
 type DecisionTarget = TransitionTaskRequest['target']
@@ -90,7 +94,7 @@ function EvidenceList({ label, items }: { label: string; items: readonly string[
  * @param props - selected task, catalog snapshot, transition wire and Diff reader.
  * @returns the acceptance decision card.
  */
-export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap, onToggleWrap, embedded = false }: LoomOutcomePanelProps): ReactNode {
+export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap, onToggleWrap, embedded = false, agentRunning = false }: LoomOutcomePanelProps): ReactNode {
   const [basis, setBasis] = useState('')
   const [basisMissing, setBasisMissing] = useState(false)
   const [showDiff, setShowDiff] = useState(false)
@@ -98,6 +102,10 @@ export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap
   const [failure, setFailure] = useState<{ readonly operation: string; readonly report: FailureReport }>()
   const [confirmed, setConfirmed] = useState<{ readonly state: TaskOutcome['state']; readonly at: string | undefined; readonly basis: string | undefined }>()
   const outcome = task.outcome
+  const flowStage = task.flowState === undefined
+    ? undefined
+    : task.flowState.stages[task.flowState.current]
+  const hasFlow = task.flow !== undefined && task.flowState !== undefined
   const attempt = task.attempts.at(-1)
   const workspace = attempt === undefined ? undefined : snapshot.workspaces.find(candidate => candidate.id === attempt.workspaceId)
   const lock = attempt?.lock
@@ -105,6 +113,20 @@ export function LoomOutcomePanel({ t, task, snapshot, actions, loadChanges, wrap
   const final = task.status === 'completed' || task.status === 'failed'
   const canDecide = !final && task.status === 'review'
   if (outcome === undefined && (task.status === 'pending' || task.status === 'failed')) return null
+  // A flow task is decided stage by stage. Showing the generic outcome form
+  // beside the stage gate duplicated the decision and hid the real checklist.
+  if (hasFlow && flowStage !== undefined) {
+    return <section style={embedded ? embeddedCard : card} aria-label={t('stage.reviewTitle')}>
+      <StageGateCard
+        t={t}
+        task={task}
+        stage={flowStage}
+        stageAction={actions.stageAction}
+        onChanged={actions.onChanged}
+        agentRunning={agentRunning}
+      />
+    </section>
+  }
   const canRequestReview = task.status === 'running'
   const canRejectFromRunning = task.status === 'running'
 

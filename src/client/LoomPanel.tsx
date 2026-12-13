@@ -1,8 +1,8 @@
 /** Loom workbench shell: project tree, native conversation, context and kanban. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { IconCloseOutlineRegular, Button } from './ui/primitives.ts'
 import type { ReactNode } from 'react'
-import type { InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime, SessionProviderComponent } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime, SessionProviderComponent } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
 import type {
@@ -11,9 +11,11 @@ import type {
 import type { LoomPreferences } from './features/settings/LoomSettings.tsx'
 import type { ExecutionActions } from './features/task/LoomExecution.tsx'
 import { LoomBottomPanel } from './shell/LoomBottomPanel.tsx'
+import { StageFlowPane } from './features/devflow/index.ts'
 import { LoomResizeHandle } from './shell/LoomResizeHandle.tsx'
-import { LoomFilePreview } from './features/preview/LoomFilePreview.tsx'
-import { LoomReviewPreview } from './features/preview/LoomReviewPreview.tsx'
+import { LoomAsideBody } from './shell/LoomAsideBody.tsx'
+import { LoomCollapseHint, LoomCollapseScrim, type LoomCollapsePane } from './shell/LoomCollapseOverlay.tsx'
+import { onSessionSelection } from './shared/session-selection.ts'
 import { LoomTopbar } from './shell/LoomTopbar.tsx'
 import { LOOM_ROOT_CLASS, LoomThemeStyles } from './theme/LoomTheme.tsx'
 import { resolveLoomTheme } from './theme/selection.ts'
@@ -50,6 +52,7 @@ import { LoomContextPanel } from './features/version/LoomContextPanel.tsx'
 import { LoomSidebar } from './shell/LoomSidebar.tsx'
 import { LoomFormDialogs, type CreateKind, type EditKind } from './features/dialogs/LoomFormDialogs.tsx'
 import { LoomRouteContent } from './shell/LoomRouteContent.tsx'
+
 import { LoomGlobalStyles } from './shell/LoomGlobalStyles.tsx'
 import { LoomCommandPalette } from './features/palette/LoomCommandPalette.tsx'
 import { LoomTemporaryDialog, type LoomTemporaryActions } from './features/dialogs/LoomTemporaryDialog.tsx'
@@ -62,8 +65,6 @@ import { LoomSessionGraph } from './features/session/LoomSessionGraph.tsx'
 import { LoomRunGraph } from './features/session/LoomRunGraph.tsx'
 import { activeWorkspaceCount, aggregateTokenUsage, boundSessions, tokenUsageOf, currentWorkspace, taskAttemptRows, taskSessionRows, workspaceName, type ShellFilter } from './shared/projection.ts'
 import { deriveVersionContext } from '../shared/version-context.ts'
-import { COLORS } from './ui/tokens.ts'
-import { metaLine } from './ui/styles.ts'
 import { reportLoomFailure } from './shared/feedback.ts'
 import { NS } from './shared/locales.ts'
 import type { LoomHostPort as LoomInjected } from '../ports/loom-host.ts'
@@ -81,7 +82,7 @@ export type LoomPanelProps = PropsRuntime<'main'> & InjectFace<LoomInjected> & P
  * @param props - locale, native catalog, session acquisition, catalog actions, and renderer seats.
  * @returns the whole Loom page.
  */
-export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, openResource, loadSnapshot, createProject, updateProject, deleteProject, createVersion, updateVersion, deleteVersion, createTask, updateTask, deleteTask, generateLock, prepareWorkspace, prepareWorkspaceSilent, inspectWorkspacePlan, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory, listDirectory, requestDraftInitialization, startAttempt, attachSession, registerTemporarySession, listAgentPresets, listExtensions, setExtensionEnabled, transitionTask, createSessionInWorkspace, openPath, openPathApplications, openPathWith, workspaceChanges, workspaceChangeCount, workspaceStatus, workflowRuns, restoreWorkspaceArtifact, readFile, readBytes, commitWorkspace, updateWorkspace, deleteWorkspace, cleanupWorkspace, cleanupWorkspaceSilent, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, forkSession, archivedSessionIds: readArchivedSessionIds, archiveSession, unarchiveSession, jobs, SessionProvider, renderSlot }: LoomPanelProps) {
+export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fileDrag, openResource, loadSnapshot, createProject, updateProject, deleteProject, createVersion, updateVersion, deleteVersion, createTask, updateTask, deleteTask, generateLock, prepareWorkspace, prepareWorkspaceSilent, inspectWorkspacePlan, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory, listDirectory, requestDraftInitialization, startAttempt, attachSession, registerTemporarySession, listAgentPresets, listExtensions, setExtensionEnabled, ouroborosConfig, updateOuroborosConfig, devFlow, transitionTask, stageAction, stageBrief, createSessionInWorkspace, openPath, openPathApplications, openPathWith, workspaceChanges, workspaceChangeCount, workspaceStatus, workflowRuns, restoreWorkspaceArtifact, readFile, readBytes, commitWorkspace, updateWorkspace, deleteWorkspace, cleanupWorkspace, cleanupWorkspaceSilent, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, forkSession, archivedSessionIds: readArchivedSessionIds, archiveSession, unarchiveSession, jobs, SessionProvider, renderSlot }: LoomPanelProps) {
   const sessions = useSessions(state => state)
   // Native Session status is immediate, so the Host-listed running set drives
   // catalog refresh: a start or stop re-reads the catalog without a tick.
@@ -124,11 +125,42 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
   const { sidebarOpen, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed, paletteOpen, setPaletteOpen, search, setSearch, temporaryOpen, setTemporaryOpen } = chrome
   const { held, failure, available, setPendingDraft, retry: retrySession } = useLoomSessionHold(selected, retainSession, requestDraftInitialization)
   const [executionSession, setExecutionSession] = useState<SessionId>()
+  // Increments when the bottom pane asks the workbench to reveal its gate card.
+  const [gateFocus, setGateFocus] = useState(0)
   const [pinnedProjects, setPinnedProjects] = useLoomPinnedProjects()
   const { directoryRequest, finishDirectory, chooseDirectory } = useLoomDirectoryPicker(pickDirectory)
   const agentPresets = useLoomAgentPresets(t, listAgentPresets)
   const { catalog, snapshot, attempt, setAttempt } = useLoomCatalog(loadSnapshot, runningKey)
   const { preview, review, asideOpen, setAsideOpen, previewFullscreen, setPreviewFullscreen, bottomCollapsed, setBottomCollapsed, pane, setPane } = useLoomPreviewSide(preferences.contextOpen, task?.id)
+  const [collapseIntent, setCollapseIntent] = useState<{ readonly pane: LoomCollapsePane; readonly x: number; readonly y: number } | null>(null)
+  const [collapsingPane, setCollapsingPane] = useState<LoomCollapsePane | null>(null)
+  const collapseTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => {
+    if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
+  }, [])
+  const collapseDock = (pane: LoomCollapsePane): void => {
+    if (collapseTimer.current !== undefined) window.clearTimeout(collapseTimer.current)
+    setCollapseIntent(null)
+    setCollapsingPane(pane)
+    collapseTimer.current = window.setTimeout(() => {
+      collapseTimer.current = undefined
+      setCollapsingPane(null)
+      if (pane === 'sidebar') setSidebarCollapsed(true)
+      else if (pane === 'aside') {
+        setAsideOpen(false)
+        setPreferences(current => ({ ...current, contextOpen: false }))
+      } else setBottomCollapsed(true)
+    }, 200)
+  }
+  const reportCollapseIntent = (pane: LoomCollapsePane, active: boolean, point?: { readonly x: number; readonly y: number }): void => {
+    if (!active) {
+      setCollapseIntent(current => current?.pane === pane ? null : current)
+      return
+    }
+    if (point !== undefined) setCollapseIntent({ pane, x: point.x, y: point.y })
+  }
+  const collapsePane = collapseIntent?.pane ?? collapsingPane
+  const collapseLeaving = collapsingPane !== null && collapseIntent === null
   const [kbMode, setKbMode] = useState<'flat' | 'grouped'>(preferences.kanbanMode)
   const { filterProject, filterVersion, filterStatus, filterPriority, filterModule, kbSearch, setFilterProject, setFilterVersion, setFilterStatus, setFilterPriority, setFilterModule, setKbSearch } = useLoomBoardFilters()
   const tree = useLoomTreeExpansion(project, version)
@@ -216,6 +248,8 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
   const previewSessionId: SessionId | undefined = preview?.sessionId === undefined
     ? selected ?? boundRows.find(row => row.task?.id === detailTask?.id)?.sessionId as SessionId | undefined
     : preview.sessionId as SessionId
+  /** The file preview only accepts its two tabs; `changes` has its own branch. */
+  const previewFileMode: 'diff' | 'file' = preview?.mode === 'file' ? 'file' : 'diff'
   const {
     taskSessions, activeSessionRows, sessionStates, archiveBlockedIds,
     liveSnapshot, runtimeSessionId, subagentRows, runRows,
@@ -293,7 +327,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
     onChanged: () => { setAttempt(current => current + 1) },
   })
   const execution: ExecutionActions = {
-    prepareWorkspace, inspectWorkspacePlan, generateLock, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory: chooseDirectory, startAttempt, commitWorkspace, attachSession, transitionTask, createSessionInWorkspace, cleanupWorkspace, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, loadSnapshot,
+    prepareWorkspace, inspectWorkspacePlan, generateLock, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory: chooseDirectory, startAttempt, commitWorkspace, attachSession, transitionTask, stageAction, stageBrief, createSessionInWorkspace, cleanupWorkspace, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, loadSnapshot,
     onSession: (id, draft) => {
       if (draft !== undefined) setPendingDraft({ sessionId: id, prompt: draft })
       setSelected(id); setView('workbench'); navigate('session')
@@ -307,6 +341,9 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
     setProject, setVersion, setTask, setSelected, setExecutionSession,
     setView, setPaletteOpen, navigate, retrySession, openCreate,
   })
+  const selectSessionRef = useRef(selectSession)
+  useEffect(() => { selectSessionRef.current = selectSession }, [selectSession])
+  useEffect(() => onSessionSelection(id => { selectSessionRef.current(id) }), [])
   const temporary: LoomTemporaryActions = {
     pickDirectory: chooseDirectory,
     createSessionInWorkspace,
@@ -354,6 +391,19 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
     setAsideOpen(next.contextOpen)
   }
   function togglePreviewWrap(): void { updatePreferences({ ...preferences, previewWrap: !preferences.previewWrap }) }
+  function openWorkspaceChanges(): void {
+    openFilePreview({ path: '', mode: 'changes' })
+    setAsideOpen(true)
+    // The comparison is useful side by side; widen the preview rail unless the
+    // window cannot afford it. The reader can still drag it narrower to stack.
+    const target = Math.min(720, Math.max(preferences.previewWidth, 680))
+    if (target !== preferences.previewWidth) updatePreferences({ ...preferences, previewWidth: target })
+  }
+  function closePreview(): void {
+    workspacePreview.close()
+    workspaceReviewPreview.close()
+    setPreviewFullscreen(false)
+  }
   const selectedSessionTitle = selected === undefined ? undefined : sessions.byId[selected]?.displayTitle
   const headerTitle = detailTask?.title ?? selectedSessionTitle ?? t('conv.titleFallback')
   const filter: ShellFilter = {
@@ -411,7 +461,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
       {narrow && sidebarOpen && <div aria-hidden className={shell.sidebarBackdrop} onClick={() => setSidebarOpen(false)} />}
       {!sidebarCollapsed && <LoomSidebar
         className={`${shell.sidebar} ${sidebarOpen && narrow ? 'loom-sidebar-open' : ''}`}
-        style={{ width: sidebarWidth }}
+        style={{ width: collapsingPane === 'sidebar' ? 0 : sidebarWidth, ...(collapsingPane === 'sidebar' ? { transition: 'width 180ms ease', overflow: 'hidden' as const } : {}) }}
         t={t}
         snapshot={snapshot}
         project={project}
@@ -452,7 +502,8 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
         onCreateTask={() => openCreate('task')}
         onOpenTemporary={() => setTemporaryOpen(true)}
       />}
-      {!sidebarCollapsed && !narrow && <LoomResizeHandle label={t('layout.resizeSidebar')} orientation="vertical" value={sidebarWidth} min={sidebarMin} max={sidebarMax} invert={false} onChange={setSidebarWidth} className="loom-sidebar-handle" />}
+      {collapsePane === 'sidebar' && <LoomCollapseScrim pane="sidebar" leaving={collapseLeaving} style={{ top: 0, bottom: 0, left: 0, right: 'auto', width: collapsingPane === 'sidebar' ? 0 : sidebarWidth, ...(collapsingPane === 'sidebar' ? { transition: 'width 180ms ease' } : {}) }} />}
+      {!sidebarCollapsed && !narrow && <LoomResizeHandle label={t('layout.resizeSidebar')} orientation="vertical" value={sidebarWidth} min={sidebarMin} max={sidebarMax} invert={false} onChange={setSidebarWidth} className="loom-sidebar-handle" collapseAt={sidebarMin} onCollapseIntent={(active, point) => reportCollapseIntent('sidebar', active, point)} onCollapse={() => collapseDock('sidebar')} />}
       <LoomRouteContent
         t={t}
         agentPresets={agentPresets}
@@ -479,6 +530,12 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
         extensionCatalog={snapshot?.extensions}
         listExtensions={listExtensions}
         setExtensionEnabled={setExtensionEnabled}
+        ouroborosConfig={ouroborosConfig}
+        updateOuroborosConfig={updateOuroborosConfig}
+        devFlow={devFlow}
+        onCatalogChanged={() => setAttempt(current => current + 1)}
+        onOpenWorkspaceDiff={openWorkspaceChanges}
+        gateFocusToken={gateFocus}
         detailModules={detailModules}
         headerTitle={headerTitle}
         detailPriority={detailPriority}
@@ -534,29 +591,54 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
         createTaskForVersion={createTaskForVersion}
         togglePreviewWrap={togglePreviewWrap}
       />
-      {asideOpen && !previewFullscreen && <LoomResizeHandle label={t('layout.resizeAside')} orientation="vertical" value={asideWidth} min={asideMin} max={asideMax} invert onChange={setAsideWidth} className={view === 'kanban' ? 'loom-aside-handle loom-aside-handle-kanban' : 'loom-aside-handle'} />}
-      {asideOpen && route !== 'home' && route !== 'project' && route !== 'board' && route !== 'settings' && <aside className={`${shell.aside} ${preview === undefined && review === undefined ? 'loom-aside' : 'loom-aside loom-aside-preview'}${view === 'kanban' ? ' loom-aside-kanban' : ''}`} data-loom-preview-fullscreen={previewFullscreen ? 'true' : undefined} style={previewAsideStyle(previewFullscreen && (preview !== undefined || review !== undefined), asideWidth)}>
-        {review !== undefined
-          ? <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', borderBottom: `0.5px solid ${COLORS.border}`, flex: 'none' }}>
-                <strong style={{ fontSize: 'var(--text-compact-size)' }}>{t('diff.preview')}</strong>
-                <span style={{ ...metaLine, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('review.title', { turn: String(review.turn) })}</span>
-                <Button size="sm" variant="ghost" icon={<IconCloseOutlineRegular />} aria-label={t('form.close')} title={t('form.close')} onClick={() => { workspacePreview.close(); workspaceReviewPreview.close(); setPreviewFullscreen(false) }} style={{ marginLeft: 'auto', width: 26, height: 26, padding: 0, justifyContent: 'center' }} />
-              </div>
-              <LoomReviewPreview t={t} sessionId={review.sessionId} seq={review.seq} initialIndex={review.index} wrap={preferences.previewWrap} onToggleWrap={togglePreviewWrap} onOpenFile={(path) => { openNativeFile(path, review.sessionId as SessionId) }} fullscreen={previewFullscreen} onToggleFullscreen={() => setPreviewFullscreen(current => !current)} />
-            </div>
-          : preview !== undefined
-            ? <LoomFilePreview t={t} workspaceId={detailWorkspace?.id} workspaceRoot={(previewSessionId === undefined ? undefined : sessions.byId[previewSessionId]?.cwd) ?? detailWorkspace?.rootPath ?? detailWorkspace?.path} {...(detailAttemptId === undefined ? {} : { attemptId: detailAttemptId })} sessionId={previewSessionId} filePath={preview.path} initialMode={preview.mode ?? 'diff'} loadChanges={workspaceChanges} readFile={readFile} readBytes={readBytes} openPath={openPath} applications={openPathApplications} openWith={openPathWith} onClose={() => { workspacePreview.close(); setPreviewFullscreen(false) }} fullscreen={previewFullscreen} onToggleFullscreen={() => setPreviewFullscreen(current => !current)} wrap={preferences.previewWrap} onToggleWrap={togglePreviewWrap} />
-            : <LoomContextPanel t={t} snapshot={snapshot ?? { projects: [], versions: [], locks: [], tasks: [], workspaces: [], temporarySessions: [], audit: [], executions: [] }} project={displayProject} version={displayVersion} task={detailTask} versionContext={versionContext} presetName={displayPresetName} usage={tokenUsage} generateLock={generateLock} onLockChanged={() => setAttempt(current => current + 1)} onEditProject={() => openEdit('project')} onNewVersion={() => { if (displayProject !== undefined) setProject(displayProject.id); openCreate('version') }} onEditVersion={() => openEdit('version')} onEditTask={() => openEdit('task')} onDeleteProject={displayProject === undefined ? undefined : () => treeDeleteActions.removeProject(displayProject)} onDeleteVersion={displayVersion === undefined ? undefined : () => treeDeleteActions.removeVersion(displayVersion)} onDeleteTask={detailTask === undefined ? undefined : () => treeDeleteActions.removeTask(detailTask)} openPath={openPath} openPathApplications={openPathApplications} openPathWith={openPathWith} loadBranches={repositoryBranches} liveTaskIds={liveTaskIds} runningSessionIds={runningSessionIds} />}
+      {asideOpen && !previewFullscreen && <LoomResizeHandle label={t('layout.resizeAside')} orientation="vertical" value={asideWidth} min={asideMin} max={asideMax} invert onChange={setAsideWidth} className={view === 'kanban' ? 'loom-aside-handle loom-aside-handle-kanban' : 'loom-aside-handle'} collapseAt={asideMin} onCollapseIntent={(active, point) => reportCollapseIntent('aside', active, point)} onCollapse={() => collapseDock('aside')} />}
+      {asideOpen && route !== 'home' && route !== 'project' && route !== 'board' && route !== 'settings' && <aside className={`${shell.aside} ${preview === undefined && review === undefined ? 'loom-aside' : 'loom-aside loom-aside-preview'}${view === 'kanban' ? ' loom-aside-kanban' : ''}`} data-loom-preview-fullscreen={previewFullscreen ? 'true' : undefined} style={{ ...previewAsideStyle(previewFullscreen && (preview !== undefined || review !== undefined), asideWidth), ...(collapsingPane === 'aside' ? { width: 0, minWidth: 0, overflow: 'hidden' as const, transition: 'width 180ms ease' } : {}) }}>
+        <LoomAsideBody
+          t={t}
+          review={review}
+          preview={preview}
+          previewFileMode={previewFileMode}
+          workspaceId={detailWorkspace?.id}
+          workspaceRoot={(previewSessionId === undefined ? undefined : sessions.byId[previewSessionId]?.cwd) ?? detailWorkspace?.rootPath ?? detailWorkspace?.path}
+          attemptId={detailAttemptId}
+          sessionId={previewSessionId}
+          loadChanges={workspaceChanges}
+          readFile={readFile}
+          readBytes={readBytes}
+          fileDrag={fileDrag}
+          openPath={openPath}
+          applications={openPathApplications}
+          openWith={openPathWith}
+          onOpenReviewFile={(path) => { if (review !== undefined) openNativeFile(path, review.sessionId as SessionId) }}
+          onClose={closePreview}
+          fullscreen={previewFullscreen}
+          onToggleFullscreen={() => setPreviewFullscreen(current => !current)}
+          wrap={preferences.previewWrap}
+          onToggleWrap={togglePreviewWrap}
+          context={<LoomContextPanel t={t} snapshot={snapshot ?? { projects: [], versions: [], locks: [], tasks: [], workspaces: [], temporarySessions: [], audit: [], executions: [] }} project={displayProject} version={displayVersion} task={detailTask} versionContext={versionContext} presetName={displayPresetName} usage={tokenUsage} generateLock={generateLock} onLockChanged={() => setAttempt(current => current + 1)} onEditProject={() => openEdit('project')} onNewVersion={() => { if (displayProject !== undefined) setProject(displayProject.id); openCreate('version') }} onEditVersion={() => openEdit('version')} onEditTask={() => openEdit('task')} onDeleteProject={displayProject === undefined ? undefined : () => treeDeleteActions.removeProject(displayProject)} onDeleteVersion={displayVersion === undefined ? undefined : () => treeDeleteActions.removeVersion(displayVersion)} onDeleteTask={detailTask === undefined ? undefined : () => treeDeleteActions.removeTask(detailTask)} openPath={openPath} openPathApplications={openPathApplications} openPathWith={openPathWith} loadBranches={repositoryBranches} liveTaskIds={liveTaskIds} runningSessionIds={runningSessionIds} />}
+        />
       </aside>}
+      {collapsePane === 'aside' && <LoomCollapseScrim pane="aside" leaving={collapseLeaving} style={{ top: 0, bottom: 0, right: 0, left: 'auto', width: collapsingPane === 'aside' ? 0 : asideWidth, ...(collapsingPane === 'aside' ? { transition: 'width 180ms ease' } : {}) }} />}
     </div>
-    {!bottomCollapsed && <LoomResizeHandle label={t('layout.resizeBottom')} orientation="horizontal" value={bottomHeight} min={80} max={bottomMax} invert onChange={(height) => setPreferences(current => ({ ...current, bottomHeight: height }))} />}
+    {!bottomCollapsed && <LoomResizeHandle label={t('layout.resizeBottom')} orientation="horizontal" value={bottomHeight} min={80} max={bottomMax} invert onChange={(height) => setPreferences(current => ({ ...current, bottomHeight: height }))} collapseAt={80} onCollapseIntent={(active, point) => reportCollapseIntent('bottom', active, point)} onCollapse={() => collapseDock('bottom')} />}
     <LoomBottomPanel
       t={t}
       height={bottomHeight}
+      collapsing={collapsingPane === 'bottom'}
+      overlay={collapsePane === 'bottom' ? <LoomCollapseScrim pane="bottom" leaving={collapseLeaving} /> : undefined}
       collapsed={bottomCollapsed}
       pane={pane}
       audit={auditRows}
+      stageContent={<StageFlowPane
+        t={t}
+        task={detailTask}
+        onOpenGate={detailTask === undefined ? undefined : () => {
+          setSelected(undefined)
+          setView('workbench')
+          navigate('task')
+          setGateFocus(value => value + 1)
+        }}
+      />}
       sessionsContent={<LoomSessionGraph t={t} taskTitle={detailTask?.title} workspaceLabel={workspaceDisplay} rows={activeSessionRows} execution={runtimeExecution} usageBySession={usageBySession} currentSessionId={runtimeSessionId} sessionStates={sessionStates} busySessionId={sessionArchive.busySessionId ?? sessionExecution.busySessionId} showArchived={sessionArchive.showArchived} archivedSessionIds={archivedSessionIds} onToggleArchived={sessionArchive.toggleArchived} onArchiveSession={sessionArchive.archive} onUnarchiveSession={sessionArchive.restore} onReleaseSession={id => { void sessionExecution.releaseSession(id) }} onQueueSession={id => { void sessionExecution.queueSession(id) }} onLeaveQueue={id => { void sessionExecution.leaveQueue(id) }} onOpenSession={id => { selectSession(id) }} />}
       runContent={<LoomRunGraph t={t} taskTitle={detailTask?.title} rows={runRowsWithWorkflows} jobs={jobs} currentSessionId={runtimeSessionId} onOpenSession={id => { selectSession(id) }} />}
       runtimeContent={<LoomSessionActivity t={t} sessionId={runtimeSessionId} subagents={subagentRows} jobs={jobs} workspaceAccess={workspaceAccess} openSession={id => { selectSession(id) }} forkSession={() => { void fork.forkSessionAction() }} forking={fork.forking} forkError={fork.forkError} canFork={runtimeSessionId !== undefined && detailTask !== undefined && detailWorkspace !== undefined} onClaim={() => { void ownership.claimWorkspace() }} claiming={ownership.claiming} claimError={ownership.claimError} />}
@@ -582,6 +664,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
       actions={temporary}
       onClose={() => setTemporaryOpen(false)}
     />
+    {collapseIntent !== null && <LoomCollapseHint pane={collapseIntent.pane} x={collapseIntent.x} y={collapseIntent.y} t={t} />}
     <LoomArchiveDialog
       t={t}
       subject={sessionArchive.confirm?.title}
@@ -590,6 +673,6 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
       onCancel={sessionArchive.cancelConfirm}
       onConfirm={sessionArchive.confirmArchive}
     />
-    <LoomFormDialogs createTaskWorkspace={workspaceActions.createTaskWorkspace} registerTaskDirectory={workspaceActions.registerTaskDirectory} t={t} create={create} edit={edit} versionStep={versionStep} currentProject={currentProject} currentVersion={currentVersion} currentVersionProject={currentVersionProject} displayProject={displayProject} displayVersion={displayVersion} displayVersionProject={displayVersionProject} detailTask={detailTask} snapshot={snapshot} agentPresets={agentPresets} createProject={createProject} createVersion={workspaceActions.createVersionWithAdoption} createTask={createTask} updateProject={updateProject} updateVersion={updateVersion} updateTask={updateTask} repositoryBranches={repositoryBranches} inspectWorkspacePlan={inspectWorkspacePlan} generateLock={generateLock} chooseDirectory={chooseDirectory} addVersionWorkspace={workspaceActions.addVersionWorkspace} reuseVersionWorkspace={workspaceActions.reuseVersionWorkspace} createVersionReusingWorkspace={workspaceActions.createVersionReusingWorkspace} renameVersionWorkspace={workspaceActions.renameVersionWorkspace} removeVersionWorkspace={workspaceActions.removeVersionWorkspace} directoryRequest={directoryRequest} finishDirectory={finishDirectory} listDirectory={listDirectory} treeDelete={treeDeleteActions.treeDelete} treeDeleting={treeDeleteActions.treeDeleting} treeDeleteFailure={treeDeleteActions.treeDeleteFailure} confirmTreeDelete={treeDeleteActions.confirmDelete} setCreate={setCreate} setEdit={setEdit} setModalBusy={setModalBusy} setVersionStep={setVersionStep} setProject={setProject} setVersion={setVersion} setTask={setTask} setSelected={setSelected} setAttempt={setAttempt} setView={setView} setTreeDelete={treeDeleteActions.clearDelete} setTreeDeleteFailure={treeDeleteActions.clearDeleteFailure} navigate={navigate} />
+    <LoomFormDialogs createTaskWorkspace={workspaceActions.createTaskWorkspace} registerTaskDirectory={workspaceActions.registerTaskDirectory} t={t} create={create} edit={edit} versionStep={versionStep} currentProject={currentProject} currentVersion={currentVersion} currentVersionProject={currentVersionProject} displayProject={displayProject} displayVersion={displayVersion} displayVersionProject={displayVersionProject} detailTask={detailTask} snapshot={snapshot} agentPresets={agentPresets} devFlowStagesByPreset={preferences.devFlowStagesByPreset} devFlowVariant={preferences.devFlowVariant} createProject={createProject} createVersion={workspaceActions.createVersionWithAdoption} createTask={createTask} updateProject={updateProject} updateVersion={updateVersion} updateTask={updateTask} repositoryBranches={repositoryBranches} inspectWorkspacePlan={inspectWorkspacePlan} generateLock={generateLock} chooseDirectory={chooseDirectory} addVersionWorkspace={workspaceActions.addVersionWorkspace} reuseVersionWorkspace={workspaceActions.reuseVersionWorkspace} createVersionReusingWorkspace={workspaceActions.createVersionReusingWorkspace} renameVersionWorkspace={workspaceActions.renameVersionWorkspace} removeVersionWorkspace={workspaceActions.removeVersionWorkspace} directoryRequest={directoryRequest} finishDirectory={finishDirectory} listDirectory={listDirectory} treeDelete={treeDeleteActions.treeDelete} treeDeleting={treeDeleteActions.treeDeleting} treeDeleteFailure={treeDeleteActions.treeDeleteFailure} confirmTreeDelete={treeDeleteActions.confirmDelete} setCreate={setCreate} setEdit={setEdit} setModalBusy={setModalBusy} setVersionStep={setVersionStep} setProject={setProject} setVersion={setVersion} setTask={setTask} setSelected={setSelected} setAttempt={setAttempt} setView={setView} setTreeDelete={treeDeleteActions.clearDelete} setTreeDeleteFailure={treeDeleteActions.clearDeleteFailure} navigate={navigate} />
   </div>
 }

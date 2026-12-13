@@ -10,6 +10,14 @@ export type LoomToolDecision =
   | { readonly kind: 'cancel' }
   | undefined
 
+/** Model-facing user text the Host can enqueue into a bound Session. */
+export interface LoomUserMessage {
+  readonly id: Branded<'MessageId'>
+  readonly role: 'user'
+  readonly source: { readonly kind: 'user' }
+  readonly content: readonly { readonly type: 'text'; readonly text: string }[]
+}
+
 /** Agent runtime subset observed by the execution gate. */
 export interface LoomAgent {
   readonly status: 'idle' | 'running'
@@ -19,6 +27,8 @@ export interface LoomAgent {
   }
   /** Agent-scoped context, used for model-visible workspace and skill locations. */
   readonly ctx: Context
+  /** Queue one user message when the native Agent exposes its inbox. */
+  followup?(input: LoomUserMessage): void
   cancel(cause: { readonly kind: 'user' }, options?: { readonly keepInbox?: boolean | undefined }): void
 }
 

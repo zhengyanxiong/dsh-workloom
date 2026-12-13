@@ -7,8 +7,15 @@ import type { ProjectRecord } from 'dsh-workloom/types'
 import { DEFAULT_PREFERENCES } from '../../../src/client/features/settings/LoomSettings.tsx'
 import { LoomSettingsPage } from '../../../src/client/features/settings/LoomSettingsPage.tsx'
 import { en, type LoomKey } from '../../../src/client/shared/locales.ts'
+import type { LoomDevFlowPort } from '../../../src/ports/loom-host.ts'
 
 const t = (key: LoomKey) => en[key]
+const devFlow: LoomDevFlowPort = {
+  variants: async () => ({ ok: true, value: { variants: [], writable: true } }),
+  savePersona: async () => ({ ok: false, error: { code: 'unused', message: 'unused' } }),
+  rollbackPersona: async () => ({ ok: false, error: { code: 'unused', message: 'unused' } }),
+}
+
 const pinned: ProjectRecord = { id: brandString<ProjectRecord['id']>('p1'), config: { name: 'Shop', sources: [], modules: [] } }
 
 function render(preferences = DEFAULT_PREFERENCES): string {
@@ -19,6 +26,7 @@ function render(preferences = DEFAULT_PREFERENCES): string {
     onChange: () => undefined,
     onUnpin: () => undefined,
     onBack: () => undefined,
+    devFlow,
   }))
 }
 
@@ -47,7 +55,7 @@ it('renders pinned projects with an unpin action and the empty state otherwise',
   expect(render()).toContain('Shop')
   expect(render()).toContain(en['settings.unpin'])
   const empty = renderToStaticMarkup(createElement(LoomSettingsPage, {
-    t, preferences: DEFAULT_PREFERENCES, pinned: [], onChange: () => undefined, onUnpin: () => undefined, onBack: () => undefined,
+    t, preferences: DEFAULT_PREFERENCES, pinned: [], onChange: () => undefined, onUnpin: () => undefined, onBack: () => undefined, devFlow,
   }))
   expect(empty).toContain(en['settings.noPins'])
 })

@@ -1,7 +1,7 @@
 /** Ant-style operation notices, mounted outside the Workloom panel so they survive view changes. */
 import { useSyncExternalStore, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { IconCheckCircleFillRegular, IconCloseCircleFillRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCheckCircleFillRegular, IconCloseCircleFillRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { getLoomNotices, subscribeLoomNotices } from '../shared/feedback.ts'
 import { LOOM_PORTAL_CLASS } from '../theme/LoomTheme.tsx'
 

@@ -15,6 +15,13 @@ it('defines an independent token palette for every appearance preview', () => {
   }
 })
 
+it('gives native form controls the appearance palette instead of the host page scheme', () => {
+  // The DSH page can be dark while the Loom appearance is light; without this
+  // the native checkbox renders as a black square on a light card.
+  expect(bridgeCss).toMatch(/\.loomRoot\s*\{[^}]*color-scheme:\s*light;/u)
+  expect(bridgeCss).toMatch(/\.loomRoot\[data-theme='dark'\],[^}]*body\[data-theme='dark'\] \.loomRoot\s*\{[^}]*color-scheme:\s*dark;/u)
+})
+
 it('keeps the native primary action on the solid accent', () => {
   expect(bridgeCss).toMatch(/--dsw-alias-button-info-fill:\s*var\(--color-accent-solid\);/u)
   expect(bridgeCss).toMatch(/--dsw-alias-button-info-hover:\s*color-mix\(in srgb, var\(--color-accent-solid\) 88%, var\(--color-bg\)\);/u)

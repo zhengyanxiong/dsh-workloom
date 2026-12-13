@@ -49,7 +49,9 @@ export function useLoomWorkbenchLayout(input: LoomWorkbenchLayoutInput): LoomWor
     setPreferences(current => ({ ...current, sidebarWidth: width }))
   }
   const asideMin = previewOpen ? 300 : 320
-  const asideCssMax = loomWidth <= 940 ? (previewOpen ? 380 : 300) : 460
+  // A preview may use a wider rail than the context panel: the workspace Diff
+  // switches to its side-by-side layout above 640px.
+  const asideCssMax = loomWidth <= 940 ? (previewOpen ? 380 : 300) : (previewOpen ? 720 : 460)
   const asideMax = Math.min(asideCssMax, Math.max(asideMin, loomWidth - (narrow ? 180 : 460)))
   const asideWidth = Math.min(Math.max(previewOpen ? preferences.previewWidth : preferences.asideWidth, asideMin), asideMax)
   const setAsideWidth = (width: number): void => {

@@ -4,7 +4,7 @@
  * Variants and sizes are token-driven; feature code should not recreate button
  * padding, focus rings or hover states.
  */
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode, JSX } from 'react'
 import classes from './Button.module.css'
 
 /** Supported visual variants. */

@@ -1,5 +1,5 @@
 /** Settings route: appearance themes and the browser-local workbench defaults. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { IconCheckOutlineRegular, IconChevronLeftOutlineRegular, Switch } from '../../ui/primitives.ts'
 import type { ProjectRecord } from 'dsh-workloom/types'
 import { FONT_SIZES, SESSION_LIMITS, SelectField, SettingRow, WIP_LIMITS, type LoomPreferences } from './LoomSettings.tsx'
@@ -8,14 +8,21 @@ import { resolveLoomTheme, type LoomThemeAttribute, type LoomThemePreference } f
 import { LoomButton } from '../../ui/Button.tsx'
 import { LoomUpdateSection } from './LoomUpdateSection.tsx'
 import { LoomExtensionsSection } from './LoomExtensionsSection.tsx'
+import { LoomDevFlowSection } from './LoomDevFlowSection.tsx'
+import { LoomDevProfilesSection } from './LoomDevProfilesSection.tsx'
+import { LoomOuroborosSection } from './LoomOuroborosSection.tsx'
+import type { LoomDevFlowPort } from '../../../ports/loom-host.ts'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { LoomExtensionInfo, LoomExtensionTaskConfig, SetExtensionEnabledRequest } from 'dsh-workloom/types'
+import type {
+  LoomExtensionInfo, LoomExtensionTaskConfig, OuroborosConfigView,
+  SetExtensionEnabledRequest, UpdateOuroborosConfigRequest,
+} from 'dsh-workloom/types'
 import { LoomSegmented } from '../../ui/Segmented.tsx'
 import classes from './LoomSettingsPage.module.css'
 
 type Translate = (key: LoomKey) => string
 
-type SectionId = 'appearance' | 'interface' | 'workspace' | 'extensions' | 'startup' | 'pinned' | 'about'
+type SectionId = 'appearance' | 'interface' | 'workspace' | 'devflow' | 'devprofiles' | 'extensions' | 'ouroboros' | 'startup' | 'pinned' | 'about'
 
 const THEME_CARDS: readonly { readonly value: Exclude<LoomThemePreference, 'auto'>; readonly label: LoomKey; readonly hint: LoomKey }[] = [
   { value: 'paper', label: 'theme.paper', hint: 'theme.paperHint' },
@@ -36,6 +43,13 @@ export interface LoomSettingsPageProps {
   readonly extensionCatalog: Readonly<Record<string, LoomExtensionTaskConfig>> | undefined
   readonly listExtensions: () => Promise<RemoteResult<readonly LoomExtensionInfo[]>>
   readonly setExtensionEnabled: (request: SetExtensionEnabledRequest) => Promise<RemoteResult<void>>
+  readonly ouroborosConfig: () => Promise<RemoteResult<OuroborosConfigView>>
+  readonly updateOuroborosConfig: (request: UpdateOuroborosConfigRequest) => Promise<RemoteResult<OuroborosConfigView>>
+  readonly devFlow: LoomDevFlowPort
+  /** Projects a development-profile binding may target. */
+  readonly projects: readonly ProjectRecord[]
+  /** Re-read the catalog after an extension toggle. */
+  readonly onCatalogChanged?: (() => void) | undefined
 }
 
 /** Map one theme card to the token sheet it previews. */
@@ -64,7 +78,7 @@ function ThemePreview({ theme }: { readonly theme: Exclude<LoomThemePreference, 
  * @param props - current preferences and change callbacks.
  * @returns the settings page.
  */
-export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, onBack, extensionCatalog, listExtensions, setExtensionEnabled }: LoomSettingsPageProps): JSX.Element {
+export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, onBack, extensionCatalog, listExtensions, setExtensionEnabled, ouroborosConfig, updateOuroborosConfig, devFlow, projects, onCatalogChanged }: LoomSettingsPageProps): JSX.Element {
   const [active, setActive] = useState<SectionId>('appearance')
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
@@ -108,7 +122,10 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
     { id: 'appearance', label: 'settings.appearance' },
     { id: 'interface', label: 'settings.interfaceSection' },
     { id: 'workspace', label: 'settings.workspace' },
+    { id: 'devprofiles', label: 'settings.devProfiles' },
+    { id: 'devflow', label: 'settings.devFlow' },
     { id: 'extensions', label: 'settings.extensions' },
+    { id: 'ouroboros', label: 'settings.ouroboros' },
     { id: 'startup', label: 'settings.startup' },
     { id: 'pinned', label: 'settings.pinned' },
     { id: 'about', label: 'settings.about' },
@@ -237,6 +254,27 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
             <SettingRow label={t('settings.contextOpen')} control={<Switch checked={preferences.contextOpen} onChange={next => onChange({ ...preferences, contextOpen: next })} label={t('settings.contextOpen')} />} />
           </div>
         </section>
+        <section id="loom-settings-devprofiles" className={classes.section} aria-label={t('settings.devProfiles')}>
+          <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.devProfiles')}</h2><span className={classes.sectionHint}>{t('settings.devProfilesHint')}</span></div>
+          <LoomDevProfilesSection
+            t={t}
+            devFlow={devFlow}
+            projects={projects}
+            extensionCatalog={extensionCatalog}
+            listExtensions={listExtensions}
+          />
+        </section>
+        <section id="loom-settings-devflow" className={classes.section} aria-label={t('settings.devFlow')}>
+          <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.devFlow')}</h2><span className={classes.sectionHint}>{t('settings.devFlowHint')}</span></div>
+          <LoomDevFlowSection
+            t={t}
+            preferences={preferences}
+            onChange={onChange}
+            devFlow={devFlow}
+            extensionCatalog={extensionCatalog}
+            listExtensions={listExtensions}
+          />
+        </section>
         <section id="loom-settings-extensions" className={classes.section} aria-label={t('settings.extensions')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.extensions')}</h2><span className={classes.sectionHint}>{t('settings.extensionsHint')}</span></div>
           <LoomExtensionsSection
@@ -244,7 +282,12 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
             catalog={extensionCatalog}
             listExtensions={listExtensions}
             setExtensionEnabled={setExtensionEnabled}
+            onChanged={onCatalogChanged}
           />
+        </section>
+        <section id="loom-settings-ouroboros" className={classes.section} aria-label={t('settings.ouroboros')}>
+          <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.ouroboros')}</h2><span className={classes.sectionHint}>{t('settings.ouroborosHint')}</span></div>
+          <LoomOuroborosSection t={t} load={ouroborosConfig} save={updateOuroborosConfig} />
         </section>
         <section id="loom-settings-startup" className={classes.section} aria-label={t('settings.startup')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.startup')}</h2><span className={classes.sectionHint}>{t('settings.startupHint')}</span></div>

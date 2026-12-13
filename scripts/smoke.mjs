@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { createWriteStream } from 'node:fs'
+import { createWriteStream, existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,7 +16,11 @@ import { promisify } from 'node:util'
 
 const exec = promisify(execFile)
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const harness = process.env.DSH_HARNESS ?? resolve(root, '..', 'deepseek-harness')
+const harnessCandidates = [
+  resolve(root, '..', 'deepseek-harness'),
+  resolve(root, '../..', 'dsh-harness/deepseek-harness'),
+]
+const harness = resolve(process.env.DSH_HARNESS ?? harnessCandidates.find(candidate => existsSync(candidate)) ?? harnessCandidates[0])
 const scratch = resolve(process.env.SMOKE_HOME ?? join(root, '.smoke-dsh'))
 await mkdir(scratch, { recursive: true })
 const smokeHome = await mkdtemp(join(scratch, 'loom-run-'))

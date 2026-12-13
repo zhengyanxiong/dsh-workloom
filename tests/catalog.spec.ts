@@ -7,6 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import { createCatalog, migrateCatalog, type ProjectRecord } from '../src/host/catalog.ts'
 import { VERSION_DESCRIPTION_MAX_CHARS } from '../src/shared/version-context.ts'
+import type { ResolvedDevPolicy } from '../src/api/dev-profile.ts'
 const exec = promisify(execFile)
 const dirs: string[] = []
 afterEach(async () => { for (const dir of dirs.splice(0)) { if (!resolve(dir).startsWith(join(tmpdir(), 'loom-catalog-'))) throw Error('unsafe cleanup'); await rm(dir, { recursive: true, force: true }) } })
@@ -31,6 +32,25 @@ it('persists optional task metadata and rejects modules outside the project', as
   const task = await catalog.createTask(version.id, 'Checkout', { description: 'Review totals', moduleIds: [moduleId], priority: 'high' })
   expect(task).toMatchObject({ description: 'Review totals', moduleIds: [moduleId], priority: 'high' })
   await expect(catalog.createTask(version.id, 'Bad', { moduleIds: [brandString<Branded<'loom.module'>>('missing')] })).rejects.toThrow('invalid_task')
+})
+
+it('freezes the resolved dev policy on a new task and reopens it', async () => {
+  const { file, catalog } = await fixture()
+  const project = await catalog.createProject(config())
+  const version = await catalog.createVersion(project.id, 'Release', [{ sourceId: project.config.sources[0]!.id, ref: 'main' }])
+  const devPolicy: ResolvedDevPolicy = {
+    projectId: String(project.id),
+    stages: {},
+    sources: [{ profileId: 'builtin-default', revision: 'abc' }],
+    conflicts: [],
+    status: 'resolved',
+    revision: 'policy-r1',
+    resolvedAt: '2026-12-12T00:00:00.000Z',
+  }
+  const task = await catalog.createTask(version.id, 'Checkout', { devPolicy })
+  expect(task.devPolicy).toEqual(devPolicy)
+  const reopened = await createCatalog(file, async () => 'b'.repeat(40))
+  expect(reopened.snapshot().tasks[0]?.devPolicy?.revision).toBe('policy-r1')
 })
 
 it('edits projects, versions and tasks while preserving referenced ids', async () => {

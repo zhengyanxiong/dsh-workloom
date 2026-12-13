@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import type { ComponentType } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it } from 'vitest'
-import type { RenderFactorySlot } from '@deepseek-ai/dsh-client-ui-slots'
+import type { RenderFactorySlot } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ViewTab } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { ConversationEmbed, filterConversationViews } from '../../../src/client/features/session/ConversationEmbed.tsx'
 
