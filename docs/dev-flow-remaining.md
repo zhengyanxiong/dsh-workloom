@@ -133,10 +133,11 @@ compatibility and no longer influences a run.
 
 Remaining for a full loop:
 
-- Environment creation is available as an on-demand form in
-  `Settings → Ouroboros` and as `ouroboros.create-environment`, so a project can
-  become runnable inside Loom. Still missing: editing or deleting an environment,
-  and choosing a non-`local` stage from the form.
+- Environment creation is an Agent capability (`ouroboros.create-environment`);
+  Loom's Settings panel is connection-only. A user who needs an environment
+  without an Agent run must create it in Ouroboros. Still missing: editing or
+  deleting an environment, and a user-facing create action somewhere other than
+  a task.
 - `update-case` for draft edits (`PUT /cases/{id}` with `expected_version`).
 - Moving an already-created case between projects; the Master decides a case's
   project from its YAML, so the current remedy is creating it again.

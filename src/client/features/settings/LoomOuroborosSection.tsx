@@ -7,9 +7,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type {
-  CreateOuroborosEnvironmentRequest, OuroborosConfigView, OuroborosEnvironment, UpdateOuroborosConfigRequest,
-} from 'dsh-workloom/types'
+import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from 'dsh-workloom/types'
 import { Button } from '../../ui/primitives.ts'
 import type { LoomKey } from '../../shared/locales.ts'
 import classes from './LoomOuroborosSection.module.css'
@@ -21,8 +19,6 @@ export interface LoomOuroborosSectionProps {
   readonly t: Translate
   readonly load: () => Promise<RemoteResult<OuroborosConfigView>>
   readonly save: (request: UpdateOuroborosConfigRequest) => Promise<RemoteResult<OuroborosConfigView>>
-  /** Create an environment on demand; runs resolve the environment per project. */
-  readonly createEnvironment?: ((request: CreateOuroborosEnvironmentRequest) => Promise<RemoteResult<OuroborosEnvironment>>) | undefined
 }
 
 interface Draft {
@@ -45,77 +41,12 @@ function draftOf(view: OuroborosConfigView): Draft {
 }
 
 /**
- * Create one environment without listing every project.
- *
- * A project needs an environment before its cases can run. Runs resolve it from
- * the case project, so the panel only needs this on-demand form.
- *
- * @param props - translator and the create call.
- * @returns the collapsed button or the open form.
- */
-function NewEnvironmentForm({ t, create }: {
-  readonly t: Translate
-  readonly create: (request: CreateOuroborosEnvironmentRequest) => Promise<RemoteResult<OuroborosEnvironment>>
-}): ReactNode {
-  const [open, setOpen] = useState(false)
-  const [projectId, setProjectId] = useState('')
-  const [envId, setEnvId] = useState('')
-  const [name, setName] = useState('')
-  const [baseUrl, setBaseUrl] = useState('')
-  const [message, setMessage] = useState<{ readonly tone: 'error' | 'success'; readonly text: string }>()
-  const [busy, setBusy] = useState(false)
-  const submit = async (): Promise<void> => {
-    if (projectId.trim() === '' || envId.trim() === '' || name.trim() === '' || baseUrl.trim() === '') {
-      setMessage({ tone: 'error', text: t('settings.ouroborosEnvFieldsRequired') })
-      return
-    }
-    setBusy(true); setMessage(undefined)
-    try {
-      const result = await create({
-        projectId: projectId.trim(), envId: envId.trim(), name: name.trim(), baseUrl: baseUrl.trim(), stage: 'local',
-      })
-      if (!result.ok) { setMessage({ tone: 'error', text: result.error.message }); return }
-      setMessage({ tone: 'success', text: t('settings.ouroborosEnvCreated').replace('{envId}', result.value.envId) })
-      setProjectId(''); setEnvId(''); setName(''); setBaseUrl('')
-    } catch (caught) {
-      setMessage({ tone: 'error', text: caught instanceof Error ? caught.message : String(caught) })
-    } finally { setBusy(false) }
-  }
-  if (!open) return <Button size="sm" variant="ghost" onClick={() => { setOpen(true); setMessage(undefined) }}>
-    {t('settings.ouroborosCreateEnvironment')}
-  </Button>
-  return <div className={classes.envForm}>
-    <label className={classes.envField}>
-      <span className={classes.label}>{t('settings.ouroborosEnvProject')}</span>
-      <input className={classes.input} value={projectId} placeholder="auth_service" onChange={event => { setProjectId(event.target.value) }} />
-    </label>
-    <label className={classes.envField}>
-      <span className={classes.label}>{t('settings.ouroborosEnvId')}</span>
-      <input className={classes.input} value={envId} placeholder="auth_service_local" onChange={event => { setEnvId(event.target.value) }} />
-    </label>
-    <label className={classes.envField}>
-      <span className={classes.label}>{t('settings.ouroborosEnvName')}</span>
-      <input className={classes.input} value={name} onChange={event => { setName(event.target.value) }} />
-    </label>
-    <label className={classes.envField}>
-      <span className={classes.label}>{t('settings.ouroborosEnvBaseUrl')}</span>
-      <input className={classes.input} value={baseUrl} placeholder="http://127.0.0.1:18090" onChange={event => { setBaseUrl(event.target.value) }} />
-    </label>
-    {message !== undefined && <span className={classes.message} data-tone={message.tone}>{message.text}</span>}
-    <span className={classes.envActions}>
-      <Button size="sm" variant="primary" disabled={busy} onClick={() => { void submit() }}>{busy ? t('settings.ouroborosSaving') : t('settings.ouroborosCreateEnvironmentSave')}</Button>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOpen(false) }}>{t('settings.ouroborosEnvCancel')}</Button>
-    </span>
-  </div>
-}
-
-/**
  * Render the Ouroboros connection form.
  *
  * @param props - translator plus the Remote read/write functions.
  * @returns the settings panel.
  */
-export function LoomOuroborosSection({ t, load, save, createEnvironment }: LoomOuroborosSectionProps): ReactNode {
+export function LoomOuroborosSection({ t, load, save }: LoomOuroborosSectionProps): ReactNode {
   const [view, setView] = useState<OuroborosConfigView>()
   const [draft, setDraft] = useState<Draft>()
   const [loading, setLoading] = useState(true)
@@ -215,7 +146,6 @@ export function LoomOuroborosSection({ t, load, save, createEnvironment }: LoomO
         <div className={classes.actions}>
           <Button size="sm" variant="primary" disabled={saving} onClick={() => { void submit() }}>{saving ? t('settings.ouroborosSaving') : t('settings.ouroborosSave')}</Button>
           <Button size="sm" variant="ghost" disabled={saving} onClick={() => { void reload() }}>{t('settings.ouroborosReload')}</Button>
-          {createEnvironment !== undefined && <NewEnvironmentForm t={t} create={createEnvironment} />}
           {message !== undefined && <span className={classes.message} data-tone={message.tone}>{message.text}</span>}
         </div>
       </>}

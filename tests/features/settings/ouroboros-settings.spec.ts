@@ -1,12 +1,12 @@
 /** @vitest-environment jsdom */
 /**
- * The connection form configures credentials only; runs resolve their
- * environment from the case project, so the panel offers creating one on demand
- * instead of listing or configuring environments.
+ * The Ouroboros panel configures connection credentials only. Environments are
+ * resolved per case project at run time, so neither an environment field nor an
+ * environment list belongs here.
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 import type { OuroborosConfigView } from 'dsh-workloom/types'
 import { LoomOuroborosSection } from '../../../src/client/features/settings/LoomOuroborosSection.tsx'
 import { en, type LoomKey } from '../../../src/client/shared/locales.ts'
@@ -32,7 +32,7 @@ const config: OuroborosConfigView = {
   deadlineMs: 10000,
 }
 
-async function render(createEnvironment?: (request: unknown) => Promise<unknown>): Promise<void> {
+it('renders only the connection fields and no environment controls', async () => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement('div')
   document.body.append(container)
@@ -42,67 +42,16 @@ async function render(createEnvironment?: (request: unknown) => Promise<unknown>
       t,
       load: async () => ({ ok: true, value: config }),
       save: async () => ({ ok: true, value: config }),
-      ...(createEnvironment === undefined ? {} : { createEnvironment }),
     }))
   })
   await act(async () => { await Promise.resolve() })
-}
-
-function setInput(input: HTMLInputElement, value: string): void {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-  setter?.call(input, value)
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-}
-
-it('configures the connection without an environment field', async () => {
-  await render(async () => ({ ok: true as const, value: { envId: 'x', name: 'x', projectId: 'x', baseUrl: 'x' } }))
-  const text = container?.textContent ?? ''
-  // Credentials only; the environment is resolved per case project at run time.
-  expect(text).not.toContain(en['settings.ouroborosEnvId'])
-  expect(container?.querySelectorAll('input')).toHaveLength(4)
+  const text = container.textContent ?? ''
+  // Service URL, user, password and timeout only.
+  expect(container.querySelectorAll('input')).toHaveLength(4)
   expect(text).toContain(en['settings.ouroborosBaseUrl'])
-  expect(text).toContain(en['settings.ouroborosCreateEnvironment'])
-})
-
-it('creates an environment on demand', async () => {
-  const create = vi.fn(async (request: unknown) => ({
-    ok: true as const,
-    value: { envId: 'auth_service_local', name: '认证服务本地', projectId: 'auth_service', baseUrl: 'http://127.0.0.1:19000' },
-  }))
-  await render(create)
-  const open = [...(container?.querySelectorAll('button') ?? [])].find(candidate => candidate.textContent === en['settings.ouroborosCreateEnvironment'])
-  expect(open).toBeDefined()
-  await act(async () => { open?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
-
-  const inputs = [...(container?.querySelectorAll('input') ?? [])].filter(input => input.type !== 'number' && input.type !== 'password')
-  // Project ID, environment ID, name and the service URL, in form order.
-  const [projectId, envId, name, baseUrl] = inputs.slice(-4) as HTMLInputElement[]
-  await act(async () => {
-    setInput(projectId!, 'auth_service')
-    setInput(envId!, 'auth_service_local')
-    setInput(name!, '认证服务本地')
-    setInput(baseUrl!, 'http://127.0.0.1:19000')
-  })
-  const submit = [...(container?.querySelectorAll('button') ?? [])].find(candidate => candidate.textContent === en['settings.ouroborosCreateEnvironmentSave'])
-  await act(async () => { submit?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
-  await act(async () => { await Promise.resolve() })
-  expect(create).toHaveBeenCalledWith({
-    projectId: 'auth_service',
-    envId: 'auth_service_local',
-    name: '认证服务本地',
-    baseUrl: 'http://127.0.0.1:19000',
-    stage: 'local',
-  })
-  expect(container?.textContent).toContain(en['settings.ouroborosEnvCreated'].replace('{envId}', 'auth_service_local'))
-})
-
-it('refuses to create an environment with an empty field', async () => {
-  const create = vi.fn(async () => ({ ok: true as const, value: { envId: 'x', name: 'x', projectId: 'x', baseUrl: 'x' } }))
-  await render(create)
-  const open = [...(container?.querySelectorAll('button') ?? [])].find(candidate => candidate.textContent === en['settings.ouroborosCreateEnvironment'])
-  await act(async () => { open?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
-  const submit = [...(container?.querySelectorAll('button') ?? [])].find(candidate => candidate.textContent === en['settings.ouroborosCreateEnvironmentSave'])
-  await act(async () => { submit?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
-  expect(create).not.toHaveBeenCalled()
-  expect(container?.textContent).toContain(en['settings.ouroborosEnvFieldsRequired'])
+  expect(text).toContain(en['settings.ouroborosDeadline'])
+  // No environment field, list or create button.
+  expect(text).not.toContain(en['settings.ouroborosEnvId'])
+  expect(text).not.toContain('Create environment')
+  expect(text).not.toContain('创建环境')
 })

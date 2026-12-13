@@ -179,15 +179,14 @@ the entries below will be released together.
   API, and `Settings → Ouroboros` lists every Master project with its
   environments, marking a project that has none as unable to run its cases. This
   is the user-facing prompt the run error alone could not give.
-- Create an environment from `Settings → Ouroboros` with an on-demand form
-  (project, identity, name and the service URL under test), and through the
-  `ouroboros.create-environment` controlled API. A project can now be taken from
-  "no environment" to "runnable" without leaving Loom.
-- The Ouroboros section no longer configures or lists environments: the
-  environment-ID field and the per-project inventory are gone, because a run
-  resolves its environment from the case's own project. The stored value stays
-  in the file for compatibility but no longer influences a run; a project with
-  several environments requires an explicit `envId`.
+- The Ouroboros section is connection-only: the environment-ID field, the
+  per-project environment list and the create-environment button are gone,
+  because a run resolves its environment from the case's own project. The stored
+  `envId` stays in the file for compatibility but no longer influences a run; a
+  project with several environments requires an explicit `envId`.
+- `ouroboros.create-environment` remains as a controlled API for an Agent whose
+  project has no environment yet, so a run can still be made possible from
+  inside a task.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved

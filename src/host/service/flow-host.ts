@@ -10,7 +10,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { dirname, join } from 'node:path'
 import type { Catalog } from '../catalog.ts'
 import type { LoomExtensionHost } from '../../api/extensions.ts'
-import type { CreateOuroborosEnvironmentRequest, OuroborosConfigView, OuroborosEnvironment, UpdateOuroborosConfigRequest } from '../../api/ouroboros.ts'
+import type { OuroborosConfigView, UpdateOuroborosConfigRequest } from '../../api/ouroboros.ts'
 import type { ResolvedDevPolicy, StagePolicy } from '../../api/dev-profile.ts'
 import { BUILTIN_DEV_PROFILE } from '../extensions/stage-policy-defaults.ts'
 import type { LoomAgentRegistry } from '../events.ts'
@@ -20,7 +20,6 @@ import { createLoomExtensionHost } from '../extension-host.ts'
 import { registerBuiltinExtensions } from '../extensions/builtin.ts'
 import { createOuroborosExtension } from '../extensions/ouroboros/index.ts'
 import { createOuroborosClient } from '../extensions/ouroboros/provider.ts'
-import { parseCreateEnvironmentInput } from '../extensions/ouroboros/index.ts'
 import { loadOuroborosConfig, mergeOuroborosConfig, ouroborosConfigView, saveOuroborosConfig } from './ouroboros-config.ts'
 import { DevProfileStore } from './dev-profile-store.ts'
 import type { ShellExecutorPort } from './shell-port.ts'
@@ -39,8 +38,6 @@ export interface FlowHost {
   ouroborosConfig(): OuroborosConfigView
   /** Persist and activate new Ouroboros settings. */
   updateOuroborosConfig(request: UpdateOuroborosConfigRequest): OuroborosConfigView
-  /** Create one environment for a project through the configured Master. */
-  ouroborosCreateEnvironment(request: CreateOuroborosEnvironmentRequest): Promise<OuroborosEnvironment>
 }
 
 /**
@@ -138,7 +135,6 @@ export function createFlowHost(input: FlowHostInput): FlowHost {
     stageRuntime,
     resolveDevPolicy: projectId => profiles.resolve(projectId),
     ouroborosConfig: () => ouroborosConfigView(config),
-    ouroborosCreateEnvironment: request => createOuroborosClient(config).createEnvironment(parseCreateEnvironmentInput(request)),
     updateOuroborosConfig(request) {
       const next = mergeOuroborosConfig(config, request)
       saveOuroborosConfig(configFile, next)

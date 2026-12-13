@@ -23,7 +23,7 @@ import type {
   WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlan, WorkspacePlanRequest,
   LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest, StageBriefRequest, StageBriefView,
   DevFlowPersonaResult, DevFlowVariantsView, RollbackDevFlowPersonaRequest, SaveDevFlowPersonaRequest,
-  CreateOuroborosEnvironmentRequest, OuroborosEnvironment,
+  
   ResetStagePlaybookRequest, RestoreStagePlaybookRequest, SaveStagePlaybookRequest, StagePlaybookResult, StagePlaybookView,
   DeleteDevBindingRequest, DeleteDevProfileRequest, DevProfileResult, DevProfileSummary, DevProfileView,
   ProjectDevBindingSummary, ProjectDevBindingView, RestoreDevProfileRequest, SaveDevBindingRequest,
@@ -108,7 +108,6 @@ export interface LoomHostPort {
   /** Record extension availability for the catalog, or for one task. */
   setExtensionEnabled(request: SetExtensionEnabledRequest): Promise<RemoteResult<void>>
   /** Read the redacted Ouroboros connection settings. */
-  ouroborosCreateEnvironment(request: CreateOuroborosEnvironmentRequest): Promise<RemoteResult<OuroborosEnvironment>>
   ouroborosConfig(): Promise<RemoteResult<OuroborosConfigView>>
   /** Persist and activate new Ouroboros settings. */
   updateOuroborosConfig(request: UpdateOuroborosConfigRequest): Promise<RemoteResult<OuroborosConfigView>>

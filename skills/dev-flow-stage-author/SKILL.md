@@ -89,9 +89,9 @@ environment and not to the module. Two consequences:
   instead of borrowing another project's environment.
 
 `create-environment` exists for a project that has no environment yet; it writes
-to the Master and needs the configured user's management permission. Prefer the
-Settings panel (it offers the button on a project without an environment) and
-only call this when a project still lacks one.
+to the Master and needs the configured user's management permission. Loom's
+Settings panel does not create or list environments, so this is the only path
+from inside a task.
 
 ### Authoring a case through Loom
 
