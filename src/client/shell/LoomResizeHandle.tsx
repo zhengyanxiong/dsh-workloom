@@ -24,8 +24,8 @@ export interface LoomResizeHandleProps {
   readonly className?: string
   /** Collapse the pane when a drag reaches or passes this size. */
   readonly collapseAt?: number
-  /** Hint shown while the drag would collapse the pane. */
-  readonly collapseHint?: string
+  /** Reports whether the active drag is currently below the collapse threshold. */
+  readonly onCollapseIntent?: (active: boolean) => void
   /** Called on release after a drag reached the collapse threshold. */
   readonly onCollapse?: () => void
 }
@@ -71,10 +71,9 @@ const BASE: CSSProperties = { flex: 'none', position: 'relative', zIndex: 6, tou
  * @param props - orientation, bounds, and the size callback.
  * @returns the separator element.
  */
-export function LoomResizeHandle({ label, orientation, value, min, max, invert, onChange, className, collapseAt, collapseHint, onCollapse }: LoomResizeHandleProps): ReactNode {
+export function LoomResizeHandle({ label, orientation, value, min, max, invert, onChange, className, collapseAt, onCollapseIntent, onCollapse }: LoomResizeHandleProps): ReactNode {
   const [dragging, setDragging] = useState(false)
   const [hover, setHover] = useState(false)
-  const [willCollapse, setWillCollapse] = useState(false)
   const collapseRef = useRef(false)
   const drag = useRef<{ start: number; value: number } | undefined>(undefined)
   useEffect(() => {
@@ -87,8 +86,10 @@ export function LoomResizeHandle({ label, orientation, value, min, max, invert, 
       const delta = orientation === 'vertical' ? event.clientX - current.start : event.clientY - current.start
       const proposed = current.value + (invert ? -delta : delta)
       const collapse = reachedCollapse(proposed, collapseAt) && onCollapse !== undefined
-      collapseRef.current = collapse
-      setWillCollapse(collapse)
+      if (collapse !== collapseRef.current) {
+        collapseRef.current = collapse
+        onCollapseIntent?.(collapse)
+      }
       onChange(clampSize(proposed, min, max))
     }
     const finish = (commit: boolean): void => {
@@ -96,7 +97,7 @@ export function LoomResizeHandle({ label, orientation, value, min, max, invert, 
       drag.current = undefined
       collapseRef.current = false
       setDragging(false)
-      setWillCollapse(false)
+      onCollapseIntent?.(false)
       if (collapse) onCollapse?.()
     }
     const up = (): void => { finish(true) }
@@ -110,7 +111,7 @@ export function LoomResizeHandle({ label, orientation, value, min, max, invert, 
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
     }
-  }, [dragging, orientation, invert, min, max, onChange, collapseAt, onCollapse])
+  }, [dragging, orientation, invert, min, max, onChange, collapseAt, onCollapse, onCollapseIntent])
   const vertical = orientation === 'vertical'
   const active = dragging || hover
   return <div
@@ -147,12 +148,5 @@ export function LoomResizeHandle({ label, orientation, value, min, max, invert, 
     }}
   >
     <span aria-hidden style={{ position: 'absolute', ...(vertical ? { top: 0, bottom: 0, left: 3, width: 1 } : { left: 0, right: 0, top: 3, height: 1 }), background: active ? 'var(--color-accent)' : 'var(--color-line)' }} />
-    {willCollapse && collapseHint !== undefined && <span aria-live="polite" style={{
-      position: 'absolute', zIndex: 2, whiteSpace: 'nowrap', pointerEvents: 'none',
-      ...(vertical ? { left: 10, top: '50%', transform: 'translateY(-50%)' } : { bottom: 10, left: '50%', transform: 'translateX(-50%)' }),
-      padding: '2px 6px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-line)',
-      background: 'var(--color-surface)', boxShadow: 'var(--shadow-popover)',
-      color: 'var(--color-ink-3)', font: 'inherit', fontSize: 'var(--text-label-size)',
-    }}>{collapseHint}</span>}
   </div>
 }

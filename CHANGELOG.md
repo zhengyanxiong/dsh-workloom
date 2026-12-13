@@ -130,7 +130,7 @@ the entries below will be released together.
   `useSessionStatus`, `/client` specifiers for the dynamic UI packages, and regenerated
   Typert declarations with their declaration map.
 - The workbench tab order is Overview, Board, Projects, Tasks, Sessions; dock
-  splitters hint and collapse at their minimum; Settings sections no longer repeat
+  splitters preview their close with a page scrim and icon, then animate shut; Settings sections no longer repeat
   their page title; About flags major upgrades whose DSH range the runtime misses;
   the top bar restores the Desktop window drag region.
 - Stage checks now read the resolved project policy: required output sections come

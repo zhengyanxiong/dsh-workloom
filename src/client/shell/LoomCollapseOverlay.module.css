@@ -1,0 +1,79 @@
+/* Page scrim previewing the dock a resize drag is about to collapse. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+  backdrop-filter: blur(2px);
+  animation: loom-collapse-fade 140ms ease-out;
+  transition: opacity 180ms ease, backdrop-filter 180ms ease;
+}
+
+.overlay[data-leaving='true'] {
+  opacity: 0;
+  backdrop-filter: blur(0);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 168px;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+  animation: loom-collapse-card 160ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.icon[data-pane='aside'] > svg {
+  transform: scaleX(-1);
+}
+
+.label {
+  color: var(--color-ink);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[data-loom-reduced-motion='true'] .overlay,
+[data-loom-reduced-motion='true'] .card {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .card {
+    animation: none;
+    transition: none;
+  }
+}
+
+@keyframes loom-collapse-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes loom-collapse-card {
+  from { opacity: 0; transform: translateY(4px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}

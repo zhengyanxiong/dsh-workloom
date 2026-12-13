@@ -22,6 +22,8 @@ export interface LoomBottomPanelProps {
   readonly collapsed: boolean
   /** Expanded pane body height in pixels. */
   readonly height: number
+  /** Animates the body closed after a resize drag released below its minimum. */
+  readonly collapsing?: boolean | undefined
   readonly pane: Pane
   readonly audit: readonly AuditEntry[]
   /** Active task/session context for the bottom tabs. */
@@ -70,7 +72,7 @@ const PANES: readonly { id: Pane; key: LoomKey }[] = [
  * @returns the bottom region of the Loom page.
  */
 export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
-  const { t, collapsed, height, pane, audit, stageContent, sessionsContent, runContent, runtimeContent, graphContent, sessionCount, runningCount, diffCount, usage, workspaceId, attemptId, loadChanges, onChangesCount, wrap, onToggleWrap, onOpenInRight, onToggle, onPane } = props
+  const { t, collapsed, height, collapsing = false, pane, audit, stageContent, sessionsContent, runContent, runtimeContent, graphContent, sessionCount, runningCount, diffCount, usage, workspaceId, attemptId, loadChanges, onChangesCount, wrap, onToggleWrap, onOpenInRight, onToggle, onPane } = props
   const [diffFullscreen, setDiffFullscreen] = useState(false)
   // The sessions pane used to force a 420px body while the splitter clamps to
   // the panel maximum, so dragging that tab changed state but nothing moved.
@@ -91,7 +93,7 @@ export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
       {!collapsed && pane === 'diff' && <button type="button" className={classes.fullscreenButton} title={t('diff.fullscreen')} aria-label={t('diff.fullscreen')} onClick={() => setDiffFullscreen(true)}><IconFullscreenOutlineRegular size={13} />{t('diff.fullscreen')}</button>}
       <button type="button" onClick={onToggle} className={`${classes.toggleButton} ${!collapsed && pane === 'diff' ? classes.toggleButtonWithFullscreen : ''}`}>{collapsed ? `▴ ${t('bottom.expand')}` : `▾ ${t('bottom.collapse')}`}</button>
     </div>
-    {!collapsed && <div className={`${classes.body} ${pane === 'stage' || pane === 'sessions' || pane === 'run' || pane === 'runtime' || pane === 'graph' ? classes.bodyText : classes.bodyMono}`} style={{ height: bodyHeight }}>
+    {!collapsed && <div className={`${classes.body} ${pane === 'stage' || pane === 'sessions' || pane === 'run' || pane === 'runtime' || pane === 'graph' ? classes.bodyText : classes.bodyMono}`} style={{ height: collapsing ? 0 : bodyHeight, ...(collapsing ? { overflow: 'hidden' as const, transition: 'height 180ms ease' } : {}) }}>
       {pane === 'diff' && diffBody}
       {pane === 'stage' && stageContent}
       {pane === 'sessions' && sessionsContent}

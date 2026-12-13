@@ -15,6 +15,7 @@ import { cssText as segmentedCss } from '../ui/Segmented.module.css'
 import { cssText as emptyCss } from '../ui/EmptyState.module.css'
 import { cssText as shellCss } from '../shell/LoomShell.module.css'
 import { cssText as bottomCss } from '../shell/LoomBottomPanel.module.css'
+import { cssText as collapseOverlayCss } from '../shell/LoomCollapseOverlay.module.css'
 import { cssText as overviewCss } from '../features/overview/LoomOverview.module.css'
 import { cssText as projectCss } from '../features/project/LoomProjectPage.module.css'
 import { cssText as commandPaletteCss } from '../features/palette/LoomCommandPalette.module.css'
@@ -61,6 +62,7 @@ export function LoomThemeStyles(): JSX.Element {
     <style data-loom-empty>{emptyCss}</style>
     <style data-loom-shell>{shellCss}</style>
     <style data-loom-bottom>{bottomCss}</style>
+    <style data-loom-collapse-overlay-style>{collapseOverlayCss}</style>
     <style data-loom-overview>{overviewCss}</style>
     <style data-loom-project>{projectCss}</style>
     <style data-loom-palette>{commandPaletteCss}</style>
