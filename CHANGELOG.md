@@ -129,8 +129,11 @@ the entries below will be released together.
   Session data/store and `desktopFiles` Remote APIs, `ui-session-status` for
   `useSessionStatus`, `/client` specifiers for the dynamic UI packages, and regenerated
   Typert declarations with their declaration map.
+- `prepack` and `install-local` regenerate the Typert declarations before building,
+  so a packed bundle carries every exported artifact.
 - The workbench tab order is Overview, Board, Projects, Tasks, Sessions; dock
-  splitters preview their close with a page scrim and icon, then animate shut; Settings sections no longer repeat
+  splitters tint only their own pane and follow the pointer with a directional chevron,
+  then animate shut; Settings sections no longer repeat
   their page title; About flags major upgrades whose DSH range the runtime misses;
   the top bar restores the Desktop window drag region.
 - Stage checks now read the resolved project policy: required output sections come

@@ -24,8 +24,8 @@ export interface LoomResizeHandleProps {
   readonly className?: string
   /** Collapse the pane when a drag reaches or passes this size. */
   readonly collapseAt?: number
-  /** Reports whether the active drag is currently below the collapse threshold. */
-  readonly onCollapseIntent?: (active: boolean) => void
+  /** Reports the active drag's collapse state and pointer, while it would collapse. */
+  readonly onCollapseIntent?: (active: boolean, point?: { readonly x: number; readonly y: number }) => void
   /** Called on release after a drag reached the collapse threshold. */
   readonly onCollapse?: () => void
 }
@@ -86,10 +86,15 @@ export function LoomResizeHandle({ label, orientation, value, min, max, invert, 
       const delta = orientation === 'vertical' ? event.clientX - current.start : event.clientY - current.start
       const proposed = current.value + (invert ? -delta : delta)
       const collapse = reachedCollapse(proposed, collapseAt) && onCollapse !== undefined
-      if (collapse !== collapseRef.current) {
-        collapseRef.current = collapse
-        onCollapseIntent?.(collapse)
+      if (collapse) {
+        onCollapseIntent?.(true, {
+          x: Math.max(8, Math.min(event.clientX + 16, window.innerWidth - 220)),
+          y: Math.max(8, Math.min(event.clientY + 18, window.innerHeight - 40)),
+        })
+      } else if (collapseRef.current) {
+        onCollapseIntent?.(false)
       }
+      collapseRef.current = collapse
       onChange(clampSize(proposed, min, max))
     }
     const finish = (commit: boolean): void => {

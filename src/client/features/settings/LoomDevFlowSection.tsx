@@ -5,7 +5,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { DevFlowPersona, DevFlowVariant, DevFlowVariantsView, LoomExtensionInfo, LoomExtensionTaskConfig } from 'dsh-workloom/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import { Tag } from '../../ui/primitives.ts'
 import type { TaskFlowStageDraft } from '../devflow/index.ts'
 import type { LoomDevFlowPort } from '../../../ports/loom-host.ts'
 import { DEFAULT_DEV_FLOW_STAGES, type LoomPreferences } from './LoomSettings.tsx'
@@ -190,9 +189,6 @@ export function LoomDevFlowSection({ t, preferences, onChange, devFlow, extensio
 
   return <div className={classes.panel}>
     <div className={classes.devFlowShell}>
-      {view !== undefined && <div className={classes.devFlowOverviewHead}>
-        <div style={{ marginLeft: 'auto' }}><Tag tone="quiet">{t('settings.devFlowVariantsCount').replace('{count}', String(view.variants.length))}</Tag></div>
-      </div>}
       {loading && <p className={classes.hint}>{t('settings.devFlowLoading')}</p>}
       {message !== undefined && <p className={classes.notice} data-tone={message.tone}>{message.text}</p>}
       {!loading && view !== undefined && <>

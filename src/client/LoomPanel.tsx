@@ -14,7 +14,7 @@ import { LoomBottomPanel } from './shell/LoomBottomPanel.tsx'
 import { StageFlowPane } from './features/devflow/index.ts'
 import { LoomResizeHandle } from './shell/LoomResizeHandle.tsx'
 import { LoomAsideBody } from './shell/LoomAsideBody.tsx'
-import { LoomCollapseOverlay, type LoomCollapsePane } from './shell/LoomCollapseOverlay.tsx'
+import { LoomCollapseHint, LoomCollapseScrim, type LoomCollapsePane } from './shell/LoomCollapseOverlay.tsx'
 import { onSessionSelection } from './shared/session-selection.ts'
 import { LoomTopbar } from './shell/LoomTopbar.tsx'
 import { LOOM_ROOT_CLASS, LoomThemeStyles } from './theme/LoomTheme.tsx'
@@ -132,7 +132,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
   const agentPresets = useLoomAgentPresets(t, listAgentPresets)
   const { catalog, snapshot, attempt, setAttempt } = useLoomCatalog(loadSnapshot, runningKey)
   const { preview, review, asideOpen, setAsideOpen, previewFullscreen, setPreviewFullscreen, bottomCollapsed, setBottomCollapsed, pane, setPane } = useLoomPreviewSide(preferences.contextOpen, task?.id)
-  const [collapseIntent, setCollapseIntent] = useState<LoomCollapsePane | null>(null)
+  const [collapseIntent, setCollapseIntent] = useState<{ readonly pane: LoomCollapsePane; readonly x: number; readonly y: number } | null>(null)
   const [collapsingPane, setCollapsingPane] = useState<LoomCollapsePane | null>(null)
   const collapseTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => {
@@ -152,10 +152,15 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
       } else setBottomCollapsed(true)
     }, 200)
   }
-  const reportCollapseIntent = (pane: LoomCollapsePane, active: boolean): void => {
-    setCollapseIntent(current => active ? pane : current === pane ? null : current)
+  const reportCollapseIntent = (pane: LoomCollapsePane, active: boolean, point?: { readonly x: number; readonly y: number }): void => {
+    if (!active) {
+      setCollapseIntent(current => current?.pane === pane ? null : current)
+      return
+    }
+    if (point !== undefined) setCollapseIntent({ pane, x: point.x, y: point.y })
   }
-  const collapsePane = collapseIntent ?? collapsingPane
+  const collapsePane = collapseIntent?.pane ?? collapsingPane
+  const collapseLeaving = collapsingPane !== null && collapseIntent === null
   const [kbMode, setKbMode] = useState<'flat' | 'grouped'>(preferences.kanbanMode)
   const { filterProject, filterVersion, filterStatus, filterPriority, filterModule, kbSearch, setFilterProject, setFilterVersion, setFilterStatus, setFilterPriority, setFilterModule, setKbSearch } = useLoomBoardFilters()
   const tree = useLoomTreeExpansion(project, version)
@@ -497,7 +502,8 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
         onCreateTask={() => openCreate('task')}
         onOpenTemporary={() => setTemporaryOpen(true)}
       />}
-      {!sidebarCollapsed && !narrow && <LoomResizeHandle label={t('layout.resizeSidebar')} orientation="vertical" value={sidebarWidth} min={sidebarMin} max={sidebarMax} invert={false} onChange={setSidebarWidth} className="loom-sidebar-handle" collapseAt={sidebarMin} onCollapseIntent={active => reportCollapseIntent('sidebar', active)} onCollapse={() => collapseDock('sidebar')} />}
+      {collapsePane === 'sidebar' && <LoomCollapseScrim pane="sidebar" leaving={collapseLeaving} style={{ top: 0, bottom: 0, left: 0, right: 'auto', width: collapsingPane === 'sidebar' ? 0 : sidebarWidth, ...(collapsingPane === 'sidebar' ? { transition: 'width 180ms ease' } : {}) }} />}
+      {!sidebarCollapsed && !narrow && <LoomResizeHandle label={t('layout.resizeSidebar')} orientation="vertical" value={sidebarWidth} min={sidebarMin} max={sidebarMax} invert={false} onChange={setSidebarWidth} className="loom-sidebar-handle" collapseAt={sidebarMin} onCollapseIntent={(active, point) => reportCollapseIntent('sidebar', active, point)} onCollapse={() => collapseDock('sidebar')} />}
       <LoomRouteContent
         t={t}
         agentPresets={agentPresets}
@@ -585,7 +591,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
         createTaskForVersion={createTaskForVersion}
         togglePreviewWrap={togglePreviewWrap}
       />
-      {asideOpen && !previewFullscreen && <LoomResizeHandle label={t('layout.resizeAside')} orientation="vertical" value={asideWidth} min={asideMin} max={asideMax} invert onChange={setAsideWidth} className={view === 'kanban' ? 'loom-aside-handle loom-aside-handle-kanban' : 'loom-aside-handle'} collapseAt={asideMin} onCollapseIntent={active => reportCollapseIntent('aside', active)} onCollapse={() => collapseDock('aside')} />}
+      {asideOpen && !previewFullscreen && <LoomResizeHandle label={t('layout.resizeAside')} orientation="vertical" value={asideWidth} min={asideMin} max={asideMax} invert onChange={setAsideWidth} className={view === 'kanban' ? 'loom-aside-handle loom-aside-handle-kanban' : 'loom-aside-handle'} collapseAt={asideMin} onCollapseIntent={(active, point) => reportCollapseIntent('aside', active, point)} onCollapse={() => collapseDock('aside')} />}
       {asideOpen && route !== 'home' && route !== 'project' && route !== 'board' && route !== 'settings' && <aside className={`${shell.aside} ${preview === undefined && review === undefined ? 'loom-aside' : 'loom-aside loom-aside-preview'}${view === 'kanban' ? ' loom-aside-kanban' : ''}`} data-loom-preview-fullscreen={previewFullscreen ? 'true' : undefined} style={{ ...previewAsideStyle(previewFullscreen && (preview !== undefined || review !== undefined), asideWidth), ...(collapsingPane === 'aside' ? { width: 0, minWidth: 0, overflow: 'hidden' as const, transition: 'width 180ms ease' } : {}) }}>
         <LoomAsideBody
           t={t}
@@ -612,12 +618,14 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
           context={<LoomContextPanel t={t} snapshot={snapshot ?? { projects: [], versions: [], locks: [], tasks: [], workspaces: [], temporarySessions: [], audit: [], executions: [] }} project={displayProject} version={displayVersion} task={detailTask} versionContext={versionContext} presetName={displayPresetName} usage={tokenUsage} generateLock={generateLock} onLockChanged={() => setAttempt(current => current + 1)} onEditProject={() => openEdit('project')} onNewVersion={() => { if (displayProject !== undefined) setProject(displayProject.id); openCreate('version') }} onEditVersion={() => openEdit('version')} onEditTask={() => openEdit('task')} onDeleteProject={displayProject === undefined ? undefined : () => treeDeleteActions.removeProject(displayProject)} onDeleteVersion={displayVersion === undefined ? undefined : () => treeDeleteActions.removeVersion(displayVersion)} onDeleteTask={detailTask === undefined ? undefined : () => treeDeleteActions.removeTask(detailTask)} openPath={openPath} openPathApplications={openPathApplications} openPathWith={openPathWith} loadBranches={repositoryBranches} liveTaskIds={liveTaskIds} runningSessionIds={runningSessionIds} />}
         />
       </aside>}
+      {collapsePane === 'aside' && <LoomCollapseScrim pane="aside" leaving={collapseLeaving} style={{ top: 0, bottom: 0, right: 0, left: 'auto', width: collapsingPane === 'aside' ? 0 : asideWidth, ...(collapsingPane === 'aside' ? { transition: 'width 180ms ease' } : {}) }} />}
     </div>
-    {!bottomCollapsed && <LoomResizeHandle label={t('layout.resizeBottom')} orientation="horizontal" value={bottomHeight} min={80} max={bottomMax} invert onChange={(height) => setPreferences(current => ({ ...current, bottomHeight: height }))} collapseAt={80} onCollapseIntent={active => reportCollapseIntent('bottom', active)} onCollapse={() => collapseDock('bottom')} />}
+    {!bottomCollapsed && <LoomResizeHandle label={t('layout.resizeBottom')} orientation="horizontal" value={bottomHeight} min={80} max={bottomMax} invert onChange={(height) => setPreferences(current => ({ ...current, bottomHeight: height }))} collapseAt={80} onCollapseIntent={(active, point) => reportCollapseIntent('bottom', active, point)} onCollapse={() => collapseDock('bottom')} />}
     <LoomBottomPanel
       t={t}
       height={bottomHeight}
       collapsing={collapsingPane === 'bottom'}
+      overlay={collapsePane === 'bottom' ? <LoomCollapseScrim pane="bottom" leaving={collapseLeaving} /> : undefined}
       collapsed={bottomCollapsed}
       pane={pane}
       audit={auditRows}
@@ -656,7 +664,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
       actions={temporary}
       onClose={() => setTemporaryOpen(false)}
     />
-    {collapsePane !== null && <LoomCollapseOverlay pane={collapsePane} leaving={collapsingPane !== null && collapseIntent === null} t={t} />}
+    {collapseIntent !== null && <LoomCollapseHint pane={collapseIntent.pane} x={collapseIntent.x} y={collapseIntent.y} t={t} />}
     <LoomArchiveDialog
       t={t}
       subject={sessionArchive.confirm?.title}

@@ -1,21 +1,23 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { LoomCollapseOverlay } from '../src/client/shell/LoomCollapseOverlay.tsx'
+import { LoomCollapseHint, LoomCollapseScrim } from '../src/client/shell/LoomCollapseOverlay.tsx'
 import { en } from '../src/client/shared/locales.ts'
 
 const t = (key: keyof typeof en): string => en[key]
 
-it('names the dock a collapse drag will close', () => {
-  const sidebar = renderToStaticMarkup(createElement(LoomCollapseOverlay, { pane: 'sidebar', leaving: false, t }))
-  expect(sidebar).toContain(en['layout.collapseSidebar'])
-  expect(sidebar).toContain('data-loom-collapse-overlay="sidebar"')
-  expect(sidebar).toContain('data-pane="sidebar"')
+it('tints only the dock that is about to close', () => {
+  const sidebar = renderToStaticMarkup(createElement(LoomCollapseScrim, { pane: 'sidebar', leaving: false }))
+  expect(sidebar).toContain('data-loom-collapse-scrim="sidebar"')
+  expect(sidebar).not.toContain('data-leaving')
+  const leaving = renderToStaticMarkup(createElement(LoomCollapseScrim, { pane: 'bottom', leaving: true }))
+  expect(leaving).toContain('data-leaving="true"')
 })
 
-it('marks the scrim as leaving while the dock closes', () => {
-  const aside = renderToStaticMarkup(createElement(LoomCollapseOverlay, { pane: 'aside', leaving: true, t }))
-  expect(aside).toContain(en['layout.collapseAside'])
-  expect(aside).toContain('data-leaving="true"')
-  expect(aside).toContain('data-pane="aside"')
+it('puts the release copy at the pointer without a surface of its own', () => {
+  const hint = renderToStaticMarkup(createElement(LoomCollapseHint, { pane: 'aside', x: 320, y: 180, t }))
+  expect(hint).toContain(en['layout.collapseAside'])
+  expect(hint).toContain('data-pane="aside"')
+  expect(hint).toContain('left:320px')
+  expect(hint).toContain('top:180px')
 })

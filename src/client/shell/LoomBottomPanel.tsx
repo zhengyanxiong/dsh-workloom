@@ -24,6 +24,8 @@ export interface LoomBottomPanelProps {
   readonly height: number
   /** Animates the body closed after a resize drag released below its minimum. */
   readonly collapsing?: boolean | undefined
+  /** Pane-local feedback rendered above the whole dock. */
+  readonly overlay?: ReactNode | undefined
   readonly pane: Pane
   readonly audit: readonly AuditEntry[]
   /** Active task/session context for the bottom tabs. */
@@ -72,7 +74,7 @@ const PANES: readonly { id: Pane; key: LoomKey }[] = [
  * @returns the bottom region of the Loom page.
  */
 export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
-  const { t, collapsed, height, collapsing = false, pane, audit, stageContent, sessionsContent, runContent, runtimeContent, graphContent, sessionCount, runningCount, diffCount, usage, workspaceId, attemptId, loadChanges, onChangesCount, wrap, onToggleWrap, onOpenInRight, onToggle, onPane } = props
+  const { t, collapsed, height, collapsing = false, overlay, pane, audit, stageContent, sessionsContent, runContent, runtimeContent, graphContent, sessionCount, runningCount, diffCount, usage, workspaceId, attemptId, loadChanges, onChangesCount, wrap, onToggleWrap, onOpenInRight, onToggle, onPane } = props
   const [diffFullscreen, setDiffFullscreen] = useState(false)
   // The sessions pane used to force a 420px body while the splitter clamps to
   // the panel maximum, so dragging that tab changed state but nothing moved.
@@ -88,6 +90,7 @@ export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
   }, [diffFullscreen])
   const diffBody = <LoomDiff t={t} workspaceId={workspaceId} {...(attemptId === undefined ? {} : { attemptId })} loadChanges={loadChanges} wrap={wrap} onToggleWrap={onToggleWrap} {...onOpenInRight === undefined ? {} : { onOpenInRight }} {...onChangesCount === undefined ? {} : { onChangesCount }} />
   return <section className={classes.panel}>
+    {overlay}
     <div className={`${classes.tabbar} ${collapsed ? classes.tabbarCollapsed : ''}`}>
       {PANES.map(item => <button key={item.id} type="button" className={`${classes.tab} ${pane === item.id && !collapsed ? classes.tabActive : ''}`} onClick={() => { onPane(item.id); if (collapsed) onToggle() }}>{t(item.key)}{item.id === 'diff' ? <CountBadge count={diffCount} /> : item.id === 'sessions' ? <CountBadge count={sessionCount ?? 0} /> : item.id === 'runtime' ? <CountBadge count={runningCount ?? 0} /> : item.id === 'audit' ? <CountBadge count={audit.length} /> : null}</button>)}
       {!collapsed && pane === 'diff' && <button type="button" className={classes.fullscreenButton} title={t('diff.fullscreen')} aria-label={t('diff.fullscreen')} onClick={() => setDiffFullscreen(true)}><IconFullscreenOutlineRegular size={13} />{t('diff.fullscreen')}</button>}

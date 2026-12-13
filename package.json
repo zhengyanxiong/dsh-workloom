@@ -88,9 +88,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "node scripts/smoke.mjs",
-    "install-local": "pnpm run build && node scripts/stage.mjs",
+    "install-local": "pnpm run generate && pnpm run build && node scripts/stage.mjs",
     "generate": "node --import tsx/esm scripts/generate-typert.ts",
-    "prepack": "pnpm run build",
+    "prepack": "pnpm run generate && pnpm run build",
     "devflow:smoke": "node scripts/devflow-smoke.mjs"
   },
   "dependencies": {

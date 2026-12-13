@@ -475,29 +475,6 @@
   min-width: 0;
 }
 
-.devFlowOverviewHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-5);
-  flex-wrap: wrap;
-}
-
-.devFlowOverviewHeadText {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.devFlowOverviewTitle {
-  margin: 0;
-  color: var(--color-ink);
-  font-size: var(--text-h2-size);
-  font-weight: 600;
-  line-height: 1.35;
-}
-
 .devFlowVariants {
   display: flex;
   flex-direction: column;
@@ -699,6 +676,19 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+}
+
+.devFlowTabsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.devFlowTabsRow .devFlowTabs {
+  border-bottom: 0;
 }
 
 .devFlowTabs {

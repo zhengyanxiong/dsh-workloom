@@ -96,14 +96,12 @@ export function LoomDevProfilesSection({ t, devFlow, projects, extensionCatalog,
 
   return <div className={classes.panel}>
     <div className={classes.devFlowShell}>
-      <div className={classes.devFlowOverviewHead}>
-        <div className={classes.devFlowDetailActions} style={{ marginLeft: 'auto' }}>
-          <Button variant="outline" size="sm" onClick={() => setPage({ kind: 'editor' })}>{t('settings.profileNew')}</Button>
+      <div className={classes.devFlowTabsRow}>
+        <div className={classes.devFlowTabs} role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'library'} className={`${classes.devFlowTab} ${tab === 'library' ? classes.devFlowTabActive : ''}`} onClick={() => setTab('library')}>{t('settings.profileLibrary')}</button>
+          <button type="button" role="tab" aria-selected={tab === 'bindings'} className={`${classes.devFlowTab} ${tab === 'bindings' ? classes.devFlowTabActive : ''}`} onClick={() => setTab('bindings')}>{t('settings.profileBindings')}</button>
         </div>
-      </div>
-      <div className={classes.devFlowTabs} role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'library'} className={`${classes.devFlowTab} ${tab === 'library' ? classes.devFlowTabActive : ''}`} onClick={() => setTab('library')}>{t('settings.profileLibrary')}</button>
-        <button type="button" role="tab" aria-selected={tab === 'bindings'} className={`${classes.devFlowTab} ${tab === 'bindings' ? classes.devFlowTabActive : ''}`} onClick={() => setTab('bindings')}>{t('settings.profileBindings')}</button>
+        <Button variant="outline" size="sm" onClick={() => setPage({ kind: 'editor' })}>{t('settings.profileNew')}</Button>
       </div>
       {message !== undefined && <p className={classes.notice} data-tone="error">{message}</p>}
       {tab === 'library'
