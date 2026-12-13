@@ -67,7 +67,7 @@ async function setup() {
     await call('attachSession', { request: { taskId: task.id, sessionId: `session-${task.id}` } })
     return task.id
   }
-  return { call, dir, createTask }
+  return { call, dir, createTask, workspaceId: workspace.id }
 }
 
 
@@ -101,6 +101,34 @@ it('runs the requirement human gate through the real gateway', async () => {
   }
   expect(approved.status).toBe('completed')
   expect(approved.flowState.stages[0]?.completionBasis).toBe('user')
+})
+
+it('releases the completed task execution ownership', async () => {
+  const { call, createTask, workspaceId } = await setup()
+  const taskId = await createTask('Completion release')
+  const sessionId = `session-${taskId}`
+  const acquired = await call('acquireExecution', { request: { workspaceId, sessionId } }) as { owner: { sessionId: string } | null }
+  expect(acquired.owner?.sessionId).toBe(sessionId)
+  await call('callExtension', {
+    request: {
+      sessionId, taskId, extensionId: 'requirement', method: 'requirement.submit',
+      input: JSON.stringify({ content: '## 目标\n完成。\n\n## 边界\n不做 X\n\n## 验收标准\n- A 通过' }),
+    },
+  })
+  await call('callExtension', {
+    request: { sessionId, taskId, extensionId: 'requirement', method: 'requirement.check', input: '{}' },
+  })
+  await call('stageAction', { request: { taskId, action: 'request_review' } })
+  const approved = await call('stageAction', { request: { taskId, action: 'approve' } }) as { status: string }
+  expect(approved.status).toBe('completed')
+  // A finished task no longer writes its workspace, so its Session must not keep
+  // the execution token and queue every other task behind it.
+  const snapshot = await call('snapshot') as {
+    executions: { workspaceId: string; owner: unknown; waiting: string[] }[]
+  }
+  const row = snapshot.executions.find(execution => execution.workspaceId === workspaceId)
+  expect(row?.owner ?? null).toBeNull()
+  expect(row?.waiting ?? []).toEqual([])
 })
 
 it('rejects with feedback and returns the stage to running', async () => {

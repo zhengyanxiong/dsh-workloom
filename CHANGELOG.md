@@ -187,6 +187,10 @@ the entries below will be released together.
 - `ouroboros.create-environment` remains as a controlled API for an Agent whose
   project has no environment yet, so a run can still be made possible from
   inside a task.
+- Completing a task releases its Sessions' execution rights: approving the final
+  gate or a human `transitionTask` to `completed` drops the workspace owner and
+  any queued entry, so a finished task cannot hold a workspace no one will
+  write. The release is audited as `execution.released`.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved

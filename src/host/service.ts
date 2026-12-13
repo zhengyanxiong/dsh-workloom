@@ -233,6 +233,24 @@ export default class LoomService extends TypertRemoteService {
   }
 
   /**
+   * Drop the execution rights a completed task's Sessions still hold.
+   *
+   * A finished task no longer writes its workspace, so leaving the Session as
+   * the owner would queue every other task behind work that will never run.
+   *
+   * @param task - task after a transition or stage action.
+   */
+  private async releaseCompletedExecution(task: TaskRecord): Promise<void> {
+    if (task.status !== 'completed') return
+    const sessionIds = [...new Set(task.attempts.flatMap(attempt => attempt.sessionIds))]
+    if (sessionIds.length === 0) return
+    for (const sessionId of sessionIds) {
+      await this.execution.releaseSession(brandString<Branded<'SessionId'>>(sessionId))
+    }
+    this.refreshSnapshot(await this.catalog)
+  }
+
+  /**
    * Tell the Loom client when one of its Sessions cannot continue a turn.
    *
    * A context-window overflow is not a code failure: retrying repeats it, while
@@ -490,7 +508,11 @@ export default class LoomService extends TypertRemoteService {
   forgetTemporarySession(request: ForgetTemporarySessionRequest): Promise<void> { return this.operations.forgetTemporarySession(operation => this.run(operation), request) }
 
   @Remote
-  transitionTask(request: TransitionTaskRequest): Promise<TaskRecord> { return this.operations.transitionTask(operation => this.run(operation), request) }
+  async transitionTask(request: TransitionTaskRequest): Promise<TaskRecord> {
+    const task = await this.operations.transitionTask(operation => this.run(operation), request)
+    await this.releaseCompletedExecution(task)
+    return task
+  }
 
   /**
    * Apply one dev-flow stage action for the current task.
@@ -506,7 +528,9 @@ export default class LoomService extends TypertRemoteService {
     const call = this.stageRuntime.action(parsed)
     this.pending.add(call)
     void call.then(() => this.pending.delete(call), () => this.pending.delete(call))
-    return call
+    const task = await call
+    await this.releaseCompletedExecution(task)
+    return task
   }
 
   @Remote

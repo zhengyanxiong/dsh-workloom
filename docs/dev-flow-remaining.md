@@ -60,6 +60,9 @@ remaining work below is what the implementation still lacks.
   while a gate waits, and links the pending marker to the gate card.
 - A flow task waiting on a gate presents `review` in the task header, sidebar,
   project table and version graph without changing its catalog status.
+- Completing a task (final gate approval, or a human `transitionTask` to
+  `completed`) releases the execution rights its Sessions hold, so a finished
+  task no longer queues other tasks behind a workspace it will never write.
 - `typecheck`, `test`, `build`, `smoke` and `devflow:smoke` pass.
 
 ## Test-record findings (2026-12-13)
