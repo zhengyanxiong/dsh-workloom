@@ -137,8 +137,8 @@ const stages: Record<string, StagePolicy> = {
     playbook: playbook('test', '用冒烟和边界用例验证本次交付', [
       '从验收标准提取主路径，生成冒烟用例。',
       '从设计影响点生成边界/异常用例：空值、上限、权限、失败路径。',
-      '通过 Ouroboros 创建/执行用例，附真实 run id 或报告链接。',
-      '失败项要给出结论或修复说明。',
+      '用 ouroboros.create-run 执行 Ouroboros 中已存在的用例（caseName），用 get-run 轮询终态、get-report 取证。',
+      '在 ## 报告 里写真实 run_ id（必须 passed）；失败项要给出结论或修复说明。',
     ], [
       '冒烟覆盖主路径',
       '边界覆盖异常/空值/上限/权限',

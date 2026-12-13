@@ -108,10 +108,10 @@ export const BUILTIN_STAGE_PLAYBOOKS: Readonly<Record<string, BuiltinStagePlaybo
       extensionId: 'test',
       goal: '用真实执行证明改动满足验收标准',
       instructions: [
-        '1. 选择或创建能覆盖验收标准的用例。',
-        '2. 执行用例，保留 run id 或报告链接。',
-        '3. 通过时附证据；失败时解释原因或修复后重跑。',
-        '4. 不要编造 run id；没有执行就明确写未执行。',
+        '1. 先用 ouroboros.list-runs（onlyTask: true）看本任务已有的执行，再决定复用还是新建。',
+        '2. 用 ouroboros.create-run 执行 Ouroboros 里已存在的用例（caseName），用 ouroboros.get-run 轮询到终态。',
+        '3. 用 ouroboros.get-report 读取步骤、断言与失败项；把真实 run_ id 写进 ## 报告，且它必须是 passed。',
+        '4. 失败项逐条给结论；没有执行就明确写未执行，不要编造 run id。',
       ].join('\n'),
       doneCriteria: ['执行了绑定用例', '报告或 run id 可打开', '失败项有结论'],
       outputs: [

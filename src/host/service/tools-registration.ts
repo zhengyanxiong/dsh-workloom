@@ -7,6 +7,7 @@ import type { Catalog } from '../catalog.ts'
 import { dispatchExtensionForSession, type ExtensionDispatchDependencies } from './extension-dispatch.ts'
 import { registerAgentTools } from './agent-tools.ts'
 import type { LoomExtensionCall } from '../tools.ts'
+import type { LoomExtensionHost } from '../../api/extensions.ts'
 import type { StageRuntime } from './stage-runtime.ts'
 
 /** Host dependencies for the Agent tool registration. */
@@ -18,6 +19,7 @@ export interface ToolRegistrationDeps {
   readonly extensionDispatch: (catalog: Catalog) => ExtensionDispatchDependencies
   readonly findSessionBinding: (sessionId: string) => { readonly taskId: string } | undefined
   readonly stage: StageRuntime
+  readonly extensionHost: LoomExtensionHost
   readonly warn: (message: string) => void
 }
 
@@ -45,5 +47,5 @@ export function registerLoomTools(deps: ToolRegistrationDeps): void {
     void deps.stage.onReviewRequested(input).catch(error => {
       deps.warn(`loom: stage review request failed: ${String(error)}`)
     })
-  })
+  }, () => deps.extensionHost.listExtensions())
 }

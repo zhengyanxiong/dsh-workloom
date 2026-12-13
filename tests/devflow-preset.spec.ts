@@ -67,5 +67,11 @@ describe('built-in stage author skill', () => {
     }
     expect(skill).toContain('ouroboros.create-run')
     expect(skill).toContain('loom_request_review')
+    // The Agent must be able to call Ouroboros without reading the Workloom
+    // source: exact payloads plus a runtime inventory tool.
+    expect(skill).toContain('"caseName"')
+    expect(skill).toContain('"runId"')
+    expect(skill).toContain('loom_list_extensions')
+    expect(skill).toContain('test.check')
   })
 })

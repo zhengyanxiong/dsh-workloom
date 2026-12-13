@@ -38,16 +38,57 @@ For `requirement`, use the `requirement-author` skill instead.
 5. At a human gate, call `loom_request_review`; do not approve your own work.
 6. The human approves or rejects. A rejection returns feedback to the Session.
 
+## Extension API payloads
+
+Call every method through `loom_call_extension`. You do not need the Workloom
+source: the payload shapes are below, and `loom_list_extensions` returns the
+registered extension ids with each method's summary at runtime.
+
+Stage methods (extension id = stage id):
+
+| Method | Input | Output |
+|---|---|---|
+| `<stage>.submit` | `{ "content": "<markdown>", "expectedUpdatedAt"?: "<iso>" }` | `{ id, externalRef, updatedAt }` — identical content dedupes |
+| `<stage>.list` | `{}` | `{ items: [{ id, stageId, content, at, by, ... }] }` |
+| `<stage>.check` | `{}` or `{ "content": "<markdown>" }` | `{ ok, failures: [{ id, severity, message }] }` |
+
+## Ouroboros methods
+
+Extension id is `ouroboros`. The environment (`env_id`) and case scope come from
+the Ouroboros Master configuration; do not pass them.
+
+| Method | Input | Output |
+|---|---|---|
+| `ouroboros.create-run` | `{ "caseName": "<existing case id>" }` | `{ runId, caseName, status }` — `status` is `queued`/`running`/`passed`/`failed` |
+| `ouroboros.get-run` | `{ "runId": "run_..." }` | the same run shape |
+| `ouroboros.list-runs` | `{ "limit"?: 1..50, "onlyTask"?: true }` | run summaries for this Task |
+| `ouroboros.get-report` | `{ "runId": "run_..." }` | `{ summary, cases, environment }` |
+| `ouroboros.task-ref` | `{}` | `{ ref: "loom:<taskId>" }` |
+
+`create-run` starts a case that **already exists in Ouroboros**; it does not
+author or upload YAML. If the case is missing, author it with the
+`ouroboros-case-author` skill first, then run it here. `variables` are rejected.
+
 ## Test stage
 
 The `test` stage reuses the Ouroboros capability; it does not own a separate
 provider.
 
-1. Create/get a run with `ouroboros.create-run` / `ouroboros.get-report`.
-2. Summarize the run id, status and evidence in `## 执行结果` / `## 证据`.
-3. List every failed step, assertion or cleanup issue in `## 失败项`; write `无`
-   only when the report has no failures.
-4. Submit with `test.submit`, run `test.check`, then request review.
+1. Call `ouroboros.list-runs` with `{ "onlyTask": true }` to see what this Task
+   already executed.
+2. Start a real run with `ouroboros.create-run` (`{ "caseName": ... }`) or, when
+   a run already exists, take its id from `ouroboros.list-runs`.
+3. Poll `ouroboros.get-run` until it is no longer `queued`/`running`; never call
+   a run `passed` before the Master reports it.
+4. Read `ouroboros.get-report` for steps, assertions and failures.
+5. Put the real `run_...` id in `## 报告` and the observed outcome in
+   `## 执行结果` / `## 证据`; write `无` in `## 失败项` only when the report has
+   no failures.
+6. `test.check` extracts the **last** `run_...` id from `## 报告` and asks
+   Ouroboros whether it exists and passed. A missing id, a non-passed run or an
+   unreachable Master fails the check or degrades to human review — write the id
+   honestly instead of inventing one.
+7. Submit with `test.submit`, run `test.check`, then request review.
 
 ## Rules
 

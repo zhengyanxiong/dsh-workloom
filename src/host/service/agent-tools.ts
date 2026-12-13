@@ -6,6 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Catalog } from '../catalog.ts'
+import type { LoomExtensionInfo } from '../../api/extensions.ts'
 import { registerLoomAgentTools, type LoomExtensionCall, type LoomToolRegistrar } from '../tools.ts'
 
 /**
@@ -28,10 +29,11 @@ export function registerAgentTools(
     readonly taskId: string
     readonly basis?: string | undefined
   }) => void,
+  listExtensions?: () => readonly LoomExtensionInfo[],
 ): void {
   const attach = (registry: LoomToolRegistrar): void => {
     ctx.effect(
-      () => registerLoomAgentTools(registry, catalog, refresh, takeover, callExtension, onReview),
+      () => registerLoomAgentTools(registry, catalog, refresh, takeover, callExtension, onReview, listExtensions),
       'loom: register Agent tools',
     )
   }

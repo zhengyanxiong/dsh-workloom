@@ -155,6 +155,14 @@ the entries below will be released together.
 - The task extension section states that its switches apply to that task only
   and never change the global setting; the previous "task setting overrides
   global" wording read as if it rewrote the global switch.
+- `loom_list_extensions` gives the Agent the registered extension ids, method
+  ids and one-line summaries at runtime, so it no longer has to read the
+  Workloom source to discover an extension API. `loom_call_extension` points at
+  it in its description.
+- The stage skill documents the exact payloads for `<stage>.submit/list/check`
+  and every Ouroboros method, and states that `create-run` starts a case that
+  already exists in Ouroboros and that `test.check` verifies the last `run_...`
+  id in `## 报告`. The shipped test-stage instructions name the methods too.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved

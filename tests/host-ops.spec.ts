@@ -7,6 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import { createCatalog, type Catalog, type TaskRecord, type WorkspaceRecord } from '../src/host/catalog.ts'
 import { registerLoomAgentTools, type LoomToolDefinition } from '../src/host/tools.ts'
+import type { LoomExtensionId } from '../src/api/extensions.ts'
 import { resolveCommit } from '../src/git/workspace.ts'
 const exec = promisify(execFile)
 const dirs: string[] = []
@@ -69,6 +70,26 @@ async function rejection(call: Promise<unknown>): Promise<Error> {
   try { await call } catch (error) { return error as Error }
   throw new Error('expected the call to reject')
 }
+
+it('lists registered extension methods with their summaries for the Agent', async () => {
+  const { catalog } = await fixture()
+  const tools = registrar()
+  registerLoomAgentTools(tools, catalog, undefined, undefined, undefined, undefined, () => [{
+    extensionId: brandString<LoomExtensionId>('requirement'),
+    defaultEnabled: true,
+    activated: true,
+    methods: [{ method: 'requirement.submit', summary: '提交本阶段产物（Markdown）' }],
+    capabilities: [],
+  }])
+  const listed = tools.definitions.get('loom_list_extensions')!
+  const value = await listed.execute({}, context('session-agent') as never) as { extensions: readonly { extensionId: string; methods: readonly { method: string; summary?: string }[] }[] }
+  expect(value.extensions).toEqual([{
+    extensionId: 'requirement',
+    methods: [{ method: 'requirement.submit', summary: '提交本阶段产物（Markdown）' }],
+  }])
+  const rendered = listed.output.render({}, value).map(chunk => chunk.text).join('')
+  expect(rendered).toContain('requirement.submit — 提交本阶段产物（Markdown）')
+})
 
 it('records a review request with real evidence and keeps the task out of completed', async () => {
   const { dir, file, catalog } = await fixture()

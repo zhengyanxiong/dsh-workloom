@@ -219,6 +219,7 @@ export default class LoomService extends TypertRemoteService {
       extensionDispatch: target => this.extensionDispatch(target),
       findSessionBinding: sessionId => this.versionContext.findSessionBinding(brandString<Branded<'SessionId'>>(sessionId)),
       stage: this.stageRuntime,
+      extensionHost: this.extensionHost,
       warn: message => this.ctx.logger.warn(message),
     })
   }
