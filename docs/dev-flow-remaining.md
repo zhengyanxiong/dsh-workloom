@@ -54,7 +54,53 @@ remaining work below is what the implementation still lacks.
 - Test evidence: when the policy sets `requireRealRun`, the check reads the run
   id from the report section and asks Ouroboros whether it really passed;
   missing, running, failed or unverifiable runs fail or degrade accordingly.
+- Start is a review step: the stage brief is pre-filled into the composer with
+  the task description, and nothing runs until the human sends it.
+- The bottom stage pane attributes activity to stages, shows the approval basis
+  while a gate waits, and links the pending marker to the gate card.
+- A flow task waiting on a gate presents `review` in the task header, sidebar,
+  project table and version graph without changing its catalog status.
 - `typecheck`, `test`, `build`, `smoke` and `devflow:smoke` pass.
+
+## Test-record findings (2026-12-13)
+
+A manual six-stage run of the OAuth task produced six findings; all are
+addressed except the session-context one, which is analysed below.
+
+| Finding | Outcome |
+|---|---|
+| Output sections: unclear what "required" means and which box holds what | Field labels and hint rewritten; a required section is still enforced by `*.check` |
+| Profile card still says "used by 0 projects" after binding | Library re-reads on tab switch and after a binding write |
+| Start runs the Agent immediately | Start attaches quietly and pre-fills the brief; the human sends it |
+| Bottom pane too thin: no actor/stage/approval content, pending marker not clickable | Activity rows name the stage, a review strip lists the checks and artifact, the marker opens the gate |
+| Task reads "running" while the gate waits | Display status folds the gate in; the catalog status is untouched |
+| Session context filled up and the turn failed | See "Session context" below |
+
+### Session context
+
+The failing turn ended with `CONTEXT_WINDOW_EXCEEDED` after the session passed
+262K tokens over 135 steps. DSH mounts `compaction-basic` in `dsh-base`, yet the
+persisted session log records no `compaction/*` event, so no condensation ran:
+the overflow recovery either found no compactable range or its summarization
+request could not proceed. Loom cannot measure the routed model's window, so it
+does not try to compact on its own.
+
+What Loom does now:
+
+- Surface the failure: `loom/session-warning` reaches the client on
+  `turn/end` with `CONTEXT_WINDOW_EXCEEDED`, and the notice names the recovery
+  path ("New session" continues the same stage and re-receives the brief).
+- Keep stages resumable: attaching a new Session to a running stage re-sends
+  that stage's brief, so a fresh context loses no contract.
+
+What is still open:
+
+- Tune `compaction-basic` for the routed model (`thresholdRatio`,
+  `headroomTokens`, a per-model policy) and confirm condensation actually runs
+  for `longnows-deepseek/deepseek-flash`; the installed `dsh-base` mounts it
+  with defaults only.
+- Consider one Session per stage for long tasks, or a `/compact` prompt in the
+  stage panel, once the compaction behaviour on this route is verified.
 
 ## Remaining
 

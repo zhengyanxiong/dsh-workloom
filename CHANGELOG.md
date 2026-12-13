@@ -48,6 +48,18 @@ the entries below will be released together.
   profiles, conflicts, override count and revision, with explicit edit and
   unbind actions. Unbinding deletes the stored binding so the project falls back
   to the default.
+- Starting a task no longer sends the stage brief behind the user's back: the
+  attempt starts, the Session attaches quietly, and the composer is pre-filled
+  with the task description plus the current stage brief so it can be extended
+  before the Agent runs. `attachSession` accepts `quiet` to record an attachment
+  without prompting, and the new `stageBrief` Remote returns the text that would
+  be injected.
+- The bottom stage pane attributes every activity row to its stage, shows the
+  approval basis (checklist and submitted artifact) while a gate waits, and the
+  "awaiting you" marker scrolls the task detail to the gate card.
+- A turn that ends on the model context window raises `loom/session-warning`;
+  the Loom client reports it with the recovery path instead of leaving the user
+  at a dead end.
 
 - Built-in design, code, test, accept and delivery stage extensions with shared
   `submit`/`list`/`check` APIs; the check contract now comes from the resolved
@@ -113,6 +125,12 @@ the entries below will be released together.
   stage contracts are edited inside a development profile.
 - Stage summaries in the task pane show the current run number and policy
   revision.
+- A flow task whose current stage waits for a human now presents the `review`
+  business status in the task header, sidebar, project table and version graph.
+  The catalog status still stays `running`, so approval routing is unchanged.
+- Output sections in the profile editor label the section title, the section
+  brief and the required flag separately, and the hint states that a required
+  section is enforced by the stage check.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved
@@ -135,6 +153,9 @@ the entries below will be released together.
   each numbered task-detail section header sticks while that section scrolls.
 - Manual review requests stay disabled while the bound Agent Session is running
   or before a stage artifact exists.
+- The profile library re-reads profiles when the library tab is shown and after
+  a binding is saved or removed, so usage counts no longer stay at zero right
+  after binding.
 
 
 ### Added

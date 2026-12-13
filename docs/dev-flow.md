@@ -178,9 +178,14 @@ bind `builtin-default` or a copied profile explicitly.
 
 The stage machine injects one brief per stage entry:
 
-- when a Session joins a running stage;
+- when a Session joins a running stage, unless the attach is explicit `quiet`
+  (the task start does this so a human can extend the brief first);
 - when a human gate advances into the next stage;
 - on retry, fallback and resume.
+
+Starting a task therefore opens the Session with the task description and the
+current stage brief already in the composer. Nothing reaches the model until the
+user sends that message; `stageBrief` returns the same text for the client.
 
 The brief is rendered from the task's frozen `devPolicy` only. There is no second
 injection of the global stage playbook. References and examples are injected as
