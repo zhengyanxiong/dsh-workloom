@@ -18,8 +18,26 @@ Workloom 复用 DSH 原生的会话、Diff、输入框、模型选择、审批�
 | **任务工作台 / Task workbench** | **主题与设置 / Themes & Settings** |
 | <img src="assets/screenshots/task-session.png" width="100%" alt="A native Agent session opened from a Workloom task with Lock and version context"> | <img src="assets/screenshots/settings.png" width="100%" alt="Workloom appearance themes and workspace preferences"> |
 
-> 截图使用演示项目 “Nimbus Storefront” 和 “Orbit Console”；Screenshots use the demo projects “Nimbus Storefront” and “Orbit Console”.
+> 截图使用本地演示数据；Screenshots use local demo data.
 
+
+## dev-flow 开发流程
+
+1.0 的主线是 **dev-flow**：把一次开发任务拆成六个可验收阶段——需求 → 设计 → 实现 → 测试 → 验收 → 交付。
+
+- **可复用开发规范**：每个阶段定义目标、做法、输出章节、检查项和项目命令；内置 `builtin-default` 与 `backend-standard`，可复制、绑定项目、按优先级覆盖。
+- **阶段轨迹**：每次执行记录 run、会话、产物、检查结果和 gate；重试追加新 run，证据都留在任务里。
+- **人工 / 自动 gate**：逐阶段配置人工验收或自动检查；任务创建时冻结规范快照，后续修改不影响进行中的任务。
+- **真实测试**：测试阶段可接 Ouroboros，将 run id、断言和失败项写进报告。
+- **安全执行**：工作区 Lock + 执行权保证并行任务互不覆盖。
+
+| dev-flow 阶段 / Stage | 开发规范 / Profiles |
+| --- | --- |
+| <img src="assets/screenshots/dev-flow-task.png" width="100%" alt="Six-stage dev-flow task with the requirement artifact and Lock context"> | <img src="assets/screenshots/dev-flow-profiles.png" width="100%" alt="Dev-flow profiles bound to projects, with stage contracts and checks"> |
+
+开发流程页管理每个预设的六阶段编排、Persona 与 gate：
+
+<img src="assets/screenshots/dev-flow-flow.png" width="100%" alt="Dev-flow preset variants with stage order, personas and gates">
 
 ## 平台与扩展 / Platform and extensions
 
@@ -212,6 +230,10 @@ Highlights:
 - Workspace ownership allows one Agent at a time, with waiting, takeover and release.
 - Durable audit history and native token usage reporting.
 - Projects, versions and tasks remain editable after creation.
+
+### dev-flow
+
+Workloom 1.0 centers on a six-stage dev-flow: Requirement → Design → Implement → Test → Accept → Deliver. Each stage is governed by a reusable development profile (goal, instructions, required output sections, checks and project commands); runs, artifacts and gate decisions stay on the task, and the test stage can execute real cases through Ouroboros. Workspaces and execution rights keep parallel tasks isolated.
 
 ### Extensions
 
