@@ -288,6 +288,7 @@ the entries below will be released together.
 - A direct workspace whose Lock commit is absent now falls back to the empty
   tree, so work the Agent already committed still appears in the Diff instead
   of only untracked leftovers. Editor swap and `.DS_Store` files are ignored.
+- Automatic workspace repository directories no longer have extra subproject prefixes when they should not. Repositories sit at the root level when `subProjectId` is `default` or undefined, and only use subproject directories for a real subproject.
 - The Session header's "Task details" button now opens the task workbench from
   the Sessions tab instead of only closing the session panel and returning to
   the session list.
