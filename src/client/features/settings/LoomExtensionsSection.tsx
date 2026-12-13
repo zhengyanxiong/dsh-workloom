@@ -1,5 +1,5 @@
 /** Extension availability and contribution details shared by the settings page and the task workbench. */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import type { ExtensionCapability, LoomExtensionInfo, LoomExtensionTaskConfig, SetExtensionEnabledRequest } from 'dsh-workloom/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { Switch } from '../../ui/primitives.ts'

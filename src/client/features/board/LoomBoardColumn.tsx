@@ -1,5 +1,5 @@
 /** Draggable board column and task card used by the kanban surface. */
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type JSX } from 'react'
 import { extractMarkdownPlainText, IconBranchOutlineRegular, IconClockOutlineRegular, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { ProjectRecord, TaskRecord } from 'dsh-workloom/types'
 import type { BoardColumn } from './board.ts'

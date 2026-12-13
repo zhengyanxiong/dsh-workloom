@@ -2,6 +2,7 @@
  * Overview route: answer what is running, what needs review and what happened
  * recently using only committed catalog data.
  */
+import type { JSX } from 'react'
 import { IconCheckOutlineRegular, IconNewChatOutlineRegular, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskRecord } from 'dsh-workloom/types'
 import { AUDIT_LABEL } from '../../ui/labels.ts'

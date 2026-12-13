@@ -4,7 +4,7 @@
  * This is the S0 shell surface. Pages own their content; the top bar only
  * reports navigation and context intents.
  */
-import type { RefObject } from 'react'
+import type { RefObject, JSX } from 'react'
 import {
   IconBranchOutlineRegular, IconChecklistOutlineRegular, IconDownloadOutlineRegular,
   IconFolderOpenRegular, IconPanelLeftOutlineRegular, IconPlusOutlineRegular, IconSearchOutlineRegular,
@@ -35,7 +35,7 @@ export interface LoomTopbarProps {
   readonly asideOpen: boolean
   readonly createDisabledVersion: boolean
   readonly createDisabledTask: boolean
-  readonly newMenuRef: RefObject<HTMLDivElement>
+  readonly newMenuRef: RefObject<HTMLDivElement | null>
   readonly onToggleSidebar: () => void
   readonly onToggleSidebarCollapsed: () => void
   readonly onToggleMenu: () => void

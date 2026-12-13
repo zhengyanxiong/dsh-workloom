@@ -5,7 +5,7 @@
  * version repositories it misses, and offers the two acknowledged exits from an
  * incomplete coverage: generate a new Lock, or confirm a partial workspace.
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   GenerateLockRequest, Lock, ProjectRecord, VersionRecord, WorkspacePlan, WorkspacePlanRequest,

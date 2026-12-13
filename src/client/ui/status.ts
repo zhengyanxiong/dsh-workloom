@@ -1,5 +1,5 @@
 /** Business-state presentation shared by the board, cards and header. */
-import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TaskPriority } from 'dsh-workloom/types'
 import type { TaskStatus } from '../../domain/task.ts'
 import type { LoomKey } from '../shared/locales.ts'

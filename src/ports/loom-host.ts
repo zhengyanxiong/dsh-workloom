@@ -8,8 +8,9 @@
 import type { SessionBinding, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { DraftInitializationOptions, DraftInitializationResult } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
-import type { SessionWorkspacePathApplication } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { NativeFileApplication, WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
+import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+import type { FileDragActions } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   AttachSessionRequest, CatalogSnapshot, CleanupWorkspaceRequest, CommitWorkspaceRequest, CreateTaskRequest,
@@ -75,6 +76,8 @@ export interface LoomDevFlowPort {
  * Host catalog and native runtime capabilities owned by the registration context.
  */
 export interface LoomHostPort {
+  /** File-drag actions shared by the Workspace's image previews. */
+  readonly fileDrag: FileDragActions
   retainSession(id: SessionId): SessionReference
   /**
    * Opens a native resource when a session surface is mounted; false lets the caller use the
@@ -125,8 +128,10 @@ export interface LoomHostPort {
   listDirectory(path: string | undefined, signal: AbortSignal): Promise<RemoteResult<DirectoryListing>>
   requestDraftInitialization(binding: SessionBinding, options: DraftInitializationOptions): DraftInitializationResult
   createSessionInWorkspace(path: string, agentPreset?: string): Promise<SessionId>
+  /** Resolve the Workspace's blank Session and return it as the Loom selection. */
+  openWorkspaceSession(workspaceId: WorkspaceId): Promise<SessionId>
   openPath(path: string, action?: 'open' | 'reveal'): Promise<boolean>
-  openPathApplications(path: string, signal: AbortSignal): Promise<RemoteResult<readonly SessionWorkspacePathApplication[]>>
+  openPathApplications(path: string, signal: AbortSignal): Promise<RemoteResult<readonly NativeFileApplication[]>>
   openPathWith(path: string, application: string): Promise<boolean>
   readBytes(sessionId: SessionId, path: string, signal: AbortSignal): Promise<RemoteResult<WorkspaceFileBytes>>
   workspaceChanges(request: WorkspaceChangesRequest): Promise<RemoteResult<{ repositories: WorkspaceRepositoryChangesRecord[] }>>

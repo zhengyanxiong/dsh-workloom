@@ -64,7 +64,7 @@ dsh plugin --profile desktop add dsh-workloom@0.3.6
 
 然后重启 DSH。Web 端仅刷新浏览器不够，Host 和 Client 都需要重新加载插件。
 
-要求：DeepSeek Harness `>=0.2.1-rc.2 <0.3.0`，Node.js `>=22.19`。
+要求：DeepSeek Harness `>=0.3.0-rc.1 <0.4.0`，Node.js `^24.22.3 || >=26.13.1`。
 
 > 本机如果配置了只读镜像（例如 `registry.npmmirror.com`），镜像可能尚未同步新版本。安装时临时使用官方 registry：
 >
@@ -212,7 +212,7 @@ Workloom loads extensions through the public `dsh-workloom/extensions` contract:
 
 The Ouroboros integration shown in the four-view diagram is an internal reference implementation and is not published yet; its installation and configuration notes will ship with the release. Optional extensions are drawn with dashed boxes.
 
-Requirements: DSH `>=0.2.1-rc.2 <0.3.0`, Node.js `>=22.19`.
+Requirements: DSH `>=0.3.0-rc.1 <0.4.0`, Node.js `^24.22.3 || >=26.13.1`.
 
 ```bash
 dsh plugin --profile web add dsh-workloom@0.3.6

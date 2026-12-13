@@ -1,5 +1,5 @@
 /** Shared empty state for Loom lists and board columns. */
-import type { ReactNode } from 'react'
+import type { ReactNode, JSX } from 'react'
 import classes from './EmptyState.module.css'
 
 /** Props for the shared empty state. */

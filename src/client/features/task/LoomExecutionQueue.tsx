@@ -1,5 +1,5 @@
 /** Task-detail execution-session list: owner/waiting/idle grouping and queue reordering. */
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type JSX } from 'react'
 import { Button } from '../../ui/primitives.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ExecutionState } from 'dsh-workloom/types'

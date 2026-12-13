@@ -1,5 +1,5 @@
 /** Project route: one project's versions, workspaces, tasks and structure. */
-import { useState } from 'react'
+import { useState, type JSX } from 'react'
 import { IconBranchOutlineRegular, IconFolderOpenRegular, IconNewChatOutlineRegular, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskRecord, VersionRecord } from 'dsh-workloom/types'
 import { ACTOR_LABEL, AUDIT_LABEL } from '../../ui/labels.ts'

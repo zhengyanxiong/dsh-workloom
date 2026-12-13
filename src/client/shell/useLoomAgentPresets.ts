@@ -1,6 +1,6 @@
 /** Load Agent presets and localize their catalog copy. */
 import { useEffect, useRef, useState } from 'react'
-import type { BuiltInPresetCopyKey } from '@deepseek-ai/dsh-agent-preset-registry/display'
+import type { BuiltInPresetCopyKey } from '@deepseek-ai/dsh-agent-preset-registry/types'
 import { presetDisplayText } from '@deepseek-ai/dsh-agent-preset-registry/display'
 import type { AgentPresetOption } from '../../api/agent.ts'
 import type { LoomKey } from '../shared/locales.ts'
@@ -8,6 +8,7 @@ import type { LoomPanelProps } from '../LoomPanel.tsx'
 
 const PRESET_COPY: Readonly<Record<BuiltInPresetCopyKey, LoomKey>> = {
   presetStandardName: 'preset.standardName', presetStandardDescription: 'preset.standardDescription',
+  presetChatName: 'preset.chatName', presetChatDescription: 'preset.chatDescription',
   presetPtcName: 'preset.ptcName', presetPtcDescription: 'preset.ptcDescription',
   presetMinimalName: 'preset.minimalName', presetMinimalDescription: 'preset.minimalDescription',
   presetCordisName: 'preset.cordisName', presetCordisDescription: 'preset.cordisDescription',
@@ -29,7 +30,10 @@ export function useLoomAgentPresets(t: LoomPanelProps['t'], listAgentPresets: Lo
     listAgentPresets().then((result) => {
       if (!active || !result.ok) return
       setAgentPresets(result.value.presets.map((preset) => {
-        const copy = presetDisplayText(preset, key => t(PRESET_COPY[key]))
+        const copy = presetDisplayText(preset, key => {
+          const localeKey = PRESET_COPY[key]
+          return localeKey === undefined ? key : t(localeKey)
+        })
         return { ...preset, name: copy.name, ...(copy.description === undefined ? {} : { description: copy.description }) }
       }))
     }, () => { /* the project picker keeps the deployment default */ })

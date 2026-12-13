@@ -1,6 +1,6 @@
 /** Auto-wrap switch shared by every surface that shows a comparison. */
 import type { ReactNode } from 'react'
-import { IconNowrapFillRegular, IconWrapFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconNowrapFillRegular, IconWrapFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { COLORS } from './tokens.ts'
 import type { LoomKey } from '../shared/locales.ts'
 

@@ -3,7 +3,7 @@
  * the task context panel when no preview is open.
  */
 import type { CSSProperties, ReactNode } from 'react'
-import { Button, IconCloseOutlineRegular } from '../ui/primitives.ts'
+import { Button, IconCloseOutlineRegular, type FileDragActions } from '../ui/primitives.ts'
 import { COLORS } from '../ui/tokens.ts'
 import { metaLine } from '../ui/styles.ts'
 import type { LoomPreviewTarget, LoomReviewTarget } from '../features/preview/preview.ts'
@@ -40,6 +40,8 @@ export interface LoomAsideBodyProps {
   readonly readFile: ReadWorkspaceFile
   readonly readBytes: ReadWorkspaceFileBytes
   readonly openPath: (path: string, action?: 'open' | 'reveal') => Promise<boolean>
+  /** File-drag actions used by Markdown image previews. */
+  readonly fileDrag: FileDragActions
   readonly applications: ReadWorkspaceApplications
   readonly openWith: (path: string, application: string) => Promise<boolean>
   readonly onOpenReviewFile: (path: string) => void
@@ -60,7 +62,7 @@ export interface LoomAsideBodyProps {
  */
 export function LoomAsideBody({
   t, review, preview, previewFileMode, workspaceId, workspaceRoot, attemptId, sessionId,
-  loadChanges, readFile, readBytes, openPath, applications, openWith, onOpenReviewFile,
+  loadChanges, readFile, readBytes, openPath, applications, openWith, fileDrag, onOpenReviewFile,
   onClose, fullscreen, onToggleFullscreen, wrap, onToggleWrap, context,
 }: LoomAsideBodyProps): ReactNode {
   if (review !== undefined) {
@@ -110,6 +112,7 @@ export function LoomAsideBody({
       readFile={readFile}
       readBytes={readBytes}
       openPath={openPath}
+      fileDrag={fileDrag}
       applications={applications}
       openWith={openWith}
       onClose={onClose}

@@ -4,6 +4,7 @@
  * Theme selection only swaps the `data-theme` attribute on the Loom shell; DSH
  * itself keeps its own theme because the variables are scoped to the Loom tree.
  */
+import type { JSX } from 'react'
 import { cssText as themeCss } from './tokens.module.css'
 import { cssText as bridgeCss } from './LoomTheme.module.css'
 import { cssText as topbarCss } from '../shell/LoomTopbar.module.css'

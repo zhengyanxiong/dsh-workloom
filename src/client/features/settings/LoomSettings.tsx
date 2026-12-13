@@ -1,5 +1,5 @@
 /** Loom-local preferences and the shared setting-row controls. */
-import type { ReactNode } from 'react'
+import type { ReactNode, JSX } from 'react'
 import type { LoomThemePreference } from '../../theme/selection.ts'
 import { LoomSelect, type LoomSelectOption } from '../../ui/Select.tsx'
 import { DEV_FLOW_STAGE_IDS, type TaskFlowStageDraft } from '../devflow/index.ts'

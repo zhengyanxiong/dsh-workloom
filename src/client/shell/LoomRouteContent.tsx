@@ -1,7 +1,7 @@
 /**
  * Route content for the Loom workbench shell.
  */
-import type { CSSProperties, Dispatch, SetStateAction } from 'react'
+import type { CSSProperties, Dispatch, SetStateAction, JSX } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { AuditEntry, CatalogSnapshot, LoomExtensionTaskConfig, ProjectRecord, TaskPriority, TaskRecord, VersionRecord } from 'dsh-workloom/types'

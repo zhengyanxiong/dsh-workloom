@@ -4,6 +4,7 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import contribution from 'dsh-workloom/remote'
+import type {} from '@deepseek-ai/dsh-client-ui-file-drag/client'
 import { createLoomHost } from './host-adapter.ts'
 import { installLoomSurface, installResourceRouting } from './client-surface.ts'
 import { pushLoomNotice } from '../../client/shared/feedback.ts'
@@ -24,7 +25,7 @@ export function installLoomClient(ctx: ClientContext): void {
   // "without inject" when it is omitted, even though api-remotes mounts it.
   ctx.inject([
     'slots', 'locale', 'sessions', 'workspaces', 'sidebarRight', 'layout',
-    'remote.loom', 'remote.loomDevFlow', 'remote.loomDevProfiles', 'remote.session', 'remote.workspaceFiles', 'remote.agentPresets', 'remote.directoryPicker',
+    'remote.loom', 'remote.loomDevFlow', 'remote.loomDevProfiles', 'remote.session', 'remote.desktopFiles', 'remote.workspaceFiles', 'remote.agentPresets', 'remote.directoryPicker', 'fileDrag',
   ], (ui) => {
     ui.effect(() => ui.locale.register(NS, { en, zh }), 'loom: dictionary')
     const t = ui.locale.bind(NS)

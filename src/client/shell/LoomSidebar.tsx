@@ -1,7 +1,7 @@
 /** Loom left sidebar: pinned projects, project tree and the session lists. */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { CatalogSnapshot, ProjectRecord, TaskRecord, VersionRecord } from 'dsh-workloom/types'
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type JSX } from 'react'
 import { Button, IconPinFillRegular, IconPlusOutlineRegular } from '../ui/primitives.ts'
 import { COLORS } from '../ui/tokens.ts'
 import { metaLine, select } from '../ui/styles.ts'

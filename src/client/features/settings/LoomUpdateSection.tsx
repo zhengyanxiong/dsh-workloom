@@ -1,5 +1,5 @@
 /** About & updates: the built-in version plus an npm registry check. */
-import { useState } from 'react'
+import { useState, type JSX } from 'react'
 import type { LoomKey } from '../../shared/locales.ts'
 import { LOOM_VERSION } from '../../shared/version.ts'
 import { LoomButton } from '../../ui/Button.tsx'

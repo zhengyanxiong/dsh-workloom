@@ -1,4 +1,5 @@
 /** Session header: task context pills and the workbench navigation actions. */
+import type { JSX } from 'react'
 import { IconCloseOutlineRegular } from '../../ui/primitives.ts'
 import type { TaskPriority } from 'dsh-workloom/types'
 import type { TaskStatus } from '../../../domain/task.ts'

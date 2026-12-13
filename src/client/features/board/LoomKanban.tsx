@@ -1,5 +1,5 @@
 /** Board page: status columns, a dense list and the task evidence behind each row. */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { IconFolderCloseRegular, IconPlusOutlineRegular, IconSlidersTwoOutlineRegular } from '../../ui/primitives.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskRecord } from 'dsh-workloom/types'
 import type { BoardColumn } from './board.ts'

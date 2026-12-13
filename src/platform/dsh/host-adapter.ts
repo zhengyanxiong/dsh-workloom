@@ -8,8 +8,9 @@ import type { SessionBinding } from '@deepseek-ai/dsh-api-session-controller/cli
 import type { DraftInitializationOptions, DraftInitializationResult } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-api-gateway/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
-import type { SessionWorkspacePathApplication } from '@deepseek-ai/dsh-api-session-controller/types'
-import type { WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
+import type { NativeFileApplication, WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
+import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+import type {} from '@deepseek-ai/dsh-client-ui-file-drag/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   AttachSessionRequest, CleanupWorkspaceRequest, CommitWorkspaceRequest, CreateTaskRequest, CreateVersionRequest,
@@ -49,7 +50,8 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     return result
   }
   return {
-    retainSession: id => ui.sessions.retain(id, { source: 'loom' }),
+    fileDrag: ui.fileDrag.actions,
+    retainSession: id => ui.sessions.retain(id, { source: 'loom', facets: { conversation: true } }),
     openResource: (address: string): boolean => {
       // A global main panel has no mounted native Session surface, so the
       // native right sidebar deliberately rejects writes; let Loom fall back.
@@ -134,9 +136,9 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     },
     readFile: (sessionId, path, offset, signal): Promise<RemoteResult<WorkspaceFileText>> => ui.remote.workspaceFiles.read(sessionId, path, { offset }, signal),
     readBytes: (sessionId, path, signal): Promise<RemoteResult<WorkspaceFileBytes>> => ui.remote.workspaceFiles.readBytes(sessionId, path, {}, signal),
-    openPathApplications: (path, signal): Promise<RemoteResult<readonly SessionWorkspacePathApplication[]>> => ui.remote.session.workspacePathApplications({ path }, signal),
+    openPathApplications: (path, signal): Promise<RemoteResult<readonly NativeFileApplication[]>> => ui.remote.desktopFiles.applications({ path }, signal),
     openPathWith: async (path, application) => {
-      const result = await ui.remote.session.openWorkspacePath({ path, application })
+      const result = await ui.remote.desktopFiles.open({ path, application })
       return result.ok
     },
     commitWorkspace: (request: CommitWorkspaceRequest) => ui.remote.loom.commitWorkspace(request),
@@ -174,8 +176,9 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
       const workspace = await ui.workspaces.create({ path })
       return ui.sessions.create({ workspaceId: workspace.workspaceId, ...(agentPreset === undefined ? {} : { agentPreset }) })
     },
+    openWorkspaceSession: async (workspaceId: WorkspaceId) => ui.sessions.create({ workspaceId }),
     openPath: async (path, action = 'open') => {
-      const result = await ui.remote.session.openWorkspacePath(action === 'reveal' ? { path, action } : { path })
+      const result = await ui.remote.desktopFiles.open(action === 'reveal' ? { path, action } : { path })
       return result.ok
     },
   }

@@ -52,7 +52,7 @@ export interface RecentSessionInput {
   /** Empty sessions add noise; the sidebar lists only started conversations. */
   readonly blank?: boolean
   /** Subagent Sessions are not user workbench conversations. */
-  readonly origin?: 'subagent'
+  readonly origin?: 'subagent' | 'side' | 'rewind'
 }
 
 /** One running or attached Session with its owning task context. */

@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   CodeBlock, FileTypeIcon, IconChevronDownOutlineRegular, IconCloseOutlineRegular, IconFolderOpenRegular, IconFullscreenOutlineRegular, ImageLightbox, MarkdownDelegateProvider, MarkdownText, Menu, PathLabel, languageForPath, type MenuEntry,
-  type ImageLightboxLabels,
+  type FileDragActions, type ImageLightboxLabels,
 } from '../../ui/primitives.ts'
 import { useMarkdownLabels } from '../../ui/LoomMarkdown.tsx'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { SessionWorkspacePathApplication } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { NativeFileApplication } from '@deepseek-ai/dsh-api-workspace-files/types'
 import type { WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceFileChangeRecord, WorkspaceRepositoryChangesRecord } from 'dsh-workloom/types'
@@ -23,7 +23,7 @@ type Translate = (key: LoomKey) => string
 /** One page of a workspace file, as the native workspace-files Remote returns it. */
 export type ReadWorkspaceFile = (sessionId: SessionId, path: string, offset: number, signal: AbortSignal) => Promise<RemoteResult<WorkspaceFileText>>
 export type ReadWorkspaceFileBytes = (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<RemoteResult<WorkspaceFileBytes>>
-export type ReadWorkspaceApplications = (path: string, signal: AbortSignal) => Promise<RemoteResult<readonly SessionWorkspacePathApplication[]>>
+export type ReadWorkspaceApplications = (path: string, signal: AbortSignal) => Promise<RemoteResult<readonly NativeFileApplication[]>>
 
 /** Inputs for the aside's single-file preview. */
 export interface LoomFilePreviewProps {
@@ -34,6 +34,8 @@ export interface LoomFilePreviewProps {
   /** Attempt whose start HEAD is the comparison baseline. */
   readonly attemptId?: string | undefined
   readonly sessionId: SessionId | undefined
+  /** File-drag actions used by Markdown image previews. */
+  readonly fileDrag: FileDragActions
   readonly filePath: string
   /** Tab selected when the preview opens. Defaults to the change view. */
   readonly initialMode?: 'diff' | 'file'
@@ -173,7 +175,7 @@ function fileNameOf(path: string): string {
   return path.replaceAll('\\', '/').split('/').at(-1) ?? path
 }
 
-function ApplicationIcon({ application }: { application: SessionWorkspacePathApplication }): ReactNode {
+function ApplicationIcon({ application }: { application: NativeFileApplication }): ReactNode {
   const [failed, setFailed] = useState(false)
   if (application.icon === null || application.icon === undefined || application.icon === '' || failed) {
     return <span style={appBadge} aria-hidden>{application.name.slice(0, 2).toUpperCase()}</span>
@@ -184,7 +186,7 @@ function ApplicationIcon({ application }: { application: SessionWorkspacePathApp
 function FileOpenControl({ t, path, applications, openPath, openWith }: {
   t: Translate
   path: string
-  applications: readonly SessionWorkspacePathApplication[]
+  applications: readonly NativeFileApplication[]
   openPath?: ((path: string, action?: 'open' | 'reveal') => Promise<boolean>) | undefined
   openWith?: ((path: string, application: string) => Promise<boolean>) | undefined
 }): ReactNode {
@@ -215,7 +217,7 @@ function FileOpenControl({ t, path, applications, openPath, openWith }: {
  * @returns the selected preview, or the state that explains why it is unavailable.
  */
 export function LoomFilePreview({
-  t, workspaceId, workspaceRoot, attemptId, sessionId, filePath, initialMode = 'diff', loadChanges, readFile,
+  t, workspaceId, workspaceRoot, attemptId, sessionId, filePath, fileDrag, initialMode = 'diff', loadChanges, readFile,
   readBytes, openPath, applications, openWith, onClose, fullscreen, onToggleFullscreen, wrap, onToggleWrap,
 }: LoomFilePreviewProps): ReactNode {
   const [mode, setMode] = useState<'diff' | 'file'>(initialMode)
@@ -223,7 +225,7 @@ export function LoomFilePreview({
   const [fileText, setFileText] = useState<FileText>({ kind: 'loading' })
   const [image, setImage] = useState<{ readonly kind: 'loading' } | { readonly kind: 'ready'; readonly url: string; readonly mediaType: string } | { readonly kind: 'error' }>()
   const [lightbox, setLightbox] = useState(false)
-  const [applicationsState, setApplicationsState] = useState<readonly SessionWorkspacePathApplication[]>([])
+  const [applicationsState, setApplicationsState] = useState<readonly NativeFileApplication[]>([])
   const [markdownImages, setMarkdownImages] = useState<ReadonlyMap<string, string>>(new Map())
   const [zoom, setZoom] = useState(1)
   const kind = fileViewKind(filePath)
@@ -307,9 +309,10 @@ export function LoomFilePreview({
     resolve: (value: string): string | undefined => markdownImages.get(value),
   }), [markdownImages])
   const markdownFileImages = useMemo(() => ({
+    fileDrag,
     resolve: (value: string): string | undefined => markdownImages.get(value),
     labels: { ...lightboxLabels, open: t('diff.imagePreview'), loading: t('diff.fileLoading'), failed: t('state.error') },
-  }), [markdownImages, lightboxLabels, t])
+  }), [fileDrag, markdownImages, lightboxLabels, t])
   const tabs = <div role="tablist" aria-label={t('diff.preview')} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 10px', borderBottom: '0.5px solid var(--dsw-alias-border-l4)', flex: 'none' }}>
     <button type="button" role="tab" aria-selected={mode === 'diff'} onClick={() => setMode('diff')} style={{ border: 'none', borderRadius: 5, padding: '3px 8px', background: mode === 'diff' ? 'var(--dsw-alias-bg-layer-3)' : 'transparent', color: mode === 'diff' ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)', cursor: 'pointer', font: 'inherit', fontSize: 'var(--text-small-size)' }}>{t('diff.tabDiff')}</button>
     <button type="button" role="tab" aria-selected={mode === 'file'} onClick={() => setMode('file')} style={{ border: 'none', borderRadius: 5, padding: '3px 8px', background: mode === 'file' ? 'var(--dsw-alias-bg-layer-3)' : 'transparent', color: mode === 'file' ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)', cursor: 'pointer', font: 'inherit', fontSize: 'var(--text-small-size)' }}>{t('diff.tabFile')}</button>

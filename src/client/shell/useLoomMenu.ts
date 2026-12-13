@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetSta
 export interface LoomMenuState {
   readonly menuOpen: boolean
   readonly setMenuOpen: Dispatch<SetStateAction<boolean>>
-  readonly newMenuRef: RefObject<HTMLDivElement>
+  readonly newMenuRef: RefObject<HTMLDivElement | null>
 }
 
 /**

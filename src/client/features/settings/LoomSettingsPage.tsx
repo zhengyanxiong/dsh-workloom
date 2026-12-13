@@ -1,5 +1,5 @@
 /** Settings route: appearance themes and the browser-local workbench defaults. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { IconCheckOutlineRegular, IconChevronLeftOutlineRegular, Switch } from '../../ui/primitives.ts'
 import type { ProjectRecord } from 'dsh-workloom/types'
 import { FONT_SIZES, SESSION_LIMITS, SelectField, SettingRow, WIP_LIMITS, type LoomPreferences } from './LoomSettings.tsx'

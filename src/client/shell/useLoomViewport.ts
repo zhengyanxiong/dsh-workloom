@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 
 /** Measured shell sizes used by responsive layout and resize handles. */
 export interface LoomViewportState {
-  readonly rootRef: RefObject<HTMLDivElement>
+  readonly rootRef: RefObject<HTMLDivElement | null>
   readonly loomWidth: number
   readonly viewport: { readonly width: number; readonly height: number }
 }

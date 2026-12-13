@@ -122,6 +122,10 @@ the entries below will be released together.
 
 ### Changed
 
+- Upgrade to DeepSeek Harness `0.3.0-rc.1`: React 19 and Node.js 24.22.3 baselines,
+  Session data/store and `desktopFiles` Remote APIs, `ui-session-status` for
+  `useSessionStatus`, `/client` specifiers for the dynamic UI packages, and regenerated
+  Typert declarations with their declaration map.
 - Stage checks now read the resolved project policy: required output sections come
   from the stage policy, while content-evidence patterns stay code-owned. The
   hardcoded per-stage section lists and `requirement-parse` are gone.

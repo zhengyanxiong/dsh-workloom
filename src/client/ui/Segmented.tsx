@@ -1,5 +1,5 @@
 /** Reusable segmented control for dense view switches. */
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, JSX } from 'react'
 import classes from './Segmented.module.css'
 
 /** One segment shown by the control. */

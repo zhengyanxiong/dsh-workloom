@@ -1,6 +1,6 @@
 /** Task status dot: only a Session that is actually running may animate. */
 import type { CSSProperties, ReactNode } from 'react'
-import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
+import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TaskStatus } from '../../domain/task.ts'
 import { COLORS } from './tokens.ts'
 import { STATUS_DOT } from './status.ts'

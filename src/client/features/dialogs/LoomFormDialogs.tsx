@@ -1,5 +1,5 @@
 /** Loom create/edit forms, directory picker and project delete dialogs. */
-import type { CSSProperties, Dispatch, SetStateAction } from 'react'
+import type { CSSProperties, Dispatch, SetStateAction, JSX } from 'react'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { AgentPresetOption } from '../../../api/agent.ts'

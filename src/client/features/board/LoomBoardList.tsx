@@ -1,5 +1,5 @@
 /** Dense status-grouped list view for the board. */
-import { useMemo } from 'react'
+import { useMemo, type JSX } from 'react'
 import { extractMarkdownPlainText, IconPlusOutlineRegular } from '../../ui/primitives.ts'
 import type { CatalogSnapshot, ProjectRecord, TaskRecord } from 'dsh-workloom/types'
 import type { BoardColumn } from './board.ts'

@@ -2,8 +2,8 @@
 import { createContext, useContext, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import type { GlobalStandardProps, InjectFace, PropsRenderFactories, SessionStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
-import type { ConversationViewsProps, ViewTab } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { GlobalStandardProps, InjectFace, PropsRenderFactories, SessionStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { ConversationViewsProps, ViewTab, WorkspaceSelectedHandler } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { COLORS } from '../../ui/tokens.ts'
 
 /** A conversation view with optional owner authorization metadata. */
@@ -33,6 +33,8 @@ interface ConversationEmbedInjected {
     /** Registered native conversation views, with their localized labels. */
     readonly conversationViews: ObservableSnapshot<readonly (ViewTab | LoomConversationView)[]>
   }
+  /** Show the blank Session of a Workspace picked in the Hero. */
+  readonly openWorkspace: WorkspaceSelectedHandler
 }
 
 /** Props supplied by the session-scoped Loom conversation slot. */
@@ -85,7 +87,7 @@ const tabStyle: CSSProperties = {
  * @returns The native embedded conversation surface.
  */
 export function ConversationEmbed({
-  sessionId, useSession, useConversation, useSessions, useConversationViews, renderFactorySlot,
+  sessionId, useSession, useConversation, useSessions, useConversationViews, renderFactorySlot, openWorkspace,
 }: ConversationEmbedProps) {
   const session = useSession(value => value)
   const conversation = useConversation(value => value)
@@ -123,7 +125,7 @@ export function ConversationEmbed({
         </div>
       )}
       <ViewIdContext.Provider value={activeView?.id}>
-        {renderFactorySlot('conversation.content', { variant: 'embedded', phase, hero }, { slots: { views: NativeViewHost } })}
+        {renderFactorySlot('conversation.content', { variant: 'embedded', phase, hero, onWorkspaceSelected: openWorkspace }, { slots: { views: NativeViewHost } })}
       </ViewIdContext.Provider>
     </>
   )

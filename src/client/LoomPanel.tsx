@@ -1,7 +1,8 @@
 /** Loom workbench shell: project tree, native conversation, context and kanban. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime, SessionProviderComponent } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime, SessionProviderComponent } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
 import type {
@@ -13,6 +14,7 @@ import { LoomBottomPanel } from './shell/LoomBottomPanel.tsx'
 import { StageFlowPane } from './features/devflow/index.ts'
 import { LoomResizeHandle } from './shell/LoomResizeHandle.tsx'
 import { LoomAsideBody } from './shell/LoomAsideBody.tsx'
+import { onSessionSelection } from './shared/session-selection.ts'
 import { LoomTopbar } from './shell/LoomTopbar.tsx'
 import { LOOM_ROOT_CLASS, LoomThemeStyles } from './theme/LoomTheme.tsx'
 import { resolveLoomTheme } from './theme/selection.ts'
@@ -79,7 +81,7 @@ export type LoomPanelProps = PropsRuntime<'main'> & InjectFace<LoomInjected> & P
  * @param props - locale, native catalog, session acquisition, catalog actions, and renderer seats.
  * @returns the whole Loom page.
  */
-export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, openResource, loadSnapshot, createProject, updateProject, deleteProject, createVersion, updateVersion, deleteVersion, createTask, updateTask, deleteTask, generateLock, prepareWorkspace, prepareWorkspaceSilent, inspectWorkspacePlan, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory, listDirectory, requestDraftInitialization, startAttempt, attachSession, registerTemporarySession, listAgentPresets, listExtensions, setExtensionEnabled, ouroborosConfig, updateOuroborosConfig, devFlow, transitionTask, stageAction, stageBrief, createSessionInWorkspace, openPath, openPathApplications, openPathWith, workspaceChanges, workspaceChangeCount, workspaceStatus, workflowRuns, restoreWorkspaceArtifact, readFile, readBytes, commitWorkspace, updateWorkspace, deleteWorkspace, cleanupWorkspace, cleanupWorkspaceSilent, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, forkSession, archivedSessionIds: readArchivedSessionIds, archiveSession, unarchiveSession, jobs, SessionProvider, renderSlot }: LoomPanelProps) {
+export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fileDrag, openResource, loadSnapshot, createProject, updateProject, deleteProject, createVersion, updateVersion, deleteVersion, createTask, updateTask, deleteTask, generateLock, prepareWorkspace, prepareWorkspaceSilent, inspectWorkspacePlan, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory, listDirectory, requestDraftInitialization, startAttempt, attachSession, registerTemporarySession, listAgentPresets, listExtensions, setExtensionEnabled, ouroborosConfig, updateOuroborosConfig, devFlow, transitionTask, stageAction, stageBrief, createSessionInWorkspace, openPath, openPathApplications, openPathWith, workspaceChanges, workspaceChangeCount, workspaceStatus, workflowRuns, restoreWorkspaceArtifact, readFile, readBytes, commitWorkspace, updateWorkspace, deleteWorkspace, cleanupWorkspace, cleanupWorkspaceSilent, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, forkSession, archivedSessionIds: readArchivedSessionIds, archiveSession, unarchiveSession, jobs, SessionProvider, renderSlot }: LoomPanelProps) {
   const sessions = useSessions(state => state)
   // Native Session status is immediate, so the Host-listed running set drives
   // catalog refresh: a start or stop re-reads the catalog without a tick.
@@ -309,6 +311,9 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
     setProject, setVersion, setTask, setSelected, setExecutionSession,
     setView, setPaletteOpen, navigate, retrySession, openCreate,
   })
+  const selectSessionRef = useRef(selectSession)
+  useEffect(() => { selectSessionRef.current = selectSession }, [selectSession])
+  useEffect(() => onSessionSelection(id => { selectSessionRef.current(id) }), [])
   const temporary: LoomTemporaryActions = {
     pickDirectory: chooseDirectory,
     createSessionInWorkspace,
@@ -569,6 +574,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
           loadChanges={workspaceChanges}
           readFile={readFile}
           readBytes={readBytes}
+          fileDrag={fileDrag}
           openPath={openPath}
           applications={openPathApplications}
           openWith={openPathWith}

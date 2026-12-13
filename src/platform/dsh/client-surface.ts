@@ -9,9 +9,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type { ViewTab } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { ViewTab, WorkspaceSelectedHandler } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
+import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { LoomPanel } from '../../client/LoomPanel.tsx'
 import type { LoomHostPort } from '../../ports/loom-host.ts'
 import { readPreferences } from '../../client/features/settings/LoomSettings.tsx'
@@ -19,6 +19,7 @@ import { LoomMark } from '../../client/ui/LoomMark.tsx'
 import { LoomNoticeHost } from '../../client/ui/LoomNoticeHost.tsx'
 import { ConversationEmbed } from '../../client/features/session/ConversationEmbed.tsx'
 import { installOuroborosView } from './ouroboros-view.ts'
+import { requestSessionSelection } from '../../client/shared/session-selection.ts'
 import { openFilePreview, openReviewPreview, routeLoomResource } from '../../client/features/preview/preview.ts'
 import { NS } from '../../client/shared/locales.ts'
 import type { LoomUi, Translate } from './ui.ts'
@@ -81,9 +82,14 @@ export function installLoomSurface(
       disposeLocale()
     }
   }, 'loom: conversation views')
+  const openWorkspace: WorkspaceSelectedHandler = async (workspaceId, adopt) => {
+    const sessionId = await host.openWorkspaceSession(workspaceId)
+    adopt(sessionId)
+    requestSessionSelection(sessionId)
+  }
   ui.slots.inject('loom.conversation', () => ui.slots.register({
     name: 'loom.conversation',
-    inject: () => ({ hooks: { conversationViews } }),
+    inject: () => ({ hooks: { conversationViews }, openWorkspace }),
   }, ConversationEmbed))
   ui.slots.inject('sidebar.panellist', () => ui.slots.register({
     name: 'sidebar.panellist', id: PANEL_ID, order: 6, locale: NS, label: () => t('panel'),
