@@ -190,3 +190,44 @@
   font-family: var(--font-mono);
   font-size: var(--text-nano-size);
 }
+
+/* Creating an environment for a project that has none. */
+.envCreate {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface);
+  color: var(--color-warning);
+  font: inherit;
+  font-size: var(--text-small-size);
+  cursor: pointer;
+}
+
+.envCreate:hover {
+  background: var(--color-warning-soft);
+}
+
+.envForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line-soft);
+}
+
+.envField {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.envActions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

@@ -45,6 +45,7 @@ export const inspectWorkspaceRequest = z.strictObject({ path: nonempty, versionI
 export const attemptRequest = z.strictObject({ taskId: nonempty, workspaceId: nonempty, allowBusy: z.boolean().optional() })
 export const sessionRequest = z.strictObject({ taskId: nonempty, sessionId: nonempty, quiet: z.boolean().optional() })
 export const stageBriefRequest = z.strictObject({ taskId: nonempty })
+export const ouroborosEnvironmentRequest = z.strictObject({ projectId: nonempty, envId: nonempty, name: nonempty, baseUrl: nonempty, stage: nonempty.optional(), allowPrivate: z.boolean().optional(), verifySsl: z.boolean().optional() })
 export const temporarySessionRequest = z.strictObject({ sessionId: nonempty, workspacePath: nonempty })
 export const forgetTemporarySessionRequest = z.strictObject({ sessionId: nonempty })
 export const transitionRequest = z.strictObject({ taskId: nonempty, target: z.enum(['pending', 'running', 'review', 'completed', 'failed']), actor: z.enum(['human', 'agent']), basis: z.string().max(2000).optional() })

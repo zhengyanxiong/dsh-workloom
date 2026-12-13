@@ -9,6 +9,7 @@ import type {
 import { createOuroborosClient, validateOuroborosConfig } from './provider.ts'
 import { OUROBOROS_EXTENSION_ID } from '../../../api/ouroboros.ts'
 import type {
+  CreateOuroborosEnvironmentRequest,
   CreateOuroborosRunInput,
   ListOuroborosRunsInput,
   OuroborosCaseLint,
@@ -306,6 +307,13 @@ const taskRefApi = (): ControlledApiDefinition<Record<string, never>, OuroborosT
   handle: (_input, caller) => ({ ref: scopeOf(caller.taskId) }),
 })
 
+const createEnvironmentApi = (provider: OuroborosProvider): ControlledApiDefinition<CreateOuroborosEnvironmentRequest, OuroborosEnvironment> => ({
+  method: 'ouroboros.create-environment',
+  summary: '为项目创建环境（用例运行必需）；需要 Ouroboros 管理权限',
+  parse: parseCreateEnvironmentInput,
+  handle: input => provider.createEnvironment(input),
+})
+
 const listProjectsApi = (provider: OuroborosProvider): ControlledApiDefinition<Record<string, never>, readonly OuroborosProject[]> => ({
   method: 'ouroboros.list-projects',
   summary: '列出 Ouroboros 项目；创建用例前确认目标项目存在',
@@ -352,6 +360,44 @@ const createCaseApi = (provider: OuroborosProvider): ControlledApiDefinition<
 })
 
 /**
+ * Validate one create-environment request.
+ *
+ * Creating an environment writes to the Master, so every field the API needs is
+ * checked here instead of at the UI: ids follow the Ouroboros naming rule, and
+ * the base URL is the service under test.
+ *
+ * @param input - decoded payload.
+ * @returns the validated request.
+ */
+export const parseCreateEnvironmentInput = (input: unknown): CreateOuroborosEnvironmentRequest => {
+  if (!isRecord(input)) throw invalidInput('create-environment input is invalid')
+  const allowed = ['projectId', 'envId', 'name', 'baseUrl', 'stage', 'allowPrivate', 'verifySsl']
+  if (Object.keys(input).some(key => !allowed.includes(key))) throw invalidInput('create-environment input has unknown fields')
+  const projectId = requireIdent(input.projectId, 'projectId')
+  const envId = requireIdent(input.envId, 'envId')
+  if (typeof input.name !== 'string' || input.name.trim() === '' || input.name.length > 200) throw invalidInput('name is invalid')
+  if (typeof input.baseUrl !== 'string' || !/^https?:\/\/\S+$/u.test(input.baseUrl) || input.baseUrl.length > 500) {
+    throw invalidInput('baseUrl is invalid')
+  }
+  if (input.stage !== undefined && (typeof input.stage !== 'string' || input.stage.trim() === '' || input.stage.length > 50)) {
+    throw invalidInput('stage is invalid')
+  }
+  const allowPrivate = input.allowPrivate
+  const verifySsl = input.verifySsl
+  if (allowPrivate !== undefined && typeof allowPrivate !== 'boolean') throw invalidInput('allowPrivate is invalid')
+  if (verifySsl !== undefined && typeof verifySsl !== 'boolean') throw invalidInput('verifySsl is invalid')
+  return {
+    projectId,
+    envId,
+    name: input.name.trim(),
+    baseUrl: input.baseUrl.trim(),
+    ...(input.stage === undefined ? {} : { stage: input.stage.trim() }),
+    ...(allowPrivate === undefined ? {} : { allowPrivate }),
+    ...(verifySsl === undefined ? {} : { verifySsl }),
+  }
+}
+
+/**
  * Build the public Loom extension definition for one validated profile configuration.
  *
  * Registration is where Loom validates and stores the profile configuration; the
@@ -377,6 +423,7 @@ export const createOuroborosExtension = (
     const listDefinition = listApi(provider, runs, context.config.username)
     const reportDefinition = reportApi(provider, runs, context.config.username)
     const refDefinition = taskRefApi()
+    const createEnvironmentDefinition = createEnvironmentApi(provider)
     const projectsDefinition = listProjectsApi(provider)
     const environmentsDefinition = listEnvironmentsApi(provider)
     const modulesDefinition = listModulesApi(provider)
@@ -387,6 +434,7 @@ export const createOuroborosExtension = (
     const listDisposer = context.registerControlledApi(listDefinition)
     const reportDisposer = context.registerControlledApi(reportDefinition)
     const refDisposer = context.registerControlledApi(refDefinition)
+    const createEnvironmentDisposer = context.registerControlledApi(createEnvironmentDefinition)
     const projectsDisposer = context.registerControlledApi(projectsDefinition)
     const environmentsDisposer = context.registerControlledApi(environmentsDefinition)
     const modulesDisposer = context.registerControlledApi(modulesDefinition)
@@ -398,6 +446,7 @@ export const createOuroborosExtension = (
       { kind: 'api', extensionId, method: listDefinition.method },
       { kind: 'api', extensionId, method: reportDefinition.method },
       { kind: 'api', extensionId, method: refDefinition.method },
+      { kind: 'api', extensionId, method: createEnvironmentDefinition.method },
       { kind: 'api', extensionId, method: projectsDefinition.method },
       { kind: 'api', extensionId, method: environmentsDefinition.method },
       { kind: 'api', extensionId, method: modulesDefinition.method },
@@ -412,6 +461,7 @@ export const createOuroborosExtension = (
         modulesDisposer()
         environmentsDisposer()
         projectsDisposer()
+        createEnvironmentDisposer()
         refDisposer()
         reportDisposer()
         listDisposer()

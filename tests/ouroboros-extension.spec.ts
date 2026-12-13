@@ -18,6 +18,7 @@ describe('Ouroboros Extension', () => {
     expect(definition.profileConfig).toEqual(absentPasswordConfig)
     expect([...apis.keys()].sort()).toEqual([
       'ouroboros.create-case',
+      'ouroboros.create-environment',
       'ouroboros.create-run',
       'ouroboros.get-report',
       'ouroboros.get-run',
@@ -41,6 +42,17 @@ describe('Ouroboros Extension', () => {
   it('names the missing password environment in the failure', async () => {
     const client = createOuroborosClient(absentPasswordConfig, vi.fn<typeof fetch>())
     await expect(client.createRun({ caseName: 'case_a' })).rejects.toThrow(/OURO_ABSENT_PASSWORD/)
+  })
+
+  it('validates a create-environment request before the network', async () => {
+    const { apis } = activateWith(config)
+    const create = apis.get('ouroboros.create-environment')
+    await expect(create?.({ projectId: 'auth_service', envId: 'X', name: 'n', baseUrl: 'http://127.0.0.1:1' }))
+      .rejects.toThrow(/envId is invalid/u)
+    await expect(create?.({ projectId: 'auth_service', envId: 'auth_service_local', name: 'n', baseUrl: 'not-a-url' }))
+      .rejects.toThrow(/baseUrl is invalid/u)
+    await expect(create?.({ projectId: 'auth_service', envId: 'auth_service_local', name: '', baseUrl: 'http://127.0.0.1:1' }))
+      .rejects.toThrow(/name is invalid/u)
   })
 
   it('refuses to create a case whose YAML targets another project', async () => {

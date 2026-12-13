@@ -280,6 +280,19 @@ export interface OuroborosInventory {
   readonly projects: readonly OuroborosProjectEnvironments[]
 }
 
+/** Settings request that creates one Master environment for a project. */
+export interface CreateOuroborosEnvironmentRequest {
+  readonly projectId: string
+  readonly envId: string
+  readonly name: string
+  /** Base URL of the service under test, not of the Master. */
+  readonly baseUrl: string
+  /** Environment stage label; defaults to `custom` like the Master CLI. */
+  readonly stage?: string | undefined
+  readonly allowPrivate?: boolean | undefined
+  readonly verifySsl?: boolean | undefined
+}
+
 /** One Ouroboros environment: a project-scoped variable set plus its base URL. */
 export interface OuroborosEnvironment {
   readonly envId: string
@@ -308,6 +321,8 @@ export interface OuroborosProvider {
   getRun(runId: OuroborosRunId): Promise<OuroborosRun>
   listRuns(limit: number, externalRef?: string): Promise<readonly OuroborosRunSummary[]>
   getRunReport(runId: OuroborosRunId): Promise<OuroborosRunReport>
+  /** Create one environment for a project; a project needs one to run cases. */
+  createEnvironment(input: CreateOuroborosEnvironmentRequest): Promise<OuroborosEnvironment>
   /** Every project the configured Master knows. */
   listProjects(): Promise<readonly OuroborosProject[]>
   /** Environments of one project, or every environment when the project is omitted. */

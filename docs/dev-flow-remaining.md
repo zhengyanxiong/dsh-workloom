@@ -132,11 +132,10 @@ environment, which is preferred when it belongs to the case's project.
 
 Remaining for a full loop:
 
-- `create-environment` (or letting Settings hold per-project environments):
-  `auth_service` currently has no environment at all, so a case created there
-  cannot run until one exists. The run says exactly that, and
-  `Settings → Ouroboros` now lists every project with its environments and
-  marks a project with none, so the user is prompted before the run.
+- Environment creation is now available both in `Settings → Ouroboros` (button
+  on a project with none) and as `ouroboros.create-environment`, so a project can
+  become runnable inside Loom. Still missing: editing or deleting an environment,
+  and choosing a non-`local` stage from the form.
 - `update-case` for draft edits (`PUT /cases/{id}` with `expected_version`).
 - Moving an already-created case between projects; the Master decides a case's
   project from its YAML, so the current remedy is creating it again.

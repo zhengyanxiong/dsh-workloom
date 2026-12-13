@@ -65,6 +65,7 @@ the Ouroboros Master configuration; do not pass them.
 | `ouroboros.get-report` | `{ "runId": "run_..." }` | `{ summary, cases, environment }` |
 | `ouroboros.task-ref` | `{}` | `{ ref: "loom:<taskId>" }` |
 | `ouroboros.list-projects` | `{}` | `[{ projectId, name }]` |
+| `ouroboros.create-environment` | `{ "projectId": "auth_service", "envId": "auth_service_local", "name": "认证服务本地", "baseUrl": "http://127.0.0.1:19090", "stage"?: "local" }` | `{ envId, name, projectId, baseUrl }` |
 | `ouroboros.list-environments` | `{ "projectId"?: "auth_service" }` | `[{ envId, name, projectId, baseUrl? }]` |
 | `ouroboros.list-modules` | `{ "projectId": "auth_service" }` | `["认证服务", ...]` |
 | `ouroboros.lint-case` | `{ "caseId": "auth_login", "content": "<yaml>" }` | `{ valid, errors, warnings }` — no write |
@@ -86,6 +87,11 @@ environment and not to the module. Two consequences:
   environment wins when it belongs to that project, and several environments
   require an explicit `envId`. A project with no environment fails with that
   message instead of running in the configured (default) one.
+
+`create-environment` exists for a project that has no environment yet; it writes
+to the Master and needs the configured user's management permission. Prefer the
+Settings panel (it offers the button on a project without an environment) and
+only call this when a project still lacks one.
 
 ### Authoring a case through Loom
 

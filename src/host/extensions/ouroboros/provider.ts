@@ -1,6 +1,6 @@
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type {
-  OuroborosCaseLint, OuroborosCaseRecord, OuroborosConfig, OuroborosEnvironment, OuroborosProject,
+  CreateOuroborosEnvironmentRequest, OuroborosCaseLint, OuroborosCaseRecord, OuroborosConfig, OuroborosEnvironment, OuroborosProject,
   OuroborosProvider, OuroborosRun, OuroborosRunId, OuroborosRunStatus,
 } from '../../../api/ouroboros.ts'
 import { OuroborosProviderError } from '../../../api/ouroboros.ts'
@@ -186,6 +186,23 @@ export function createOuroborosClient(config: OuroborosConfig, fetcher: typeof f
     async getRunReport(runId) {
       return parseRunReport(await withSession(() => request(`/runs/${encodeURIComponent(runId)}`, { method: 'GET' })))
     },
+    async createEnvironment(input) {
+      const body = await withSession(() => request('/environments', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: input.envId,
+          project_id: input.projectId,
+          name: input.name,
+          base_url: input.baseUrl,
+          stage: input.stage ?? 'custom',
+          allow_private: input.allowPrivate ?? true,
+          verify_ssl: input.verifySsl ?? true,
+          variables: [],
+        }),
+      }))
+      return parseCreatedEnvironment(body, input)
+    },
     async listProjects() {
       return parseProjects(await withSession(() => request('/projects', { method: 'GET' })))
     },
@@ -212,6 +229,27 @@ export function createOuroborosClient(config: OuroborosConfig, fetcher: typeof f
       return parseCreatedCase(body, caseId, projectId)
     },
   }
+}
+
+/**
+ * Read one created environment, falling back to the request identity.
+ *
+ * @param body - decoded Master response.
+ * @param input - the request Loom sent.
+ * @returns the created environment.
+ * @throws OuroborosProviderError with `remote_failed` when Master answered no object.
+ */
+export function parseCreatedEnvironment(
+  body: unknown,
+  input: CreateOuroborosEnvironmentRequest,
+): OuroborosEnvironment {
+  const data = isRecord(body) && isRecord(body.data) ? body.data : body
+  if (!isRecord(data)) throw new OuroborosProviderError('remote_failed', 'Ouroboros environment response is invalid')
+  const envId = typeof data.id === 'string' && data.id !== '' ? data.id : input.envId
+  const projectId = typeof data.project_id === 'string' && data.project_id !== '' ? data.project_id : input.projectId
+  const name = typeof data.name === 'string' && data.name !== '' ? data.name : input.name
+  const baseUrl = typeof data.base_url === 'string' && data.base_url !== '' ? data.base_url : input.baseUrl
+  return { envId, projectId, name, baseUrl }
 }
 
 /**

@@ -59,6 +59,30 @@ describe('Ouroboros Provider', () => {
     expect(() => parseOuroborosCreateInput({ caseName: 'case_a', unexpected: true })).toThrow(/input/)
   })
 
+  it('creates an environment with the Master payload', async () => {
+    const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(login)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: {
+        id: 'auth_service_local', project_id: 'auth_service', name: '认证服务本地', base_url: 'http://127.0.0.1:19000',
+      } }), { status: 201 }))
+    const client = createOuroborosClient(config, fetcher)
+    expect(await client.createEnvironment({
+      projectId: 'auth_service', envId: 'auth_service_local', name: '认证服务本地', baseUrl: 'http://127.0.0.1:19000',
+    })).toEqual({ envId: 'auth_service_local', projectId: 'auth_service', name: '认证服务本地', baseUrl: 'http://127.0.0.1:19000' })
+    expect(fetcher.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/api/v1/environments')
+    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({
+      id: 'auth_service_local',
+      project_id: 'auth_service',
+      name: '认证服务本地',
+      base_url: 'http://127.0.0.1:19000',
+      stage: 'custom',
+      allow_private: true,
+      verify_ssl: true,
+      variables: [],
+    })
+  })
+
   it('lists Master projects with their identifiers', async () => {
     const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
     const fetcher = vi.fn<typeof fetch>()

@@ -11,7 +11,7 @@ import { configSchema } from './service/config.ts'
 import { serviceError } from './service/errors.ts'
 import { appendWorkspaceContext, reconcileWorkspaces } from './service/startup.ts'
 import { isContextWindowOverflow } from './service/session-warning.ts'
-import { executionRequest, stageActionRequest, stageBriefRequest, workflowRunsRequest } from './service/requests.ts'
+import { executionRequest, ouroborosEnvironmentRequest, stageActionRequest, stageBriefRequest, workflowRunsRequest } from './service/requests.ts'
 import { WorkflowMonitor } from './workflow-monitor.ts'
 import { VersionContextRegistry } from './service/version-context.ts'
 import { ExecutionOwnership } from './service/execution-runtime.ts'
@@ -21,7 +21,7 @@ import { RemoteOperations } from './service/remote-operations.ts'
 import '../api/remote-events.ts'
 import { createFlowHost, type FlowHost } from './service/flow-host.ts'
 import { createSessionPrompter } from './service/session-prompt.ts'
-import type { OuroborosConfigView, OuroborosInventory, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
+import type { CreateOuroborosEnvironmentRequest, OuroborosConfigView, OuroborosEnvironment, OuroborosInventory, UpdateOuroborosConfigRequest } from '../api/ouroboros.ts'
 import { dispatchExtension, type ExtensionDispatchDependencies } from './service/extension-dispatch.ts'
 import { callExtensionWithStages } from './service/extension-call.ts'
 import type { CallExtensionRequest, CallExtensionResult, LoomExtensionDefinition, LoomExtensionHost, LoomExtensionInfo, LoomSessionId, LoomTaskId, SetExtensionEnabledRequest } from '../api/extensions.ts'
@@ -322,6 +322,23 @@ export default class LoomService extends TypertRemoteService {
     if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
     if (this.closed) throw serviceError('loom_disposed')
     return this.flowHost.ouroborosInventory()
+  }
+
+  /**
+   * Create one Ouroboros environment for a project.
+   *
+   * A project needs an environment before its cases can run; the Settings panel
+   * offers this on a project that has none.
+   *
+   * @param request - project, environment identity, display name and service URL.
+   * @returns the created environment.
+   */
+  @Remote
+  async ouroborosCreateEnvironment(request: CreateOuroborosEnvironmentRequest): Promise<OuroborosEnvironment> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    const parsed = ouroborosEnvironmentRequest.parse(request)
+    return this.flowHost.ouroborosCreateEnvironment(parsed)
   }
 
   /**
