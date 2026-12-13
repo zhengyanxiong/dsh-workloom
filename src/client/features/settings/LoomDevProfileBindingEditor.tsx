@@ -50,8 +50,6 @@ export function LoomDevProfileBindingEditor({
   const [refs, setRefs] = useState<readonly DevProfileRef[]>([])
   const [overrides, setOverrides] = useState<Record<string, StagePolicyOverride>>({})
   const [resolutions, setResolutions] = useState<readonly PolicyConflictResolution[]>([])
-  const [addId, setAddId] = useState('')
-  const [overrideStage, setOverrideStage] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string }>()
@@ -189,17 +187,15 @@ export function LoomDevProfileBindingEditor({
               <LoomSelect
                 className={classes.grow}
                 ariaLabel={t('settings.profileAddRef')}
-                value={addId}
+                value=""
                 options={[{ value: '', label: '—' }, ...available.map(profile => ({ value: profile.id, label: profile.name }))]}
-                onChange={setAddId}
+                onChange={profileId => {
+                  if (profileId === '') return
+                  setRefs([...refs, { profileId }])
+                }}
               />
-              <Button variant="outline" size="sm" disabled={addId === ''} onClick={() => {
-                const profile = profiles.find(candidate => candidate.id === addId)
-                if (profile === undefined) return
-                setRefs([...refs, { profileId: profile.id }])
-                setAddId('')
-              }}>{t('settings.profileAddRef')}</Button>
             </div>
+            <p className={classes.devFlowCardHint}>{t('settings.profileAddRefHint')}</p>
           </section>
           <section className={classes.devFlowCard}>
             <div className={classes.devFlowCardHead}>
@@ -222,18 +218,17 @@ export function LoomDevProfileBindingEditor({
             <div className={classes.stagePlaybookAdd}>
               <LoomSelect
                 className={classes.grow}
-                ariaLabel={t('settings.profileOverrideStage')}
-                value={overrideStage}
+                ariaLabel={t('settings.profileOverrideAdd')}
+                value=""
                 options={[
                   { value: '', label: '—' },
                   ...STAGE_IDS.filter(stageId => overrides[stageId] === undefined).map(stageId => ({ value: stageId, label: t(stageLabelKey(stageId)) })),
                 ]}
-                onChange={setOverrideStage}
+                onChange={stageId => {
+                  if (stageId === '') return
+                  setOverrides({ ...overrides, [stageId]: { updatedAt: new Date().toISOString() } })
+                }}
               />
-              <Button variant="outline" size="sm" disabled={overrideStage === ''} onClick={() => {
-                setOverrides({ ...overrides, [overrideStage]: { updatedAt: new Date().toISOString() } })
-                setOverrideStage('')
-              }}>{t('settings.profileOverrideAdd')}</Button>
             </div>
           </section>
           <section className={classes.devFlowCard}>
