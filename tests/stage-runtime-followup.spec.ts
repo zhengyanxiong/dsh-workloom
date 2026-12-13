@@ -118,4 +118,34 @@ describe('stage runtime follow-up', () => {
     expect(promptSession).toHaveBeenCalledWith('session-1', expect.stringContaining('当前阶段：requirement'))
     expect(promptSession).toHaveBeenCalledWith('session-1', expect.stringContaining('## 验收标准'))
   })
+
+  it('attaches quietly without prompting, and still answers the stage brief', async () => {
+    let task: TaskRecord = { ...reviewedTask(), flowState: startFlowState(flow, initialFlowState(flow)) }
+    const catalog = {
+      snapshot: () => ({ tasks: [task] }),
+      applyStageState: async (_taskId: string, input: { flowState: TaskRecord['flowState'] }) => {
+        task = { ...task, flowState: input.flowState }
+        return task
+      },
+    } as unknown as Catalog
+    const host = {
+      listExtensions: () => [
+        { extensionId: requirement, defaultEnabled: true },
+        { extensionId: design, defaultEnabled: true },
+      ],
+    } as unknown as LoomExtensionHost
+    const promptSession = vi.fn().mockResolvedValue(undefined)
+    const runtime = new StageRuntime({
+      catalog: async () => catalog,
+      extensionHost: host,
+      getAgent: () => undefined,
+      refresh: () => undefined,
+      artifactsDir: '/tmp/loom-test-artifacts',
+      promptSession,
+      stagePolicy: async (_taskId, stageId) => policyFor(stageId, []),
+    })
+    await runtime.onSessionAttached(String(taskId), 'session-1', false)
+    expect(promptSession).not.toHaveBeenCalled()
+    await expect(runtime.stageBrief(String(taskId), 'requirement')).resolves.toContain('当前阶段：requirement')
+  })
 })

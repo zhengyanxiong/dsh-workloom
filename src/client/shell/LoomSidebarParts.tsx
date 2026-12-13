@@ -13,7 +13,7 @@ import type { TaskRecord } from 'dsh-workloom/types'
 import { COLORS } from '../ui/tokens.ts'
 import { PRIORITY_META, STATUS_META } from '../ui/status.ts'
 import type { LoomKey } from '../shared/locales.ts'
-import { workspaceName, type RecentSession } from '../shared/projection.ts'
+import { displayTaskStatus, workspaceName, type RecentSession } from '../shared/projection.ts'
 import { absoluteTime, relativeTime } from '../shared/time.ts'
 import classes from './LoomSidebarParts.module.css'
 
@@ -84,7 +84,7 @@ export function SidebarSectionToggle({ label, count, icon, open, onToggle }: { l
 }
 
 export function ProjectTaskRow({ task, active, t, onClick }: { task: TaskRecord; active: boolean; t: Translate; onClick: () => void }) {
-  const status = STATUS_META[task.status]
+  const status = STATUS_META[displayTaskStatus(task)]
   const priority = task.priority ?? 'normal'
   const priorityMeta = PRIORITY_META[priority]
   const detail = [task.title, t(status.key), t(priorityMeta.key)].join(' · ')

@@ -539,3 +539,20 @@ export function pendingApprovalTasks(snapshot: CatalogSnapshot): readonly TaskRe
     return stage?.status === 'awaiting_review'
   })
 }
+
+/**
+ * Business status to show for one task, folding its stage gate in.
+ *
+ * A flow task keeps the catalog status `running` for its whole flow, so a task
+ * whose current stage waits for a human still reads "running". Display code
+ * asks this instead of reading `task.status` directly; persisted transitions
+ * keep using the catalog status.
+ *
+ * @param task - task whose presentation state is needed.
+ * @returns `review` while the current stage awaits a human, otherwise the status.
+ */
+export function displayTaskStatus(task: TaskRecord): TaskStatus {
+  const stage = task.flowState === undefined ? undefined : task.flowState.stages[task.flowState.current]
+  if (stage?.status === 'awaiting_review' && (task.status === 'running' || task.status === 'review')) return 'review'
+  return task.status
+}

@@ -182,6 +182,12 @@ export interface StartAttemptRequest {
 export interface AttachSessionRequest {
   readonly taskId: string
   readonly sessionId: string
+  /**
+   * Attach without sending the stage brief. The caller then owns the first
+   * message, which lets a human review and extend the brief before the Agent
+   * runs.
+   */
+  readonly quiet?: boolean | undefined
 }
 /**
  * Mark a native Session as a Loom temporary Session for one prepared workspace.
@@ -234,4 +240,15 @@ export interface StageActionRequest {
   /** Human correction fed back to the Agent; required when action is reject. */
   readonly feedback?: string | undefined
   readonly basis?: string | undefined
+}
+
+/** Ask for the brief the Host would inject for a task's current stage. */
+export interface StageBriefRequest {
+  readonly taskId: string
+}
+
+/** The current stage and the instruction text it would receive. */
+export interface StageBriefView {
+  readonly stageId: string
+  readonly text: string
 }

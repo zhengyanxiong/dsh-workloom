@@ -24,6 +24,7 @@ import type { Catalog } from '../catalog.ts'
 import type { LoomAgent } from '../events.ts'
 import { createStageArtifactAccess } from './stage-artifacts.ts'
 import { createStageEvidence } from './stage-evidence.ts'
+import { stageInstruction } from './stage-instruction.ts'
 import type { ShellExecutorPort } from './shell-port.ts'
 import { StageMachine } from './stage-machine.ts'
 import type { SessionPrompter } from './session-prompt.ts'
@@ -160,6 +161,20 @@ export class StageRuntime {
   }
 
   /**
+   * Build the brief one stage would inject, without sending it.
+   *
+   * A client that starts a task uses this to pre-fill the composer, so the
+   * human can extend the instructions before the Agent runs.
+   *
+   * @param taskId - task whose resolved policy applies.
+   * @param stageId - stage being entered.
+   * @returns the brief text, or undefined when the stage has no policy.
+   */
+  async stageBrief(taskId: string, stageId: string): Promise<string | undefined> {
+    return (await stageInstruction(this, taskId, stageId))?.text
+  }
+
+  /**
    * Build command and Ouroboros evidence for one controlled API call.
    *
    * @param caller - trusted Session→Task binding.
@@ -231,9 +246,10 @@ export class StageRuntime {
    *
    * @param taskId - task whose running stage should be described.
    * @param sessionId - Session that just joined the task.
+   * @param prompt - false to record the attachment without sending the brief.
    */
-  async onSessionAttached(taskId: string, sessionId: string): Promise<void> {
-    await this.machine.onSessionAttached(taskId, sessionId)
+  async onSessionAttached(taskId: string, sessionId: string, prompt = true): Promise<void> {
+    await this.machine.onSessionAttached(taskId, sessionId, prompt)
   }
 
   /**

@@ -8,7 +8,7 @@ import { DEV_FLOW_STAGE_IDS, StageFlowPane, StageGateCard, StageHoverContent, Ta
 import { formatClock } from '../src/client/shared/format.ts'
 import { failStage, initialFlowState, requestReview, startFlowState, type FlowExtensionId, type StageArtifact, type TaskFlowConfig } from '../src/domain/flow.ts'
 import type { TaskRecord } from '../src/api/records.ts'
-import { pendingApprovalTasks } from '../src/client/shared/projection.ts'
+import { displayTaskStatus, pendingApprovalTasks } from '../src/client/shared/projection.ts'
 
 const requirement = brandString<FlowExtensionId>('requirement')
 const flow: TaskFlowConfig = {
@@ -61,6 +61,41 @@ describe('dev-flow UI', () => {
     const firstAt = task.flowState?.history[0]?.at
     expect(firstAt).toBeDefined()
     expect(html).toContain(formatClock(firstAt) ?? 'missing-clock')
+  })
+
+  it('names the stage of each activity and shows the approval basis', () => {
+    const artifact: StageArtifact = {
+      id: 'artifact-1',
+      stageId: requirement,
+      content: '## 边界\n不做 X',
+      at: '2026-12-07T00:00:00.000Z',
+      updatedAt: '2026-12-07T00:00:00.000Z',
+      by: 'agent',
+      externalRef: 'loom:task-1/requirement',
+    }
+    const base = taskWith([artifact])
+    const reviewing = requestReview(flow, base.flowState!, 'agent', undefined, [{ id: 'verifiable', label: '需求可验证' }])
+    const task: TaskRecord = { ...base, flowState: reviewing }
+    const html = renderToStaticMarkup(createElement(StageFlowPane, { t: translate, task, onOpenGate: () => undefined }))
+    // Each activity row names the stage it moved, not only the stage name rail.
+    expect(html).toMatch(/eventStage[^>]*>stage\.requirement/u)
+    // The approval strip carries the resolved checklist and the submitted artifact.
+    expect(html).toContain('stage.reviewBasis')
+    expect(html).toContain('需求可验证')
+    expect(html).toContain('stage.reviewArtifact')
+    expect(html).toContain('stage.artifactBy')
+    // The pending indicator becomes an actionable control when navigation exists.
+    expect(html).toContain('stage.awaitingYou')
+    expect(html).toMatch(/<button[^>]*>stage\.awaitingYou/u)
+  })
+
+  it('presents an awaiting gate as review without rewriting the catalog status', () => {
+    const base = taskWith([])
+    expect(displayTaskStatus(base)).toBe('running')
+    const reviewing: TaskRecord = { ...base, flowState: requestReview(flow, base.flowState!, 'agent') }
+    expect(displayTaskStatus(reviewing)).toBe('review')
+    expect(reviewing.status).toBe('running')
+    expect(displayTaskStatus({ ...reviewing, status: 'completed' })).toBe('completed')
   })
 
   it('renders the six stage cards with products and gate toggles', () => {

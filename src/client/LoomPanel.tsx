@@ -79,7 +79,7 @@ export type LoomPanelProps = PropsRuntime<'main'> & InjectFace<LoomInjected> & P
  * @param props - locale, native catalog, session acquisition, catalog actions, and renderer seats.
  * @returns the whole Loom page.
  */
-export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, openResource, loadSnapshot, createProject, updateProject, deleteProject, createVersion, updateVersion, deleteVersion, createTask, updateTask, deleteTask, generateLock, prepareWorkspace, prepareWorkspaceSilent, inspectWorkspacePlan, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory, listDirectory, requestDraftInitialization, startAttempt, attachSession, registerTemporarySession, listAgentPresets, listExtensions, setExtensionEnabled, ouroborosConfig, updateOuroborosConfig, devFlow, transitionTask, stageAction, createSessionInWorkspace, openPath, openPathApplications, openPathWith, workspaceChanges, workspaceChangeCount, workspaceStatus, workflowRuns, restoreWorkspaceArtifact, readFile, readBytes, commitWorkspace, updateWorkspace, deleteWorkspace, cleanupWorkspace, cleanupWorkspaceSilent, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, forkSession, archivedSessionIds: readArchivedSessionIds, archiveSession, unarchiveSession, jobs, SessionProvider, renderSlot }: LoomPanelProps) {
+export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, openResource, loadSnapshot, createProject, updateProject, deleteProject, createVersion, updateVersion, deleteVersion, createTask, updateTask, deleteTask, generateLock, prepareWorkspace, prepareWorkspaceSilent, inspectWorkspacePlan, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory, listDirectory, requestDraftInitialization, startAttempt, attachSession, registerTemporarySession, listAgentPresets, listExtensions, setExtensionEnabled, ouroborosConfig, updateOuroborosConfig, devFlow, transitionTask, stageAction, stageBrief, createSessionInWorkspace, openPath, openPathApplications, openPathWith, workspaceChanges, workspaceChangeCount, workspaceStatus, workflowRuns, restoreWorkspaceArtifact, readFile, readBytes, commitWorkspace, updateWorkspace, deleteWorkspace, cleanupWorkspace, cleanupWorkspaceSilent, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, forkSession, archivedSessionIds: readArchivedSessionIds, archiveSession, unarchiveSession, jobs, SessionProvider, renderSlot }: LoomPanelProps) {
   const sessions = useSessions(state => state)
   // Native Session status is immediate, so the Host-listed running set drives
   // catalog refresh: a start or stop re-reads the catalog without a tick.
@@ -122,6 +122,8 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
   const { sidebarOpen, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed, paletteOpen, setPaletteOpen, search, setSearch, temporaryOpen, setTemporaryOpen } = chrome
   const { held, failure, available, setPendingDraft, retry: retrySession } = useLoomSessionHold(selected, retainSession, requestDraftInitialization)
   const [executionSession, setExecutionSession] = useState<SessionId>()
+  // Increments when the bottom pane asks the workbench to reveal its gate card.
+  const [gateFocus, setGateFocus] = useState(0)
   const [pinnedProjects, setPinnedProjects] = useLoomPinnedProjects()
   const { directoryRequest, finishDirectory, chooseDirectory } = useLoomDirectoryPicker(pickDirectory)
   const agentPresets = useLoomAgentPresets(t, listAgentPresets)
@@ -293,7 +295,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
     onChanged: () => { setAttempt(current => current + 1) },
   })
   const execution: ExecutionActions = {
-    prepareWorkspace, inspectWorkspacePlan, generateLock, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory: chooseDirectory, startAttempt, commitWorkspace, attachSession, transitionTask, stageAction, createSessionInWorkspace, cleanupWorkspace, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, loadSnapshot,
+    prepareWorkspace, inspectWorkspacePlan, generateLock, registerWorkspace, repositoryBranches, inspectWorkspace, pickDirectory: chooseDirectory, startAttempt, commitWorkspace, attachSession, transitionTask, stageAction, stageBrief, createSessionInWorkspace, cleanupWorkspace, acquireExecution, cancelExecution, reorderExecutionQueue, releaseExecution, takeoverExecution, loadSnapshot,
     onSession: (id, draft) => {
       if (draft !== undefined) setPendingDraft({ sessionId: id, prompt: draft })
       setSelected(id); setView('workbench'); navigate('session')
@@ -497,6 +499,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
         devFlow={devFlow}
         onCatalogChanged={() => setAttempt(current => current + 1)}
         onOpenWorkspaceDiff={openWorkspaceChanges}
+        gateFocusToken={gateFocus}
         detailModules={detailModules}
         headerTitle={headerTitle}
         detailPriority={detailPriority}
@@ -586,7 +589,16 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, ope
       collapsed={bottomCollapsed}
       pane={pane}
       audit={auditRows}
-      stageContent={<StageFlowPane t={t} task={detailTask} />}
+      stageContent={<StageFlowPane
+        t={t}
+        task={detailTask}
+        onOpenGate={detailTask === undefined ? undefined : () => {
+          setSelected(undefined)
+          setView('workbench')
+          navigate('task')
+          setGateFocus(value => value + 1)
+        }}
+      />}
       sessionsContent={<LoomSessionGraph t={t} taskTitle={detailTask?.title} workspaceLabel={workspaceDisplay} rows={activeSessionRows} execution={runtimeExecution} usageBySession={usageBySession} currentSessionId={runtimeSessionId} sessionStates={sessionStates} busySessionId={sessionArchive.busySessionId ?? sessionExecution.busySessionId} showArchived={sessionArchive.showArchived} archivedSessionIds={archivedSessionIds} onToggleArchived={sessionArchive.toggleArchived} onArchiveSession={sessionArchive.archive} onUnarchiveSession={sessionArchive.restore} onReleaseSession={id => { void sessionExecution.releaseSession(id) }} onQueueSession={id => { void sessionExecution.queueSession(id) }} onLeaveQueue={id => { void sessionExecution.leaveQueue(id) }} onOpenSession={id => { selectSession(id) }} />}
       runContent={<LoomRunGraph t={t} taskTitle={detailTask?.title} rows={runRowsWithWorkflows} jobs={jobs} currentSessionId={runtimeSessionId} onOpenSession={id => { selectSession(id) }} />}
       runtimeContent={<LoomSessionActivity t={t} sessionId={runtimeSessionId} subagents={subagentRows} jobs={jobs} workspaceAccess={workspaceAccess} openSession={id => { selectSession(id) }} forkSession={() => { void fork.forkSessionAction() }} forking={fork.forking} forkError={fork.forkError} canFork={runtimeSessionId !== undefined && detailTask !== undefined && detailWorkspace !== undefined} onClaim={() => { void ownership.claimWorkspace() }} claiming={ownership.claiming} claimError={ownership.claimError} />}

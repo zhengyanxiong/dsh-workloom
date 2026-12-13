@@ -38,6 +38,21 @@ describe('flow domain', () => {
     expect(rejected.history.at(-1)?.kind).toBe('gate_reject')
   })
 
+  it('attributes every history entry to the stage that moved', () => {
+    const twoStage: TaskFlowConfig = {
+      presetId: 'dev-flow-standard',
+      stages: [{ extensionId: requirement, gate: { kind: 'human' } }, { extensionId: design, gate: { kind: 'human' } }],
+    }
+    const review = requestReview(twoStage, started(twoStage), 'agent')
+    expect(review.history.map(entry => entry.stageId)).toEqual(['requirement', 'requirement'])
+    const approved = approveStage(twoStage, review, 'user')
+    expect(approved.history.slice(-2).map(entry => entry.stageId)).toEqual(['requirement', 'design'])
+    const failed = failStage(twoStage, started(twoStage), [{ id: 'x', severity: 'error', message: 'x' }], 'machine')
+    expect(failed.history.at(-1)?.stageId).toBe('requirement')
+    const rejected = rejectStage(twoStage, review, '边界不清', 'user')
+    expect(rejected.history.at(-1)?.stageId).toBe('requirement')
+  })
+
   it('approves the last stage with completionBasis user', () => {
     const review = requestReview(flow, started(), 'agent')
     const approved = approveStage(flow, review, 'user')

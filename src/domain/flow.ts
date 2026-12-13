@@ -57,6 +57,11 @@ function appendHistory(state: TaskFlowState, entry: StageHistoryEntry): TaskFlow
   return { ...state, history: [...state.history, entry].slice(-STAGE_HISTORY_LIMIT) }
 }
 
+/** Stage id of one declared position, used to attribute a history entry. */
+function stageIdAt(flow: TaskFlowConfig, index: number): string {
+  return String(requireStage(flow, index).extensionId)
+}
+
 function patchStage(
   state: TaskFlowState,
   index: number,
@@ -100,7 +105,9 @@ export function startFlowState(flow: TaskFlowConfig, state: TaskFlowState): Task
   if (state.stages.some((stage) => stage.status !== 'pending')) return state
   const at = nowIso()
   const next = patchStage(state, 0, { status: 'running', enteredAt: at }, at)
-  return appendHistory(next, { at, kind: 'stage_enter', from: 'pending', to: 'running', by: 'machine' })
+  return appendHistory(next, {
+    at, kind: 'stage_enter', from: 'pending', to: 'running', by: 'machine', stageId: stageIdAt(flow, 0),
+  })
 }
 
 /**
@@ -152,7 +159,8 @@ export function degradeToHuman(
     activity: DEFAULT_ACTIVITY.awaiting_review,
   }, at)
   return appendHistory(next, {
-    at, kind: 'gate_request', from: 'running', to: 'awaiting_review', by: 'machine', note,
+    at, kind: 'gate_request', from: 'running', to: 'awaiting_review', by: 'machine',
+    stageId: stageIdAt(flow, index), note,
   })
 }
 
@@ -185,6 +193,7 @@ export function requestReview(
   }, at)
   return appendHistory(next, {
     at, kind: 'gate_request', from: 'running', to: 'awaiting_review', by,
+    stageId: stageIdAt(flow, index),
     ...(note === undefined ? {} : { note }),
   })
 }
@@ -206,13 +215,15 @@ function passStage(
     completionBasis: basis,
     activity: DEFAULT_ACTIVITY.passed,
   }, at)
-  next = appendHistory(next, { at, kind: 'gate_approve', from, to: 'passed', by })
+  next = appendHistory(next, { at, kind: 'gate_approve', from, to: 'passed', by, stageId: stageIdAt(flow, index) })
   const following = index + 1
   if (following < flow.stages.length) {
     next = patchStage({ ...next, current: following }, following, {
       status: 'running', enteredAt: at, activity: DEFAULT_ACTIVITY.running,
     }, at)
-    next = appendHistory(next, { at, kind: 'stage_enter', from: 'pending', to: 'running', by: 'machine' })
+    next = appendHistory(next, {
+      at, kind: 'stage_enter', from: 'pending', to: 'running', by: 'machine', stageId: stageIdAt(flow, following),
+    })
   }
   return next
 }
@@ -275,7 +286,8 @@ export function rejectStage(
     activity: DEFAULT_ACTIVITY.running,
   }, at)
   return appendHistory(next, {
-    at, kind: 'gate_reject', from: 'awaiting_review', to: 'running', by, note: trimmed,
+    at, kind: 'gate_reject', from: 'awaiting_review', to: 'running', by,
+    stageId: stageIdAt(flow, index), note: trimmed,
   })
 }
 
@@ -306,7 +318,9 @@ export function failStage(
     gate: { ...gate, status: 'failed' },
     activity: DEFAULT_ACTIVITY.failed,
   }, at)
-  return appendHistory(next, { at, kind: 'gate_fail', from: 'running', to: 'failed', by })
+  return appendHistory(next, {
+    at, kind: 'gate_fail', from: 'running', to: 'failed', by, stageId: stageIdAt(flow, index),
+  })
 }
 
 /**
@@ -326,7 +340,9 @@ export function retryStage(flow: TaskFlowConfig, state: TaskFlowState, by: Stage
   const next = patchStage(state, index, {
     status: 'running', failures: undefined, activity: DEFAULT_ACTIVITY.running,
   }, at)
-  return appendHistory(next, { at, kind: 'stage_retry', from: 'failed', to: 'running', by })
+  return appendHistory(next, {
+    at, kind: 'stage_retry', from: 'failed', to: 'running', by, stageId: stageIdAt(flow, index),
+  })
 }
 
 /**
@@ -351,7 +367,9 @@ export function fallbackStage(flow: TaskFlowConfig, state: TaskFlowState, by: St
     const next = patchStage(state, 0, {
       status: 'running', failures: undefined, feedback: undefined, activity: DEFAULT_ACTIVITY.running,
     }, at)
-    return appendHistory(next, { at, kind: 'stage_retry', from: record.status, to: 'running', by })
+    return appendHistory(next, {
+      at, kind: 'stage_retry', from: record.status, to: 'running', by, stageId: stageIdAt(flow, 0),
+    })
   }
   const previous = index - 1
   const withPrevious = patchStage(state, previous, {
@@ -361,7 +379,9 @@ export function fallbackStage(flow: TaskFlowConfig, state: TaskFlowState, by: St
   const next = patchStage({ ...withPrevious, current: previous }, index, {
     status: 'pending', failures: undefined, feedback: undefined, activity: DEFAULT_ACTIVITY.pending,
   }, at)
-  return appendHistory(next, { at, kind: 'stage_retry', from: record.status, to: 'running', by })
+  return appendHistory(next, {
+    at, kind: 'stage_retry', from: record.status, to: 'running', by, stageId: stageIdAt(flow, previous),
+  })
 }
 
 /**
@@ -379,7 +399,9 @@ export function pauseStage(flow: TaskFlowConfig, state: TaskFlowState, by: Stage
   if (record.status !== 'failed') throw new Error('only a failed stage can be taken over')
   const at = nowIso()
   const next = patchStage(state, index, { status: 'paused', activity: DEFAULT_ACTIVITY.paused }, at)
-  return appendHistory(next, { at, kind: 'stage_retry', from: 'failed', to: 'paused', by })
+  return appendHistory(next, {
+    at, kind: 'stage_retry', from: 'failed', to: 'paused', by, stageId: stageIdAt(flow, index),
+  })
 }
 
 /**
@@ -397,7 +419,9 @@ export function resumeStage(flow: TaskFlowConfig, state: TaskFlowState, by: Stag
   if (record.status !== 'paused') throw new Error('only a paused stage can resume')
   const at = nowIso()
   const next = patchStage(state, index, { status: 'running', activity: DEFAULT_ACTIVITY.running }, at)
-  return appendHistory(next, { at, kind: 'stage_retry', from: 'paused', to: 'running', by })
+  return appendHistory(next, {
+    at, kind: 'stage_retry', from: 'paused', to: 'running', by, stageId: stageIdAt(flow, index),
+  })
 }
 
 /**

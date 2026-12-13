@@ -2,7 +2,7 @@
  * Bottom-pane observation of the task's stage flow.
  */
 import type { ReactNode } from 'react'
-import type { StageHistoryKind, TaskRecord } from 'dsh-workloom/types'
+import type { StageActor, StageHistoryKind, TaskRecord } from 'dsh-workloom/types'
 import { formatClock } from '../../shared/format.ts'
 import type { LoomKey } from '../../shared/locales.ts'
 import {
@@ -22,6 +22,13 @@ type Translate = (key: LoomKey) => string
 export interface StageFlowPaneProps {
   readonly t: Translate
   readonly task: TaskRecord | undefined
+  /** Open the gate card that decides the current stage; omitted when it cannot be reached. */
+  readonly onOpenGate?: (() => void) | undefined
+}
+
+/** Artifact provenance uses `human` where stage transitions use `user`. */
+function actorOf(by: 'agent' | 'human' | 'machine'): StageActor {
+  return by === 'human' ? 'user' : by
 }
 
 /**
@@ -37,13 +44,13 @@ const EVENT_TONE: Readonly<Record<StageHistoryKind, string>> = {
 }
 
 /**
- * Render the built-in six-stage rail, the current stage summary and a compact
- * activity timeline.
+ * Render the built-in six-stage rail, the current stage summary, the approval
+ * basis of an awaiting stage and a compact activity timeline.
  *
- * @param props - translator and the selected task.
+ * @param props - translator, the selected task and the gate navigation intent.
  * @returns the observation pane, or a no-flow hint.
  */
-export function StageFlowPane({ t, task }: StageFlowPaneProps): ReactNode {
+export function StageFlowPane({ t, task, onOpenGate }: StageFlowPaneProps): ReactNode {
   const flow = task?.flow
   const state = task?.flowState
   if (flow === undefined || state === undefined) return <p className={classes.empty}>{t('stage.noFlow')}</p>
@@ -60,6 +67,11 @@ export function StageFlowPane({ t, task }: StageFlowPaneProps): ReactNode {
   const history = state.history
   const run = current?.runs?.find(item => item.id === current.currentRunId)
   const runs = current?.runs ?? []
+  const checks = current?.gate?.checks ?? []
+  const artifact = current === undefined || task === undefined
+    ? undefined
+    : task.artifacts?.filter(candidate => candidate.stageId === current.extensionId).at(-1)
+  const reviewing = current?.status === 'awaiting_review'
   return <div className={classes.pane}>
     <header className={classes.header} data-status={current?.status ?? 'pending'}>
       <span aria-hidden className={classes.statusDot} />
@@ -73,9 +85,34 @@ export function StageFlowPane({ t, task }: StageFlowPaneProps): ReactNode {
         {failures > 0 ? t('stage.failureCount').replace('{count}', String(failures)) : t('stage.noFailuresShort')}
       </span>
       {awaiting > 0
-        ? <span className={classes.action}>{t('stage.awaitingYou')} →</span>
+        ? onOpenGate === undefined
+          ? <span className={classes.action}>{t('stage.awaitingYou')} →</span>
+          : <button type="button" className={classes.actionButton} onClick={onOpenGate}>{t('stage.awaitingYou')} →</button>
         : <span className={classes.count}>{t('stage.position').replace('{current}', String(state.current + 1)).replace('{total}', String(flow.stages.length))}</span>}
     </header>
+
+    {reviewing && <section className={classes.gateStrip} aria-label={t('stage.reviewBasis')}>
+      <div className={classes.gateChecksBlock}>
+        <span className={classes.sectionLabel}>{t('stage.reviewBasis')}</span>
+        {checks.length === 0
+          ? <span className={classes.gateEmpty}>{t('stage.noChecks')}</span>
+          : <ol className={classes.gateChecks}>
+            {checks.map((check, index) => <li key={check.id} className={classes.gateCheck}>
+              <span aria-hidden className={classes.gateCheckIndex}>{String(index + 1)}</span>
+              <span>{check.label}</span>
+            </li>)}
+          </ol>}
+      </div>
+      <div className={classes.gateArtifact}>
+        <span className={classes.sectionLabel}>{t('stage.reviewArtifact')}</span>
+        {artifact === undefined
+          ? <span className={classes.gateEmpty}>{t('stage.noArtifact')}</span>
+          : <span className={classes.gateArtifactLine}>
+            <span>{t('stage.artifactBy').replace('{actor}', t(actorLabelKey(actorOf(artifact.by))))}</span>
+            <time data-loom-time dateTime={artifact.at}>{formatClock(artifact.at) ?? '—'}</time>
+          </span>}
+      </div>
+    </section>}
 
     <div className={classes.body}>
       <section className={classes.railSection}>
@@ -117,9 +154,12 @@ export function StageFlowPane({ t, task }: StageFlowPaneProps): ReactNode {
           >
             <time className={classes.time} data-loom-time dateTime={entry.at}>{formatClock(entry.at) ?? '—'}</time>
             <span className={classes.eventBody}>
-              <span className={classes.eventTitle}>{t(historyLabelKey(entry.kind))}</span>
+              <span className={classes.eventTitle}>
+                {t(historyLabelKey(entry.kind))}
+                <span className={classes.eventStage}>{entry.stageId === undefined ? t('stage.unknown') : t(stageLabelKey(entry.stageId))}</span>
+              </span>
               <span className={classes.eventDetail}>
-                {t(stageStatusKey(entry.from))} → {t(stageStatusKey(entry.to))} · {t(actorLabelKey(entry.by))}
+                {t(actorLabelKey(entry.by))} · {t(stageStatusKey(entry.from))} → {t(stageStatusKey(entry.to))}
                 {entry.note === undefined ? '' : ` · ${entry.note}`}
               </span>
             </span>

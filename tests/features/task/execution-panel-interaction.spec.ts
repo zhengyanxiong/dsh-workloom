@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it } from 'vitest'
 import { brandNumber, brandString } from '@deepseek-ai/dsh-brand'
 import { ExecutionPanel, type ExecutionActions } from '../../../src/client/features/task/LoomExecution.tsx'
+import { initialFlowState, startFlowState, type FlowExtensionId, type TaskFlowConfig } from '../../../src/domain/flow.ts'
 import { en, type LoomKey } from '../../../src/client/shared/locales.ts'
 import type { CatalogSnapshot, Lock, TaskRecord, VersionRecord, WorkspaceRecord } from 'dsh-workloom/types'
 
@@ -113,6 +114,52 @@ it('starts a task without committing the existing workspace automatically', asyn
   expect(commits).toBe(0)
   expect(starts).toBe(1)
   expect(opened).toBe(1)
+})
+
+it('prefills the stage brief and attaches quietly so the Agent waits for the human', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const requirement = brandString<FlowExtensionId>('requirement')
+  const flow: TaskFlowConfig = { presetId: 'dev-flow-standard', stages: [{ extensionId: requirement, gate: { kind: 'human' } }] }
+  const pendingTask: TaskRecord = {
+    ...task, status: 'pending', attempts: [], flow, flowState: initialFlowState(flow),
+  }
+  const startedTask: TaskRecord = {
+    ...pendingTask, status: 'running', flowState: startFlowState(flow, initialFlowState(flow)),
+  }
+  const pendingSnapshot: CatalogSnapshot = { ...snapshot, tasks: [pendingTask], executions: [] }
+  const calls: { attach?: { quiet?: boolean | undefined }; draft?: string } = {}
+  const startingActions: ExecutionActions = {
+    ...actions,
+    startAttempt: async () => ({ ok: true, value: startedTask }),
+    createSessionInWorkspace: async () => brandString<'SessionId'>('s-new'),
+    attachSession: async request => {
+      calls.attach = { quiet: request.quiet }
+      return { ok: true, value: startedTask }
+    },
+    acquireExecution: async () => ({
+      ok: true,
+      value: { workspaceId: workspace.id, generation: brandNumber<'loom.execution-generation'>(1), owner: null, waiting: [], takeover: null },
+    }),
+    stageBrief: async () => ({ ok: true, value: { stageId: 'requirement', text: '当前阶段：requirement\n## 验收标准' } }),
+    onSession: (_id, draft) => { calls.draft = draft },
+  }
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root?.render(createElement(ExecutionPanel, {
+      t, task: pendingTask, snapshot: pendingSnapshot, selectedSession: undefined, actions: startingActions,
+      loadChanges: unused, wrap: false, onToggleWrap: () => {},
+    }))
+  })
+  await act(async () => {
+    container?.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+  await act(async () => { await Promise.resolve() })
+  expect(calls.attach).toEqual({ quiet: true })
+  expect(calls.draft).toContain(pendingTask.title)
+  expect(calls.draft).toContain('## 验收标准')
+  expect(calls.draft).toContain(en['task.draftStageBrief'])
 })
 
 it('commits a workspace only after an explicit checkpoint confirmation', async () => {

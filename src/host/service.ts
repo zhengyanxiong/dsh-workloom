@@ -10,7 +10,8 @@ import type { ContextConfig, Config } from './service/config.ts'
 import { configSchema } from './service/config.ts'
 import { serviceError } from './service/errors.ts'
 import { appendWorkspaceContext, reconcileWorkspaces } from './service/startup.ts'
-import { executionRequest, stageActionRequest, workflowRunsRequest } from './service/requests.ts'
+import { isContextWindowOverflow } from './service/session-warning.ts'
+import { executionRequest, stageActionRequest, stageBriefRequest, workflowRunsRequest } from './service/requests.ts'
 import { WorkflowMonitor } from './workflow-monitor.ts'
 import { VersionContextRegistry } from './service/version-context.ts'
 import { ExecutionOwnership } from './service/execution-runtime.ts'
@@ -32,6 +33,7 @@ import type {
   DeleteProjectRequest, DeleteVersionRequest, DeleteTaskRequest, RegisterTemporarySessionRequest, ForgetTemporarySessionRequest,
 InspectWorkspaceRequest, WorkspaceInspection, CommitWorkspaceRequest, WorkspaceCommitResult, UpdateWorkspaceRequest, DeleteWorkspaceRequest, ReorderExecutionQueueRequest, RepositoryBranchesRequest, WorkspaceRepositoryChangesRecord,
   WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlanRequest, WorkspacePlan, StageActionRequest,
+  StageBriefRequest, StageBriefView,
 } from '../types.ts'
 import type { Lock } from '../domain/task.ts'
 import { ExecutionError, type ExecutionState } from '../domain/execution.ts'
@@ -158,7 +160,10 @@ export default class LoomService extends TypertRemoteService {
     const catalog = await this.catalog
     this.refreshSnapshot(catalog)
     await this.stageRuntime.backfillArtifacts()
-    this.ctx.on('session/event', (session, event) => { this.workflowMonitor.observe(session.id, event) })
+    this.ctx.on('session/event', (session, event) => {
+      this.workflowMonitor.observe(session.id, event)
+      this.reportSessionWarning(session.id, event)
+    })
     this.ctx.on('session/created', session => {
       const cwd = session.header.cwd
       if (cwd === undefined) return
@@ -224,6 +229,27 @@ export default class LoomService extends TypertRemoteService {
       extensionHost: this.extensionHost, bindings: this.versionContext, liveBindings: this.extensionSessionBindings,
       policySnapshot: () => catalog.snapshot(),
     }
+  }
+
+  /**
+   * Tell the Loom client when one of its Sessions cannot continue a turn.
+   *
+   * A context-window overflow is not a code failure: retrying repeats it, while
+   * a fresh Session on the same stage carries the work forward.
+   *
+   * @param sessionId - Session whose turn ended.
+   * @param event - the durable session event to classify.
+   */
+  private reportSessionWarning(sessionId: string, event: { readonly type: string; readonly data?: unknown }): void {
+    if (!isContextWindowOverflow(event)) return
+    if (!this.isLoomSession(sessionId)) return
+    this.ctx.emit('loom/session-warning', sessionId, 'context-window')
+  }
+
+  /** Whether a Session belongs to a task round or a Loom temporary Session. */
+  private isLoomSession(sessionId: string): boolean {
+    return (this.current?.temporarySessions ?? []).some(temporary => temporary.sessionId === sessionId)
+      || (this.current?.tasks ?? []).some(task => task.attempts.some(attempt => attempt.sessionIds.some(candidate => candidate === sessionId)))
   }
 
   private run<T>(operation: (catalog: Catalog) => T | Promise<T>): Promise<T> {
@@ -429,8 +455,31 @@ export default class LoomService extends TypertRemoteService {
   @Remote
   async attachSession(request: AttachSessionRequest): Promise<TaskRecord> {
     const task = await this.operations.attachSession(operation => this.run(operation), request)
-    await this.stageRuntime.onSessionAttached(String(task.id), request.sessionId)
+    await this.stageRuntime.onSessionAttached(String(task.id), request.sessionId, request.quiet !== true)
     return task
+  }
+
+  /**
+   * Read the brief the current stage would inject.
+   *
+   * Starting a task attaches its Session quietly and pre-fills the composer with
+   * this text, so a human can extend the instructions before the Agent runs.
+   *
+   * @param request - task whose current stage brief is requested.
+   * @returns the stage id and the instruction text.
+   */
+  @Remote
+  async stageBrief(request: StageBriefRequest): Promise<StageBriefView> {
+    if (this.ctx.invocation?.peer.principal.kind !== 'owner') throw serviceError('owner_required')
+    if (this.closed) throw serviceError('loom_disposed')
+    const parsed = stageBriefRequest.parse(request)
+    const task = this.current?.tasks.find(candidate => candidate.id === parsed.taskId)
+    const stage = task?.flow === undefined || task.flowState === undefined
+      ? undefined
+      : task.flow.stages[task.flowState.current]
+    if (task === undefined || stage === undefined) throw serviceError('invalid_task', 'the task has no current stage')
+    const text = await this.stageRuntime.stageBrief(String(task.id), String(stage.extensionId))
+    return { stageId: String(stage.extensionId), text: text ?? '' }
   }
 
   @Remote

@@ -225,6 +225,15 @@ it('builds the composer draft from the task title and optional requirements', ()
   expect(taskDraftPrompt(t, pending)).not.toContain(en['task.draftDescription'])
 })
 
+it('appends the current stage brief to the composer draft', () => {
+  const draft = taskDraftPrompt(t, { ...pending, description: 'Verify totals' }, '当前阶段：requirement')
+  expect(draft).toContain(pending.title)
+  expect(draft).toContain('Verify totals')
+  expect(draft).toContain(en['task.draftStageBrief'])
+  expect(draft).toContain('当前阶段：requirement')
+  expect(taskDraftPrompt(t, pending, '   ')).not.toContain(en['task.draftStageBrief'])
+})
+
 it('reports that the version must provide a workspace', () => {
   const html = renderToStaticMarkup(createElement(ExecutionPanel, {
     t, task: pending, snapshot: { ...snapshot, workspaces: [], locks: [] }, selectedSession: undefined, actions, ...diffProps,

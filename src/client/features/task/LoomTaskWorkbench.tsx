@@ -1,5 +1,5 @@
 /** Task-centred document: brief, execution sessions and the human acceptance decision. */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { IconCheckOutlineRegular, IconChevronLeftOutlineRegular, Tag, type TagTone, extractMarkdownPlainText } from '../../ui/primitives.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { AuditEntry, CatalogSnapshot, ProjectRecord, TaskRecord, VersionRecord } from 'dsh-workloom/types'
@@ -15,7 +15,7 @@ import { LoomExecutionQueue } from './LoomExecutionQueue.tsx'
 import { LoomExtensionsSection } from '../settings/LoomExtensionsSection.tsx'
 import { StageArtifacts, StageStepper } from '../devflow/index.ts'
 import type { LoomHostPort } from '../../../ports/loom-host.ts'
-import type { TaskAttemptRow } from '../../shared/projection.ts'
+import { displayTaskStatus, type TaskAttemptRow } from '../../shared/projection.ts'
 import { formatClock } from '../../shared/format.ts'
 import { absoluteTime, relativeTime } from '../../shared/time.ts'
 import classes from './LoomTaskWorkbench.module.css'
@@ -60,14 +60,16 @@ function lastSegment(value: string | undefined): string | undefined {
 }
 
 /** One numbered, collapsible section with its index column and vertical track. */
-function Stage({ index, title, hint, children }: {
+function Stage({ index, title, hint, sectionRef, children }: {
   readonly index: string
   readonly title: string
   readonly hint: string | undefined
+  /** Optional handle so the bottom pane can reveal this section. */
+  readonly sectionRef?: Ref<HTMLElement> | undefined
   readonly children: ReactNode
 }): ReactNode {
   const [open, setOpen] = useState(true)
-  return <section className={classes.stage} data-open={open ? 'true' : 'false'} aria-label={title}>
+  return <section ref={sectionRef} className={classes.stage} data-open={open ? 'true' : 'false'} aria-label={title}>
     <span className={classes.index} aria-hidden>{index}</span>
     <span className={classes.rail} aria-hidden />
     <div className={classes.body}>
@@ -108,6 +110,8 @@ export interface LoomTaskWorkbenchProps {
   readonly onOpenWorkspaceDiff?: (() => void) | undefined
   /** Return to the board; rendered as the document's back affordance. */
   readonly onBack?: (() => void) | undefined
+  /** Bumped by the bottom pane to reveal the stage gate; 0 or undefined does nothing. */
+  readonly gateFocusToken?: number | undefined
 }
 
 /**
@@ -117,8 +121,9 @@ export interface LoomTaskWorkbenchProps {
  * @returns the task document.
  */
 export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
-  const { t, task, project, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onOpenWorkspaceDiff, onBack, listExtensions, setExtensionEnabled, onCatalogChanged } = props
-  const status = STATUS_META[task.status]
+  const { t, task, project, version, snapshot, audit, agentPresets, actions, loadChanges, wrap, onToggleWrap, attemptRows, selectedSessionId, onSelectSession, onOpenSession, onOpenWorkspaceDiff, onBack, gateFocusToken, listExtensions, setExtensionEnabled, onCatalogChanged } = props
+  const shownStatus = displayTaskStatus(task)
+  const status = STATUS_META[shownStatus]
   const priority = PRIORITY_META[task.priority ?? 'normal']
   const items = acceptanceItems(task.description ?? '')
   const body = descriptionBody(task.description ?? '')
@@ -156,6 +161,11 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
   const openWorkspaceDiff = latestAttempt === undefined || latestWorkspace?.cleaned === true
     ? undefined
     : onOpenWorkspaceDiff
+  const gateSection = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (gateFocusToken === undefined || gateFocusToken === 0) return
+    gateSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [gateFocusToken])
   return <div className={classes.root}>
     <header className={classes.header}>
       <nav className={classes.crumb} aria-label={t('nav.tasks')}>
@@ -171,7 +181,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
       </nav>
       <h1 className={classes.title}>{task.title}</h1>
       <div className={classes.meta}>
-        <Tag tone={STATUS_TONE[task.status]}>{t(status.key)}</Tag>
+        <Tag tone={STATUS_TONE[shownStatus]}>{t(status.key)}</Tag>
         <Tag tone={task.priority === 'high' ? 'warning' : 'quiet'}>{t(priority.key)}</Tag>
         {presetName !== undefined && <Tag tone="quiet">{presetName}</Tag>}
         {workspaceLabel !== undefined && <span className={classes.metaText}>{t('workbench.workspaceLabel').replace('{label}', workspaceLabel)}</span>}
@@ -218,7 +228,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
         <Stage index="03" title={t('workbench.flowArtifacts')} hint={t('workbench.flowArtifactsHint')}>
           <StageArtifacts t={t} task={task} {...openWorkspaceDiff === undefined ? {} : { onOpenDiff: openWorkspaceDiff }} />
         </Stage>
-        <Stage index="04" title={task.flow === undefined ? t('workbench.decision') : t('workbench.stageReview')} hint={undefined}>
+        <Stage index="04" title={task.flow === undefined ? t('workbench.decision') : t('workbench.stageReview')} hint={undefined} sectionRef={gateSection}>
           {outcomeCard}
         </Stage>
         <Stage index="05" title={t('workbench.extensions')} hint={t('workbench.extensionsHint')}>

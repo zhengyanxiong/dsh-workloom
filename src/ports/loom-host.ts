@@ -21,7 +21,7 @@ import type {
   VersionRecord, WorkspaceChangesRequest, WorkspaceCommitResult, WorkspaceInspection, WorkspaceRecord,
   WorkspaceRepositoryChangesRecord, WorkspaceStatusResult, InspectWorkspaceRequest, DeleteWorkspaceRequest,
   WorkflowRunsRequest, WorkflowRunView, RestoreWorkspaceArtifactRequest, WorkspacePlan, WorkspacePlanRequest,
-  LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest,
+  LoomExtensionInfo, SetExtensionEnabledRequest, StageActionRequest, StageBriefRequest, StageBriefView,
   DevFlowPersonaResult, DevFlowVariantsView, RollbackDevFlowPersonaRequest, SaveDevFlowPersonaRequest,
   ResetStagePlaybookRequest, RestoreStagePlaybookRequest, SaveStagePlaybookRequest, StagePlaybookResult, StagePlaybookView,
   DeleteDevBindingRequest, DeleteDevProfileRequest, DevProfileResult, DevProfileSummary, DevProfileView,
@@ -115,6 +115,8 @@ export interface LoomHostPort {
   transitionTask(request: TransitionTaskRequest): Promise<RemoteResult<TaskRecord>>
   /** Apply one dev-flow stage action (approve, reject, retry, fallback, takeover, resume). */
   stageAction(request: StageActionRequest): Promise<RemoteResult<TaskRecord>>
+  /** Read the current stage brief so a start can pre-fill the composer instead of running. */
+  stageBrief(request: StageBriefRequest): Promise<RemoteResult<StageBriefView>>
   registerWorkspace(request: RegisterWorkspaceRequest): Promise<RemoteResult<WorkspaceRecord>>
   repositoryBranches(request: RepositoryBranchesRequest): Promise<RemoteResult<RepositoryBranches>>
   inspectWorkspace(request: InspectWorkspaceRequest): Promise<RemoteResult<WorkspaceInspection>>

@@ -426,9 +426,11 @@ export class StageMachine {
    *
    * @param taskId - task whose stage is running.
    * @param sessionId - Session that just attached.
+   * @param prompt - false to attach without pushing the stage brief; the caller
+   *   then pre-fills the composer so a human can extend the brief first.
    * @returns the updated task, or the unchanged task when no stage is running.
    */
-  async onSessionAttached(taskId: string, sessionId: string): Promise<TaskRecord | undefined> {
+  async onSessionAttached(taskId: string, sessionId: string, prompt = true): Promise<TaskRecord | undefined> {
     const task = await this.store.readTask(taskId)
     if (task?.flow === undefined || task.flowState === undefined) return task
     if (task.flowState.stages[task.flowState.current]?.status !== 'running') return task
@@ -438,7 +440,7 @@ export class StageMachine {
       : await this.store.updateFlow(taskId, {
         flowState, actor: 'agent', audit: 'task.transitioned', detail: 'session attached',
       })
-    await this.followupInstruction(updated, undefined, sessionId)
+    if (prompt) await this.followupInstruction(updated, undefined, sessionId)
     return updated
   }
 

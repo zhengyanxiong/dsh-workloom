@@ -79,6 +79,8 @@ export interface StageHistoryEntry {
   readonly from: StageStatus
   readonly to: StageStatus
   readonly by: StageActor
+  /** Stage the transition belongs to; absent on entries recorded before it was tracked. */
+  readonly stageId?: string | undefined
   readonly note?: string | undefined
 }
 

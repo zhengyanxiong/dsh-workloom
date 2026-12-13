@@ -192,6 +192,7 @@ const stageHistorySchema = z.strictObject({
   from: stageStatusSchema,
   to: stageStatusSchema,
   by: z.enum(['user', 'agent', 'machine']),
+  stageId: id<'loom.extension.id'>().optional(),
   note: z.string().max(2000).optional(),
 })
 const taskFlowStateSchema = z.strictObject({
