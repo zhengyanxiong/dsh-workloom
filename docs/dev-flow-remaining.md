@@ -79,28 +79,42 @@ addressed except the session-context one, which is analysed below.
 ### Session context
 
 The failing turn ended with `CONTEXT_WINDOW_EXCEEDED` after the session passed
-262K tokens over 135 steps. DSH mounts `compaction-basic` in `dsh-base`, yet the
-persisted session log records no `compaction/*` event, so no condensation ran:
-the overflow recovery either found no compactable range or its summarization
-request could not proceed. Loom cannot measure the routed model's window, so it
-does not try to compact on its own.
+262K tokens over 135 steps, and the persisted session log records no
+`compaction/*` event at all.
 
-What Loom does now:
+Root cause: DSH's `dsh-web-app` bundle disables the host-plane
+`compaction-basic`, `command-compact` and `tool-result-pruner` rows and moves
+those services into each **agent preset** (they are isolated per agent). The
+three `dev-flow-*` presets listed only persona, tools and skills, so an agent
+running a dev-flow stage had no compaction service: no automatic condensation,
+no overflow recovery and no `/compact`. The built-in `standard` preset does
+mount the group, which is why this only showed up on dev-flow tasks.
 
-- Surface the failure: `loom/session-warning` reaches the client on
-  `turn/end` with `CONTEXT_WINDOW_EXCEEDED`, and the notice names the recovery
-  path ("New session" continues the same stage and re-receives the brief).
-- Keep stages resumable: attaching a new Session to a running stage re-sends
-  that stage's brief, so a fresh context loses no contract.
+Fixed by mounting the same isolated group in every dev-flow preset:
 
-What is still open:
+```yaml
+- id: compaction
+  name: cordis:group
+  group: true
+  isolate: { compaction: true, toolResultPruner: true }
+  config:
+    - id: compaction-basic
+    - id: command-compact
+    - id: tool-result-pruner
+```
 
-- Tune `compaction-basic` for the routed model (`thresholdRatio`,
-  `headroomTokens`, a per-model policy) and confirm condensation actually runs
-  for `longnows-deepseek/deepseek-flash`; the installed `dsh-base` mounts it
-  with defaults only.
-- Consider one Session per stage for long tasks, or a `/compact` prompt in the
-  stage panel, once the compaction behaviour on this route is verified.
+`pnpm run generate`-time composition is verified with
+`dsh --profile <name> --dump-config`; `tests/devflow-preset.spec.ts` fails if a
+preset loses the group again.
+
+Still open:
+
+- The shipped defaults condense at 80% of the window with a 65,536-token
+  headroom; for a 262K window that is late for a single 100+ step turn. Tune
+  `thresholdRatio`/`headroomTokens` (or add a per-model policy) once a real
+  dev-flow task exercises condensation.
+- Consider one Session per stage for very long tasks, or surfacing `/compact`
+  in the stage panel.
 
 ## Remaining
 

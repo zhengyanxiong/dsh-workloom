@@ -103,6 +103,12 @@ All three compose the same tools and skills; only the persona differs. Project
 and task forms already select presets through `agentPreset`, so the variants
 need no new selection field.
 
+Each preset also mounts its own context-compaction group
+(`compaction-basic`, `command-compact`, `tool-result-pruner`). `dsh-web-app`
+disables the host-plane compaction rows and leaves the service to presets, so a
+preset without that group runs without automatic condensation, overflow recovery
+or `/compact`.
+
 `Settings → 开发流程` is a two-level page. The overview lists full-width
 variant cards and marks the DSH default and the Loom-local "new task default";
 selecting a card opens its detail page, which has a back action and two tabs:

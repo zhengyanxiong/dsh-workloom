@@ -17,6 +17,19 @@ describe('built-in dev-flow preset', () => {
     expect(preset).toContain('allowParallelInProgress: true')
   })
 
+  it('mounts the context-compaction group in every dev-flow preset', () => {
+    // dsh-web-app disables the host-plane compaction rows and makes each preset
+    // own its backend, so a preset without this group has no automatic
+    // condensation, no overflow recovery and no /compact.
+    for (const name of ['standard', 'backend', 'frontend'] as const) {
+      const preset = read(`../presets/dev-flow-${name}.patch.yml`)
+      expect(preset).toContain('id: compaction-basic')
+      expect(preset).toContain('id: command-compact')
+      expect(preset).toContain('id: tool-result-pruner')
+      expect(preset).toContain('isolate:\n              compaction: true')
+    }
+  })
+
   it('ships backend and frontend variants with distinct personas', () => {
     for (const [id, marker] of [['backend', 'backend engineer'], ['frontend', 'frontend engineer']] as const) {
       const preset = read(`../presets/dev-flow-${id}.patch.yml`)

@@ -60,6 +60,12 @@ the entries below will be released together.
 - A turn that ends on the model context window raises `loom/session-warning`;
   the Loom client reports it with the recovery path instead of leaving the user
   at a dead end.
+- Every `dev-flow-*` preset now mounts the context-compaction group
+  (`compaction-basic`, `command-compact`, `tool-result-pruner`) in its own
+  isolated scope. `dsh-web-app` disables the host-plane rows and leaves
+  compaction to presets, so dev-flow agents previously had no automatic
+  condensation, no overflow recovery and no `/compact` — a long stage could
+  exhaust the model window with no warning.
 
 - Built-in design, code, test, accept and delivery stage extensions with shared
   `submit`/`list`/`check` APIs; the check contract now comes from the resolved
