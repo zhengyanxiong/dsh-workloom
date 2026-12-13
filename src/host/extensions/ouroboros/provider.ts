@@ -135,9 +135,40 @@ export function createOuroborosClient(config: OuroborosConfig, fetcher: typeof f
       return await call()
     }
   }
+  /**
+   * Resolve the environment a case must run in.
+   *
+   * A run's environment must belong to the case's own project. The case detail
+   * names that project, and the Master's environments are project-scoped, so the
+   * project decides the environment instead of a single configured env.
+   */
+  const environmentForCase = async (caseId: string, explicitEnvId: string | undefined): Promise<string> => {
+    const caseBody = await withSession(() => request(`/cases/${encodeURIComponent(caseId)}`, { method: 'GET' }))
+    const detail = isRecord(caseBody) && isRecord(caseBody.data) ? caseBody.data : caseBody
+    const projectId = isRecord(detail) && typeof detail.project_id === 'string' ? detail.project_id : undefined
+    if (projectId === undefined || projectId === '') {
+      throw new OuroborosProviderError('run_not_found', `Ouroboros case ${caseId} was not found`)
+    }
+    const environments = parseEnvironments(await withSession(() => request(`/environments?project_id=${encodeURIComponent(projectId)}`, { method: 'GET' })))
+    const usable = environments.map(environment => environment.envId)
+    if (explicitEnvId !== undefined) {
+      if (!usable.includes(explicitEnvId)) {
+        throw new OuroborosProviderError('invalid_input', `environment ${explicitEnvId} does not belong to project ${projectId} (project environments: ${usable.join(', ') || 'none'})`)
+      }
+      return explicitEnvId
+    }
+    if (usable.includes(config.envId)) return config.envId
+    if (usable.length === 1 && usable[0] !== undefined) return usable[0]
+    if (usable.length === 0) {
+      throw new OuroborosProviderError('invalid_input', `project ${projectId} has no environment; create one before running case ${caseId}`)
+    }
+    throw new OuroborosProviderError('invalid_input', `project ${projectId} has several environments (${usable.join(', ')}); pass envId`)
+  }
+
   return {
     async createRun(input) {
-      const payload: Record<string, unknown> = { env_id: input.envId ?? config.envId, scope_type: 'cases', case_ids: [input.caseName] }
+      const envId = await environmentForCase(input.caseName, input.envId)
+      const payload: Record<string, unknown> = { env_id: envId, scope_type: 'cases', case_ids: [input.caseName] }
       if (input.externalRef !== undefined) payload.external_ref = input.externalRef
       const body = await withSession(() => request('/runs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }))
       if (!isRecord(body) || !('data' in body)) throw new OuroborosProviderError('remote_failed', 'Ouroboros create response is invalid')

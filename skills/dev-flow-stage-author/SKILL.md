@@ -79,9 +79,12 @@ environment and not to the module. Two consequences:
 
 - `create-case` refuses content whose `project:` differs from the request, so a
   case for `auth_service` cannot silently land in `default` again.
-- `create-run` must use an environment of that project. Get it from
-  `list-environments { "projectId": "auth_service" }` and pass `envId`; the
-  configured environment is usually the `default` project's.
+- `create-run` must use an environment of that project. Loom resolves it from
+  the case itself: the case detail names its project, and the project's
+  environments decide. One environment is used automatically, the configured
+  environment wins when it belongs to that project, and several environments
+  require an explicit `envId`. A project with no environment fails with that
+  message instead of running in the configured (default) one.
 
 ### Authoring a case through Loom
 
@@ -95,7 +98,8 @@ environment and not to the module. Two consequences:
 4. `lint-case` and fix every `errors[]` entry before writing.
 5. `create-case { "project": "<same project>", "content": "<yaml>" }`; it lints
    again and creates a `draft`.
-6. `create-run { "caseName": "<case id>", "envId": "<that project's env>" }`.
+6. `create-run { "caseName": "<case id>" }`; the project's single environment is
+   used automatically. Pass `envId` only when that project has several.
 
 ## Test stage
 

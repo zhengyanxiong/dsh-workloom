@@ -168,8 +168,13 @@ the entries below will be released together.
   no longer needs the Master CLI or the Workloom source. `create-case` refuses
   YAML whose `project:` differs from the requested project — a case for
   `auth_service` was silently landing under `default` because only the YAML
-  field decides the project. `create-run` accepts `envId`, because a run must use
-  an environment of the case's own project.
+  field decides the project.
+- A run's environment is resolved per project instead of from the single
+  configured `envId`: `create-run` reads the case's project, picks that project's
+  environment (the configured one when it belongs there, otherwise the only
+  one), and requires an explicit `envId` when the project has several. A project
+  with no environment fails with that reason instead of running in the default
+  project's environment.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved

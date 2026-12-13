@@ -165,11 +165,13 @@ describe('Ouroboros Extension', () => {
 
   it('stamps the Task reference on runs the extension creates', async () => {
     const fetcher = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'case_a', project_id: 'default' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: [{ id: 'self_local', project_id: 'default' }] } }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: { run: { id: 'run_1', status: 'queued', scope: { case_ids: ['case_a'] } }, cases: [], plan: [], cleanup_failed_cases: [] } }), { status: 202 }))
     const { apis } = activateWith(config, CALLER, providerConfig => createOuroborosClient(providerConfig, fetcher))
     await apis.get('ouroboros.create-run')?.({ caseName: 'case_a' })
-    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({
+    expect(JSON.parse(String(fetcher.mock.calls[3]?.[1]?.body))).toEqual({
       env_id: 'self_local',
       scope_type: 'cases',
       case_ids: ['case_a'],

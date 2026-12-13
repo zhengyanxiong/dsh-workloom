@@ -125,14 +125,17 @@ requested project; previously only the YAML field decided where the case landed,
 so a case for `auth_service` ended up under `default` while the module carried the
 business name.
 
-`create-run` accepts `envId`. A run must use an environment of the case's own
-project, and Settings still holds exactly one configured environment.
+`create-run` resolves its environment from the case's own project: the case
+detail names the project, the project's environments decide, and `envId` is only
+required when that project has several. Settings still holds one configured
+environment, which is preferred when it belongs to the case's project.
 
 Remaining for a full loop:
 
 - `create-environment` (or letting Settings hold per-project environments):
   `auth_service` currently has no environment at all, so a case created there
-  cannot run until one exists.
+  cannot run until one exists. The run now says exactly that instead of silently
+  using the default project's environment.
 - `update-case` for draft edits (`PUT /cases/{id}` with `expected_version`).
 - Moving an already-created case between projects; the Master decides a case's
   project from its YAML, so the current remedy is creating it again.

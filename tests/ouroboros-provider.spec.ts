@@ -13,15 +13,46 @@ describe('Ouroboros Provider', () => {
     expect(() => validateOuroborosConfig({ ...config, deadlineMs: 0 })).toThrow()
   })
 
-  it('maps create input to the real Ouroboros run request', async () => {
+  it('resolves the run environment from the case project', async () => {
+    const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
     const fetcher = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { run: { id: 'run_1', status: 'queued', scope: { case_ids: ['case_a'] } }, cases: [], plan: [], cleanup_failed_cases: [] } }), { status: 202 }))
+      .mockResolvedValueOnce(login)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'case_a', project_id: 'default' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: [{ id: 'self_local', project_id: 'default', name: '本地' }] } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { run: { id: 'run_1', status: 'queued', scope: { case_ids: ['case_a'] } } } }), { status: 202 }))
     const client = createOuroborosClient(config, fetcher)
     await client.createRun({ caseName: 'case_a' })
-    expect(fetcher).toHaveBeenCalledTimes(2)
-    expect(fetcher.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/api/v1/runs')
-    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({ env_id: 'self_local', scope_type: 'cases', case_ids: ['case_a'] })
+    expect(fetcher).toHaveBeenCalledTimes(4)
+    expect(fetcher.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/api/v1/cases/case_a')
+    expect(fetcher.mock.calls[2]?.[0]).toBe('http://127.0.0.1:8000/api/v1/environments?project_id=default')
+    expect(fetcher.mock.calls[3]?.[0]).toBe('http://127.0.0.1:8000/api/v1/runs')
+    expect(JSON.parse(String(fetcher.mock.calls[3]?.[1]?.body))).toEqual({ env_id: 'self_local', scope_type: 'cases', case_ids: ['case_a'] })
+  })
+
+  it('refuses a run when the case project has no environment', async () => {
+    const build = (): ReturnType<typeof createOuroborosClient> => {
+      const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
+      const fetcher = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(login)
+        .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'case_a', project_id: 'auth_service' } }), { status: 200 }))
+        .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: [] } }), { status: 200 }))
+      return createOuroborosClient(config, fetcher)
+    }
+    await expect(build().createRun({ caseName: 'case_a' })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(build().createRun({ caseName: 'case_a' })).rejects.toThrow(/no environment/u)
+  })
+
+  it('asks for envId when the case project has several environments', async () => {
+    const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(login)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'case_a', project_id: 'auth_service' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: [
+        { id: 'auth_service_local', project_id: 'auth_service' },
+        { id: 'auth_service_ci', project_id: 'auth_service' },
+      ] } }), { status: 200 }))
+    const client = createOuroborosClient(config, fetcher)
+    await expect(client.createRun({ caseName: 'case_a' })).rejects.toThrow(/several environments/u)
   })
 
   it('rejects unknown create fields before network execution', async () => {
@@ -60,10 +91,25 @@ describe('Ouroboros Provider', () => {
     const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(login)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'auth_login', project_id: 'auth_service' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: [
+        { id: 'auth_service_local', project_id: 'auth_service' },
+        { id: 'auth_service_ci', project_id: 'auth_service' },
+      ] } }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: { run: { id: 'run_1', status: 'queued', scope: { case_ids: ['auth_login'] } } } }), { status: 202 }))
     const client = createOuroborosClient(config, fetcher)
     await client.createRun({ caseName: 'auth_login', envId: 'auth_service_local' })
-    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toMatchObject({ env_id: 'auth_service_local', case_ids: ['auth_login'] })
+    expect(JSON.parse(String(fetcher.mock.calls[3]?.[1]?.body))).toMatchObject({ env_id: 'auth_service_local', case_ids: ['auth_login'] })
+  })
+
+  it('refuses an environment that belongs to another project', async () => {
+    const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(login)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'auth_login', project_id: 'auth_service' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: [{ id: 'auth_service_local', project_id: 'auth_service' }] } }), { status: 200 }))
+    const client = createOuroborosClient(config, fetcher)
+    await expect(client.createRun({ caseName: 'auth_login', envId: 'self_local' })).rejects.toThrow(/does not belong to project auth_service/u)
   })
 
   it('logs in once and reuses the session for later calls', async () => {

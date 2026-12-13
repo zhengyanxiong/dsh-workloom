@@ -205,7 +205,7 @@ const createSessionRuns = (): SessionRuns => {
 
 const createApi = (provider: OuroborosProvider, runs: SessionRuns): ControlledApiDefinition<CreateOuroborosRunInput, OuroborosRun> => ({
   method: 'ouroboros.create-run',
-  summary: '创建并执行一条用例，返回 run id，并标记为当前任务所有；envId 需与用例同项目',
+  summary: '创建并执行一条用例；不传 envId 时按用例所属项目自动选环境',
   parse: parseOuroborosCreateInput,
   async handle(input, caller) {
     const run = await provider.createRun({ ...input, externalRef: scopeOf(caller.taskId) })
