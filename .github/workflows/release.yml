@@ -91,13 +91,15 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
         if: steps.release.outputs.work == 'true'
+      # Typecheck resolves the generated `dsh-workloom/remote` declarations, so
+      # this must run before it — the same order the PR workflow uses.
+      - name: Generate Typert artifacts
+        if: steps.release.outputs.work == 'true'
+        run: pnpm run generate
       - run: pnpm run typecheck
         if: steps.release.outputs.work == 'true'
       - run: pnpm test
         if: steps.release.outputs.work == 'true'
-      - name: Generate Typert artifacts
-        if: steps.release.outputs.work == 'true'
-        run: pnpm run generate
       - run: pnpm run build
         if: steps.release.outputs.work == 'true'
 
