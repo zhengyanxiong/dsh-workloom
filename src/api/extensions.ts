@@ -114,6 +114,12 @@ export interface LoomExtensionCallServices {
 /** A validated, Loom-controlled API method exposed by an extension. */
 export interface ControlledApiDefinition<Input, Output> {
   readonly method: string
+  /**
+   * One-line human description of what the method does, shown in the extension
+   * inventory beside the method id. Optional: an extension without copy still
+   * lists the id.
+   */
+  readonly summary?: string | undefined
   readonly parse: (input: unknown) => Input
   readonly handle: (
     input: Input,
@@ -226,8 +232,15 @@ export interface LoomExtensionInfo {
   readonly extensionId: LoomExtensionId
   readonly defaultEnabled: boolean
   readonly activated: boolean
-  readonly methods: readonly string[]
+  readonly methods: readonly LoomExtensionMethod[]
   readonly capabilities: readonly ExtensionCapability[]
+}
+
+/** One controlled API method the extension exposes, with its one-line description. */
+export interface LoomExtensionMethod {
+  readonly method: string
+  /** Extension-authored description; absent when the extension declares none. */
+  readonly summary?: string | undefined
 }
 
 /**

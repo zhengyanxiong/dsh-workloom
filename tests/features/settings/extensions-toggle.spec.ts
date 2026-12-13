@@ -71,7 +71,17 @@ it('shows an activated extension with its contributions in task scope', async ()
       taskId: 'task-1',
       listExtensions: async () => ({
         ok: true,
-        value: [{ extensionId: 'requirement', defaultEnabled: true, activated: true, methods: ['submit', 'list', 'check'], capabilities: [] }],
+        value: [{
+          extensionId: 'requirement',
+          defaultEnabled: true,
+          activated: true,
+          methods: [
+            { method: 'requirement.submit', summary: '提交本阶段产物' },
+            { method: 'requirement.list' },
+            { method: 'requirement.check' },
+          ],
+          capabilities: [{ kind: 'api', extensionId: 'requirement', method: 'requirement.submit' }],
+        }],
       }),
       setExtensionEnabled: async () => ({ ok: true, value: undefined }),
     }))
@@ -81,4 +91,12 @@ it('shows an activated extension with its contributions in task scope', async ()
   expect(text).toContain(`3 ${en['settings.extensionMethods']}`)
   expect(text).toContain(en['settings.extensionInherit'])
   expect(text).not.toContain(en['settings.extensionInactive'])
+  // Expanding shows each method with its extension-authored summary, and the
+  // capability kind reads as a word instead of the raw discriminator.
+  const expand = container.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')
+  await act(async () => { expand?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
+  const detail = container.textContent ?? ''
+  expect(detail).toContain('requirement.submit')
+  expect(detail).toContain('提交本阶段产物')
+  expect(detail).toContain(`${en['settings.capabilityApi']} · requirement.submit`)
 })

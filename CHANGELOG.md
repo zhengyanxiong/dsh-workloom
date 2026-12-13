@@ -148,6 +148,13 @@ the entries below will be released together.
   showing every built-in as "not activated yet" until a Session happens to call
   one. The inactive state now means the Host failed to instantiate it, and a
   later policy resolution retries.
+- A controlled API may declare a one-line `summary`; the extension inventory
+  renders it under each method id, and capability kinds read as localizable
+  words (`Controlled API · …`) instead of raw discriminators. Every built-in
+  stage and Ouroboros method now carries copy.
+- The task extension section states that its switches apply to that task only
+  and never change the global setting; the previous "task setting overrides
+  global" wording read as if it rewrote the global switch.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved

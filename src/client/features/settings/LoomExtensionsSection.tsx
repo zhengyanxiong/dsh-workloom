@@ -29,14 +29,14 @@ export interface LoomExtensionsSectionProps {
  * @param capability - one registered capability.
  * @returns the contribution kind and the id it owns.
  */
-function capabilityDetail(capability: ExtensionCapability): string {
+function capabilityDetail(capability: ExtensionCapability, t: Translate): string {
   switch (capability.kind) {
-    case 'service': return `service · ${capability.serviceId}`
-    case 'tool': return `tool · ${capability.toolName}`
-    case 'projection': return `projection · ${capability.projectionKey}`
-    case 'event': return `event · ${capability.eventName}`
-    case 'api': return `api · ${capability.method}`
-    case 'ui': return `ui · ${capability.slot} · ${capability.viewId}`
+    case 'service': return `${t('settings.capabilityService')} · ${capability.serviceId}`
+    case 'tool': return `${t('settings.capabilityTool')} · ${capability.toolName}`
+    case 'projection': return `${t('settings.capabilityProjection')} · ${capability.projectionKey}`
+    case 'event': return `${t('settings.capabilityEvent')} · ${capability.eventName}`
+    case 'api': return `${t('settings.capabilityApi')} · ${capability.method}`
+    case 'ui': return `${t('settings.capabilityUi')} · ${capability.slot} · ${capability.viewId}`
   }
 }
 
@@ -147,11 +147,14 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
             <span className={classes.extGroup}>{t('settings.extensionDetailMethods')}</span>
             {info.methods.length === 0
               ? <span className={classes.extEmpty}>{t('settings.extensionDetailEmpty')}</span>
-              : info.methods.map(method => <code key={method} className={classes.extItem}>{method}</code>)}
+              : info.methods.map(entry => <div key={entry.method} className={classes.extMethod}>
+                <code className={classes.extItem}>{entry.method}</code>
+                {entry.summary !== undefined && <span className={classes.extSummary}>{entry.summary}</span>}
+              </div>)}
             <span className={classes.extGroup}>{t('settings.extensionDetailCapabilities')}</span>
             {info.capabilities.length === 0
               ? <span className={classes.extEmpty}>{t('settings.extensionDetailEmpty')}</span>
-              : info.capabilities.map(capability => <code key={capabilityDetail(capability)} className={classes.extItem}>{capabilityDetail(capability)}</code>)}
+              : info.capabilities.map(capability => <code key={capabilityDetail(capability, t)} className={classes.extItem}>{capabilityDetail(capability, t)}</code>)}
           </div>}
         </div>
         {scoped

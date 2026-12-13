@@ -107,6 +107,7 @@ const createSessionRuns = (): SessionRuns => {
 
 const createApi = (provider: OuroborosProvider, runs: SessionRuns): ControlledApiDefinition<CreateOuroborosRunInput, OuroborosRun> => ({
   method: 'ouroboros.create-run',
+  summary: '创建并执行一条用例，返回 run id，并标记为当前任务所有',
   parse: parseOuroborosCreateInput,
   async handle(input, caller) {
     const run = await provider.createRun({ ...input, externalRef: scopeOf(caller.taskId) })
@@ -117,6 +118,7 @@ const createApi = (provider: OuroborosProvider, runs: SessionRuns): ControlledAp
 
 const getApi = (provider: OuroborosProvider): ControlledApiDefinition<{ readonly runId: OuroborosRunId }, OuroborosRun> => ({
   method: 'ouroboros.get-run',
+  summary: '按 run id 查询执行状态与断言结果',
   parse: parseGetInput,
   handle: input => provider.getRun(input.runId),
 })
@@ -156,6 +158,7 @@ const listApi = (
   identity: string,
 ): ControlledApiDefinition<ListOuroborosRunsInput, readonly OuroborosRunSummary[]> => ({
   method: 'ouroboros.list-runs',
+  summary: '列出当前任务可见的执行记录（可只看本任务）',
   parse: parseListInput,
   async handle(input, caller) {
     const limit = input.limit ?? 20
@@ -179,6 +182,7 @@ const reportApi = (
   identity: string,
 ): ControlledApiDefinition<{ readonly runId: OuroborosRunId }, OuroborosRunReport> => ({
   method: 'ouroboros.get-report',
+  summary: '读取一次执行的详细报告：步骤、断言与失败项',
   parse: parseGetInput,
   async handle(input, caller) {
     if (!runs.owns(caller.sessionId, input.runId)) {
@@ -198,6 +202,7 @@ const reportApi = (
 
 const taskRefApi = (): ControlledApiDefinition<Record<string, never>, OuroborosTaskRef> => ({
   method: 'ouroboros.task-ref',
+  summary: '返回当前任务的 Ouroboros 归属引用',
   parse: (): Record<string, never> => ({}),
   handle: (_input, caller) => ({ ref: scopeOf(caller.taskId) }),
 })

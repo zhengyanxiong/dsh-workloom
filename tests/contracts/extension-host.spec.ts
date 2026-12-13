@@ -120,7 +120,7 @@ describe('extension host dispatch', () => {
     await expect(host.callExtension({
       sessionId, taskId, extensionId, method: fakeApi.method, input: { query: 'ok' }, enabled: true,
     })).resolves.toEqual({ ok: true })
-    expect(host.listExtensions()[0]).toMatchObject({ activated: true, methods: [fakeApi.method] })
+    expect(host.listExtensions()[0]).toMatchObject({ activated: true, methods: [{ method: fakeApi.method }] })
   })
 
   it('hands the trusted Session and Task to the controlled API', async () => {
@@ -236,11 +236,24 @@ describe('extension host inventory', () => {
     const unregister = host.register(fakeDefinition)
 
     const [activated] = host.listExtensions()
-    expect(activated).toMatchObject({ extensionId, defaultEnabled: false, activated: true, methods: [fakeApi.method] })
+    expect(activated).toMatchObject({ extensionId, defaultEnabled: false, activated: true, methods: [{ method: fakeApi.method }] })
     expect(activated?.capabilities).toHaveLength(6)
 
     unregister()
     expect(host.listExtensions()).toEqual([])
+  })
+
+  it('carries each controlled API summary into the inventory', () => {
+    const host = createHost()
+    host.register({
+      ...fakeDefinition,
+      activate: context => {
+        context.registerControlledApi({ ...fakeApi, summary: '执行一次 fake 查询' })
+        return { dispose: () => undefined }
+      },
+    })
+    const [info] = host.listExtensions()
+    expect(info?.methods).toEqual([{ method: fakeApi.method, summary: '执行一次 fake 查询' }])
   })
 
   it('keeps a definition registered when its activation fails, and retries on policy', () => {

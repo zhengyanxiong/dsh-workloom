@@ -51,6 +51,8 @@ interface Binding {
 
 interface ApiEntry {
   readonly extensionId: LoomExtensionId
+  readonly method: string
+  readonly summary: string | undefined
   readonly invoke: (input: unknown, caller: LoomExtensionCaller) => Promise<unknown>
 }
 
@@ -99,6 +101,8 @@ const toApiEntry = <Input, Output>(
   ports: LoomExtensionPorts | undefined,
 ): ApiEntry => ({
   extensionId,
+  method: definition.method,
+  summary: definition.summary,
   invoke: async (input, caller) => {
     const policies = ports?.policies
     const evidence = ports?.evidence
@@ -319,7 +323,10 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
           extensionId: definition.id,
           defaultEnabled: definition.defaultEnabled,
           activated: record !== undefined,
-          methods: [...(record?.apis.keys() ?? [])],
+          methods: [...(record?.apis.values() ?? [])].map(entry => ({
+            method: entry.method,
+            ...(entry.summary === undefined ? {} : { summary: entry.summary }),
+          })),
           capabilities: [...(record?.capabilities ?? [])],
         }
       })

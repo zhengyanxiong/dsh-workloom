@@ -59,18 +59,21 @@ export function checkStagePolicy(stageId: string, content: string, policy: Stage
 
 const submitApi = (stageId: string): ControlledApiDefinition<SubmitInput, LoomArtifactWriteOutput> => ({
   method: `${stageId}.submit`,
+  summary: '提交本阶段产物（Markdown）；相同内容会去重',
   parse: parseSubmitInput,
   handle: async (input, _caller, services) => services.artifacts.write(input),
 })
 
 const listApi = (stageId: string): ControlledApiDefinition<Record<string, never>, { readonly items: readonly StageArtifact[] }> => ({
   method: `${stageId}.list`,
+  summary: '读取本阶段已提交产物的完整正文',
   parse: () => ({}),
   handle: async (_input, _caller, services) => ({ items: await services.artifacts.list() }),
 })
 
 const checkApi = (stageId: string): ControlledApiDefinition<CheckInput, CheckResult> => ({
   method: `${stageId}.check`,
+  summary: '按规范校验产物章节，并执行命令或 Ouroboros 取证',
   parse: parseCheckInput,
   handle: async (input, _caller, services) => {
     const items = await services.artifacts.list()
