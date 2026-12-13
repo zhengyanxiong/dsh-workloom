@@ -93,10 +93,14 @@ export function formatStagePolicyPrompt(
     description: output.description.length > 300 ? output.description.slice(0, 300) : output.description,
   }))
   const goal = policy.playbook.goal.length > 200 ? policy.playbook.goal.slice(0, 200) : policy.playbook.goal
-  const commands = (['lint', 'typecheck', 'test', 'smoke'] as const).flatMap(key => {
-    const value = policy.commands?.[key]
-    return value === undefined ? [] : [[key, value] as const]
-  })
+  // Only the code stage's check executes project commands; another stage's
+  // brief must not promise commands nothing verifies.
+  const commands = stageId !== 'code'
+    ? []
+    : (['lint', 'typecheck', 'test'] as const).flatMap(key => {
+      const value = policy.commands?.[key]
+      return value === undefined ? [] : [[key, value] as const]
+    })
 
   const build = (): string => render({
     stageId, goal, instructions, inputs, criteria, outputs, commands, references, examples,

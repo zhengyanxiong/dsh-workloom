@@ -7,6 +7,9 @@
    here (dark surfaces mapped onto ink) breaks designed contrasts such as the
    tooltip's fixed white label and the dark toast surface. */
 .loomRoot {
+  /* Native form controls (checkbox, select, scrollbars) follow the chosen
+     appearance, not the DSH page theme, which can be dark under a light Loom. */
+  color-scheme: light;
   --dsw-alias-bg-base: var(--color-bg);
   --dsw-alias-bg-layer-1: var(--color-surface);
   --dsw-alias-bg-layer-2: var(--color-panel);
@@ -106,6 +109,13 @@
   letter-spacing: var(--text-label-tracking);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Dark appearance keeps native controls dark even though the page around them is
+   not DSH's own theme; portalled surfaces inherit it through body[data-theme]. */
+.loomRoot[data-theme='dark'],
+body[data-theme='dark'] .loomRoot {
+  color-scheme: dark;
 }
 
 /* Reduced motion: the settings page can disable every Loom transition and animation. */

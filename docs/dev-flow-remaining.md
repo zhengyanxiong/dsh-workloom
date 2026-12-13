@@ -138,7 +138,8 @@ Still open:
    - Remaining: start a DSH job, return an accepted check with a job id, stream
      progress, settle the stage on completion, and expose the job log in the
      stage run. Timeout/cancel must degrade to a human gate.
-   - Also missing: `commands.smoke` is defined but no stage runs it yet.
+   - Also missing: `commands.smoke` is defined but no stage runs it yet, so the
+     profile editor no longer offers it and the stage brief leaves it out.
    - Effort: L. Risk: long checks, credentials, non-deterministic CI.
 
 3. **Project override editor coverage**

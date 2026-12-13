@@ -34,6 +34,13 @@ describe('stage policy prompt', () => {
     expect(prompt.text).not.toContain('当前阶段：design')
   })
 
+  it('injects project commands only for the stage whose check runs them', () => {
+    const design = formatStagePolicyPrompt('design', policy())
+    expect(design.text).not.toContain('项目命令')
+    expect(design.text).not.toContain('test: pnpm test')
+    expect(formatStagePolicyPrompt('code', policy()).text).toContain('test: pnpm test')
+  })
+
   it('trims references and instructions before exceeding the budget', () => {
     const prompt = formatStagePolicyPrompt('code', policy({
       playbook: {

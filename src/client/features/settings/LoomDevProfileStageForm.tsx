@@ -12,7 +12,8 @@ import classes from './LoomSettingsPage.module.css'
 
 type Translate = (key: LoomKey, params?: Readonly<Record<string, string>>) => string
 
-const COMMANDS = ['lint', 'typecheck', 'test', 'smoke'] as const
+/** Commands the code stage check really executes, in order. */
+const COMMANDS = ['lint', 'typecheck', 'test'] as const
 
 /** Inputs for one stage policy form. */
 export interface LoomDevProfileStageFormProps {
@@ -59,6 +60,9 @@ export function LoomDevProfileStageForm({ t, policy, onChange }: LoomDevProfileS
   const commands = (patch: Partial<StagePolicyCommands>): void => {
     onChange({ ...policy, commands: { ...policy.commands, ...patch } })
   }
+  // Commands are the code stage's evidence contract and Ouroboros is the test
+  // stage's; other stages never consume either, so their forms stay short.
+  const stageId = policy.playbook.extensionId
   const ouroboros = (patch: Partial<NonNullable<StagePolicy['ouroboros']>>): void => {
     onChange({
       ...policy,
@@ -145,14 +149,19 @@ export function LoomDevProfileStageForm({ t, policy, onChange }: LoomDevProfileS
         <Button variant="outline" size="sm" onClick={() => append('criterion', take('criterion'))}>{t('settings.profileAdd')}</Button>
       </div>
     </section>
-    <section className={classes.devFlowCard}>
-      <div className={classes.devFlowCardHead}><h4 className={classes.devFlowCardTitle}>{t('settings.profileCommands')}</h4></div>
+    {stageId === 'code' && <section className={classes.devFlowCard}>
+      <div className={classes.devFlowCardHead}>
+        <h4 className={classes.devFlowCardTitle}>{t('settings.profileCommands')}</h4>
+        <p className={classes.devFlowCardHint}>{t('settings.profileCommandsHint')}</p>
+      </div>
       <div className={classes.devFlowToggles}>
         {COMMANDS.map(key => <label key={key} className={classes.devFlowField}>
           <span className={classes.devFlowFieldLabel}>{key}</span>
           <input className={classes.devFlowInput} value={policy.commands?.[key] ?? ''} maxLength={200} onChange={event => commands({ [key]: event.target.value === '' ? undefined : event.target.value })} />
         </label>)}
       </div>
+    </section>}
+    {stageId === 'test' && <section className={classes.devFlowCard}>
       <div className={classes.devFlowCardHead}>
         <h4 className={classes.devFlowCardTitle}>{t('settings.profileOuroboros')}</h4>
         <p className={classes.devFlowCardHint}>{t('settings.profileOuroborosHint')}</p>
@@ -161,7 +170,7 @@ export function LoomDevProfileStageForm({ t, policy, onChange }: LoomDevProfileS
         <input type="checkbox" checked={policy.ouroboros?.requireRealRun ?? false} onChange={event => ouroboros({ requireRealRun: event.target.checked })} />
         <span className={classes.devFlowToggleLabel}>{t('settings.profileRequireRun')}</span>
       </label>
-    </section>
+    </section>}
     <section className={classes.devFlowCard}>
       <div className={classes.devFlowCardHead}>
         <h4 className={classes.devFlowCardTitle}>{t('settings.profileReferences')}</h4>

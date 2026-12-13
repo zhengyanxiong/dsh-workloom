@@ -52,7 +52,26 @@ describe('dev profile settings UI', () => {
     expect(html).toContain('有测试')
     expect(html).toContain('设计文档')
     expect(html).toContain('pnpm test')
-    expect(html).toContain(en['settings.profileRequireRun'])
+    expect(html).toContain(en['settings.profileCommandsHint'])
+    // Commands belong to the code stage; the Ouroboros opt-in does not.
+    expect(html).not.toContain(en['settings.profileRequireRun'])
+  })
+
+  it('shows project commands only on the code stage and Ouroboros only on the test stage', () => {
+    const stages: readonly [string, boolean, boolean][] = [
+      ['requirement', false, false],
+      ['code', true, false],
+      ['test', false, true],
+    ]
+    for (const [stageId, commands, ouroboros] of stages) {
+      const html = renderToStaticMarkup(createElement(LoomDevProfileStageForm, {
+        t,
+        policy: { ...policy, playbook: { ...policy.playbook, extensionId: stageId } },
+        onChange: () => undefined,
+      }))
+      expect(html.includes(en['settings.profileCommands']), `${stageId} commands`).toBe(commands)
+      expect(html.includes(en['settings.profileRequireRun']), `${stageId} ouroboros`).toBe(ouroboros)
+    }
   })
 
   it('labels the section title, brief and required flag of an output', () => {

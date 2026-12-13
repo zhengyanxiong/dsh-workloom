@@ -137,6 +137,12 @@ the entries below will be released together.
 - Output sections in the profile editor label the section title, the section
   brief and the required flag separately, and the hint states that a required
   section is enforced by the stage check.
+- Project commands are edited only on the code stage and the Ouroboros opt-in
+  only on the test stage, which are the stages whose checks consume them; the
+  commands hint states the real execution budget. Stage briefs include project
+  commands only for the code stage, so no stage promises commands nothing runs.
+- Native form controls follow the Loom appearance through `color-scheme`; a dark
+  DSH page under a light Loom no longer renders checkboxes as black squares.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved
