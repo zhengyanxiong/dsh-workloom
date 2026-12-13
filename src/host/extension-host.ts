@@ -264,6 +264,16 @@ export function createLoomExtensionHost(options: LoomExtensionHostOptions = {}):
       definitions.set(definition.id, definition as LoomExtensionDefinition<unknown>)
       configs.set(definition.id, validatedConfig)
       safeLog(logger, 'info', { event: 'extension_registered', extensionId: definition.id })
+      // Inventory, not usage, describes an installed extension: activate at
+      // registration so `listExtensions` reports its methods and capabilities
+      // before any Session resolves a policy. A failure leaves the definition
+      // registered and lets a later policy resolution retry activation.
+      try {
+        activate(definition.id, validatedConfig)
+      } catch {
+        // `activate` already logged `extension_activation_failed`; keep the
+        // registration so the extension can still be enabled and retried.
+      }
       return () => {
         const record = activations.get(definition.id)
         if (record !== undefined) {

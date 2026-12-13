@@ -231,22 +231,30 @@ describe('extension host profile configuration', () => {
 })
 
 describe('extension host inventory', () => {
-  it('lists registered extensions with their contributions, and drops them on unregister', () => {
+  it('activates at registration so the inventory describes installed capabilities', () => {
     const host = createHost()
     const unregister = host.register(fakeDefinition)
 
-    expect(host.listExtensions()).toEqual([
-      { extensionId, defaultEnabled: false, activated: false, methods: [], capabilities: [] },
-    ])
-
-    host.bindSession({ sessionId, taskId })
-    host.resolvePolicy({ sessionId, extensionId, profile, task: { enabled: true } })
     const [activated] = host.listExtensions()
     expect(activated).toMatchObject({ extensionId, defaultEnabled: false, activated: true, methods: [fakeApi.method] })
     expect(activated?.capabilities).toHaveLength(6)
 
     unregister()
     expect(host.listExtensions()).toEqual([])
+  })
+
+  it('keeps a definition registered when its activation fails, and retries on policy', () => {
+    const host = createHost()
+    host.register({
+      ...fakeDefinition,
+      activate: () => { throw new Error('cannot instantiate') },
+    })
+    expect(host.listExtensions()).toEqual([
+      { extensionId, defaultEnabled: false, activated: false, methods: [], capabilities: [] },
+    ])
+    host.bindSession({ sessionId, taskId })
+    expect(() => host.resolvePolicy({ sessionId, extensionId, profile, task: { enabled: true } }))
+      .toThrowError(/cannot instantiate/u)
   })
 })
 

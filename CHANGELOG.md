@@ -143,6 +143,11 @@ the entries below will be released together.
   commands only for the code stage, so no stage promises commands nothing runs.
 - Native form controls follow the Loom appearance through `color-scheme`; a dark
   DSH page under a light Loom no longer renders checkboxes as black squares.
+- Registered extensions activate at registration, so Settings and the task
+  extension list report their methods and capabilities immediately instead of
+  showing every built-in as "not activated yet" until a Session happens to call
+  one. The inactive state now means the Host failed to instantiate it, and a
+  later policy resolution retries.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved

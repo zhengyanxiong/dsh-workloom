@@ -329,6 +329,17 @@ export interface LoomExtensionHostOptions {
 }
 /** Public API for registering and resolving Loom extension contracts. */
 export interface LoomExtensionHost {
+  /**
+   * Register one extension and activate it with the registered profile config.
+   *
+   * Activation happens here, not on first use, so the inventory can report the
+   * extension's methods and capabilities while no Session has resolved it. A
+   * failed activation keeps the definition registered; the next policy
+   * resolution retries it.
+   *
+   * @param definition - the extension contract and its profile configuration.
+   * @returns a disposer that removes the definition and releases its activation.
+   */
   register<ProviderConfig>(definition: LoomExtensionDefinition<ProviderConfig>): () => void
   bindSession(input: {
     readonly sessionId: LoomSessionId

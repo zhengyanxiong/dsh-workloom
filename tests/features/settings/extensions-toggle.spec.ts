@@ -57,3 +57,28 @@ it('flips the switch optimistically and refreshes the catalog after the write', 
   await act(async () => { resolveWrite({ ok: true, value: undefined }); await write })
   expect(onChanged).toHaveBeenCalledTimes(1)
 })
+
+it('shows an activated extension with its contributions in task scope', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root?.render(createElement(LoomExtensionsSection, {
+      t,
+      catalog: undefined,
+      taskOverrides: undefined,
+      taskId: 'task-1',
+      listExtensions: async () => ({
+        ok: true,
+        value: [{ extensionId: 'requirement', defaultEnabled: true, activated: true, methods: ['submit', 'list', 'check'], capabilities: [] }],
+      }),
+      setExtensionEnabled: async () => ({ ok: true, value: undefined }),
+    }))
+  })
+  await act(async () => { await Promise.resolve() })
+  const text = container.textContent ?? ''
+  expect(text).toContain(`3 ${en['settings.extensionMethods']}`)
+  expect(text).toContain(en['settings.extensionInherit'])
+  expect(text).not.toContain(en['settings.extensionInactive'])
+})

@@ -114,8 +114,9 @@ export function LoomExtensionsSection({ t, catalog, taskOverrides, taskId, listE
       const override = taskState[id] !== undefined ? taskState[id] : taskOverrides?.[id]?.enabled
       const enabled = override ?? globalEnabled
       const scoped = taskId !== undefined
-      // Contributions exist only after the extension activates for a bound
-      // Session, so an idle extension reports zero methods instead of nothing.
+      // A registered extension is activated by the Host at registration, so its
+      // contributions are readable before any Session resolves a policy; the
+      // inactive branch only covers an extension whose activation failed.
       const meta = info.activated
         ? [
           `${info.methods.length} ${t('settings.extensionMethods')}`,
