@@ -13,6 +13,9 @@ the entries below will be released together.
 
 ### Added
 
+- Dev-flow presets now carry the DSH standard agent capabilities: background
+  jobs, web search/fetch, goals, plan mode, and subagent/workflow delegation.
+
 - Reusable development profiles (`Settings → 开发规范`). A profile owns one
   contract per stage: goal, how-to, done criteria, output sections, reviewer
   checks, required inputs, project commands, a real-Ouroboros-run requirement,
