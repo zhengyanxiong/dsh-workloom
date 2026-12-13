@@ -69,7 +69,7 @@ export function LoomDevProfilesSection({ t, devFlow, projects, extensionCatalog,
     }
   }
 
-  useEffect(() => { void reload() }, [])
+  useEffect(() => { if (tab === 'library') void reload() }, [tab])
 
   useEffect(() => {
     let live = true
@@ -154,6 +154,7 @@ export function LoomDevProfilesSection({ t, devFlow, projects, extensionCatalog,
           projects={projects}
           profiles={rows ?? []}
           disabledExtensions={disabledExtensions}
+          onChanged={() => { void reload() }}
         />}
     </div>
   </div>

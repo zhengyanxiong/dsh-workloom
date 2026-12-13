@@ -86,13 +86,20 @@ export function LoomDevProfileStageForm({ t, policy, onChange }: LoomDevProfileS
       </div>
       {policy.playbook.outputs.map((output, index) => <div key={output.id} className={classes.stagePlaybookOutput}>
         <div className={classes.stagePlaybookOutputHead}>
-          <input className={classes.devFlowInput} value={output.label} maxLength={80} onChange={event => playbook({ outputs: replaceAt(policy.playbook.outputs, index, { ...output, label: event.target.value }) })} />
-          <label className={classes.devFlowLink}>
+          <span className={classes.stagePlaybookOutputLabel}>{`#${String(index + 1)}`}</span>
+          <label className={classes.stagePlaybookOutputRequired}>
             <input type="checkbox" checked={output.required} onChange={event => playbook({ outputs: replaceAt(policy.playbook.outputs, index, { ...output, required: event.target.checked }) })} />
-            {output.required ? t('settings.profileRequired') : t('settings.profileOptional')}
+            <span>{t('settings.profileRequiredSection')}</span>
           </label>
         </div>
-        <textarea className={classes.devFlowTextarea} rows={2} maxLength={500} value={output.description} onChange={event => playbook({ outputs: replaceAt(policy.playbook.outputs, index, { ...output, description: event.target.value }) })} />
+        <label className={classes.devFlowField}>
+          <span className={classes.devFlowFieldLabel}>{t('settings.profileOutputTitle')}</span>
+          <input className={classes.devFlowInput} value={output.label} maxLength={80} placeholder={t('settings.profileOutputTitlePlaceholder')} onChange={event => playbook({ outputs: replaceAt(policy.playbook.outputs, index, { ...output, label: event.target.value }) })} />
+        </label>
+        <label className={classes.devFlowField}>
+          <span className={classes.devFlowFieldLabel}>{t('settings.profileOutputDescription')}</span>
+          <textarea className={classes.devFlowTextarea} rows={2} maxLength={500} value={output.description} placeholder={t('settings.profileOutputDescriptionPlaceholder')} onChange={event => playbook({ outputs: replaceAt(policy.playbook.outputs, index, { ...output, description: event.target.value }) })} />
+        </label>
       </div>)}
     </section>
     <section className={classes.devFlowCard}>

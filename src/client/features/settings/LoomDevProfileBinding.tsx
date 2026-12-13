@@ -23,6 +23,8 @@ export interface LoomDevProfileBindingProps {
   readonly profiles: readonly DevProfileSummary[]
   /** Stage extension ids the Host currently cannot run. */
   readonly disabledExtensions: ReadonlySet<string>
+  /** Notify the library so a saved or removed binding updates its usage count. */
+  readonly onChanged?: (() => void) | undefined
 }
 
 /**
@@ -31,7 +33,7 @@ export interface LoomDevProfileBindingProps {
  * @param props - translator, Host port, projects and the profile library.
  * @returns the binding overview or the selected editor.
  */
-export function LoomDevProfileBinding({ t, devFlow, projects, profiles, disabledExtensions }: LoomDevProfileBindingProps): ReactNode {
+export function LoomDevProfileBinding({ t, devFlow, projects, profiles, disabledExtensions, onChanged }: LoomDevProfileBindingProps): ReactNode {
   const [summaries, setSummaries] = useState<readonly ProjectDevBindingSummary[]>()
   const [selectedId, setSelectedId] = useState<string>()
   const [confirmId, setConfirmId] = useState<string>()
@@ -62,7 +64,7 @@ export function LoomDevProfileBinding({ t, devFlow, projects, profiles, disabled
       profiles={profiles}
       disabledExtensions={disabledExtensions}
       onBack={() => setSelectedId(undefined)}
-      onChanged={() => { void reload() }}
+      onChanged={() => { void reload(); onChanged?.() }}
     />
   }
 
@@ -75,6 +77,7 @@ export function LoomDevProfileBinding({ t, devFlow, projects, profiles, disabled
       if (!result.ok) { setError(result.error.message); return }
       setConfirmId(undefined)
       await reload()
+      onChanged?.()
     } finally {
       setBusyId(undefined)
     }

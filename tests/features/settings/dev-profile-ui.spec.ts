@@ -55,6 +55,20 @@ describe('dev profile settings UI', () => {
     expect(html).toContain(en['settings.profileRequireRun'])
   })
 
+  it('labels the section title, brief and required flag of an output', () => {
+    const html = renderToStaticMarkup(createElement(LoomDevProfileStageForm, {
+      t,
+      policy,
+      onChange: () => undefined,
+    }))
+    expect(html).toContain(en['settings.profileOutputTitle'])
+    expect(html).toContain(en['settings.profileOutputDescription'])
+    expect(html).toContain(en['settings.profileRequiredSection'])
+    // The hint quotes field names, which React escapes in markup.
+    expect(html).toContain('One section per row.')
+    expect(html).toContain('列出改动文件')
+  })
+
   it('renders the project picker and binding actions', () => {
     const html = renderToStaticMarkup(createElement(LoomDevProfileBinding, {
       t,
