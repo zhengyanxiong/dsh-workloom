@@ -72,7 +72,8 @@ the Ouroboros Master configuration; do not pass them.
 | `ouroboros.create-case` | `{ "project": "auth_service", "content": "<yaml>" }` | `{ case: { caseId, projectId, status }, lint }` |
 
 `create-run` starts a case that **already exists in Ouroboros**. `variables` are
-rejected, and the run uses the configured environment unless `envId` names one.
+rejected. Settings no longer stores an environment choice; the case project
+decides, as described below.
 
 ### Where a case lives
 
@@ -82,11 +83,10 @@ environment and not to the module. Two consequences:
 - `create-case` refuses content whose `project:` differs from the request, so a
   case for `auth_service` cannot silently land in `default` again.
 - `create-run` must use an environment of that project. Loom resolves it from
-  the case itself: the case detail names its project, and the project's
-  environments decide. One environment is used automatically, the configured
-  environment wins when it belongs to that project, and several environments
-  require an explicit `envId`. A project with no environment fails with that
-  message instead of running in the configured (default) one.
+  the case itself: the case detail names its project, and that project's single
+  environment is used automatically. A project with several environments
+  requires an explicit `envId`; a project with none fails with that message
+  instead of borrowing another project's environment.
 
 `create-environment` exists for a project that has no environment yet; it writes
 to the Master and needs the configured user's management permission. Prefer the

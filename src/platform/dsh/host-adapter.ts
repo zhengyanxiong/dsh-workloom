@@ -91,7 +91,6 @@ export function createLoomHost(ui: LoomUi, t: Translate): LoomHostPort {
     listExtensions: (): Promise<RemoteResult<readonly LoomExtensionInfo[]>> => ui.remote.loom.extensions(),
     setExtensionEnabled: (request: SetExtensionEnabledRequest) => notified(ui.remote.loom.setExtensionEnabled(request)),
     ouroborosConfig: () => ui.remote.loom.ouroborosConfig(),
-    ouroborosInventory: () => ui.remote.loom.ouroborosInventory(),
     ouroborosCreateEnvironment: request => notified(ui.remote.loom.ouroborosCreateEnvironment(request)),
     updateOuroborosConfig: (request: UpdateOuroborosConfigRequest) => ui.remote.loom.updateOuroborosConfig(request),
     devFlow: {

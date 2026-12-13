@@ -15,7 +15,7 @@ import type { LoomDevFlowPort } from '../../../ports/loom-host.ts'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   CreateOuroborosEnvironmentRequest, LoomExtensionInfo, LoomExtensionTaskConfig, OuroborosConfigView,
-  OuroborosEnvironment, OuroborosInventory, SetExtensionEnabledRequest, UpdateOuroborosConfigRequest,
+  OuroborosEnvironment, SetExtensionEnabledRequest, UpdateOuroborosConfigRequest,
 } from 'dsh-workloom/types'
 import { LoomSegmented } from '../../ui/Segmented.tsx'
 import classes from './LoomSettingsPage.module.css'
@@ -44,7 +44,6 @@ export interface LoomSettingsPageProps {
   readonly listExtensions: () => Promise<RemoteResult<readonly LoomExtensionInfo[]>>
   readonly setExtensionEnabled: (request: SetExtensionEnabledRequest) => Promise<RemoteResult<void>>
   readonly ouroborosConfig: () => Promise<RemoteResult<OuroborosConfigView>>
-  readonly ouroborosInventory: () => Promise<RemoteResult<OuroborosInventory>>
   readonly ouroborosCreateEnvironment: (request: CreateOuroborosEnvironmentRequest) => Promise<RemoteResult<OuroborosEnvironment>>
   readonly updateOuroborosConfig: (request: UpdateOuroborosConfigRequest) => Promise<RemoteResult<OuroborosConfigView>>
   readonly devFlow: LoomDevFlowPort
@@ -80,7 +79,7 @@ function ThemePreview({ theme }: { readonly theme: Exclude<LoomThemePreference, 
  * @param props - current preferences and change callbacks.
  * @returns the settings page.
  */
-export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, onBack, extensionCatalog, listExtensions, setExtensionEnabled, ouroborosConfig, ouroborosInventory, ouroborosCreateEnvironment, updateOuroborosConfig, devFlow, projects, onCatalogChanged }: LoomSettingsPageProps): JSX.Element {
+export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, onBack, extensionCatalog, listExtensions, setExtensionEnabled, ouroborosConfig, ouroborosCreateEnvironment, updateOuroborosConfig, devFlow, projects, onCatalogChanged }: LoomSettingsPageProps): JSX.Element {
   const [active, setActive] = useState<SectionId>('appearance')
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
@@ -289,7 +288,7 @@ export function LoomSettingsPage({ t, preferences, pinned, onChange, onUnpin, on
         </section>
         <section id="loom-settings-ouroboros" className={classes.section} aria-label={t('settings.ouroboros')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.ouroboros')}</h2><span className={classes.sectionHint}>{t('settings.ouroborosHint')}</span></div>
-          <LoomOuroborosSection t={t} load={ouroborosConfig} save={updateOuroborosConfig} loadInventory={ouroborosInventory} createEnvironment={ouroborosCreateEnvironment} />
+          <LoomOuroborosSection t={t} load={ouroborosConfig} save={updateOuroborosConfig} createEnvironment={ouroborosCreateEnvironment} />
         </section>
         <section id="loom-settings-startup" className={classes.section} aria-label={t('settings.startup')}>
           <div className={classes.sectionHead}><h2 className={classes.sectionTitle}>{t('settings.startup')}</h2><span className={classes.sectionHint}>{t('settings.startupHint')}</span></div>

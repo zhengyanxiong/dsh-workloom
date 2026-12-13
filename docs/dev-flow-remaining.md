@@ -126,14 +126,15 @@ so a case for `auth_service` ended up under `default` while the module carried t
 business name.
 
 `create-run` resolves its environment from the case's own project: the case
-detail names the project, the project's environments decide, and `envId` is only
-required when that project has several. Settings still holds one configured
-environment, which is preferred when it belongs to the case's project.
+detail names the project, its single environment is used automatically, and
+`envId` is only required when that project has several. Settings no longer
+configures an environment; the stored `envId` survives only for file
+compatibility and no longer influences a run.
 
 Remaining for a full loop:
 
-- Environment creation is now available both in `Settings → Ouroboros` (button
-  on a project with none) and as `ouroboros.create-environment`, so a project can
+- Environment creation is available as an on-demand form in
+  `Settings → Ouroboros` and as `ouroboros.create-environment`, so a project can
   become runnable inside Loom. Still missing: editing or deleting an environment,
   and choosing a non-`local` stage from the form.
 - `update-case` for draft edits (`PUT /cases/{id}` with `expected_version`).

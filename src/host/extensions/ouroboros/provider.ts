@@ -157,7 +157,6 @@ export function createOuroborosClient(config: OuroborosConfig, fetcher: typeof f
       }
       return explicitEnvId
     }
-    if (usable.includes(config.envId)) return config.envId
     if (usable.length === 1 && usable[0] !== undefined) return usable[0]
     if (usable.length === 0) {
       throw new OuroborosProviderError('invalid_input', `project ${projectId} has no environment; create one before running case ${caseId}`)

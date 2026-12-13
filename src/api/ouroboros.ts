@@ -268,18 +268,6 @@ export interface OuroborosProject {
   readonly description?: string | undefined
 }
 
-/** One project with the environments it owns, as Settings renders it. */
-export interface OuroborosProjectEnvironments {
-  readonly projectId: string
-  readonly name: string
-  readonly environments: readonly OuroborosEnvironment[]
-}
-
-/** Projects and environments of the configured Master. */
-export interface OuroborosInventory {
-  readonly projects: readonly OuroborosProjectEnvironments[]
-}
-
 /** Settings request that creates one Master environment for a project. */
 export interface CreateOuroborosEnvironmentRequest {
   readonly projectId: string
