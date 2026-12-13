@@ -6,10 +6,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Workloom is
 an early preview, so minor versions may still change the catalog format.
 Releases start at 0.1.8 in this repository.
 
-## [Unreleased]
-
-The package version stays at 0.3.6 until every dev-flow phase is complete;
-the entries below will be released together.
+## [1.0.0] - 2026-12-13
 
 ### Added
 

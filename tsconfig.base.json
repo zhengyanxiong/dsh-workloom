@@ -16,6 +16,10 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "dsh-workloom/types": ["./src/types.ts"],
+      "dsh-workloom/extensions": ["./src/api/extensions.ts"]
+    }
   }
 }

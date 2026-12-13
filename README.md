@@ -52,14 +52,14 @@ Workloom 管理任务、Lock 和工作区；虚线框中的 `ouro-provider` 是�
 从 npm 安装：
 
 ```bash
-dsh plugin --profile web add dsh-workloom@0.3.6
+dsh plugin --profile web add dsh-workloom@1.0.0
 dsh --profile web
 ```
 
 Desktop：
 
 ```bash
-dsh plugin --profile desktop add dsh-workloom@0.3.6
+dsh plugin --profile desktop add dsh-workloom@1.0.0
 ```
 
 然后重启 DSH。Web 端仅刷新浏览器不够，Host 和 Client 都需要重新加载插件。
@@ -69,13 +69,13 @@ dsh plugin --profile desktop add dsh-workloom@0.3.6
 > 本机如果配置了只读镜像（例如 `registry.npmmirror.com`），镜像可能尚未同步新版本。安装时临时使用官方 registry：
 >
 > ```bash
-> npm_config_registry=https://registry.npmjs.org dsh plugin --profile web add dsh-workloom@0.3.6
+> npm_config_registry=https://registry.npmjs.org dsh plugin --profile web add dsh-workloom@1.0.0
 > ```
 
 如果 npm 不可用，也可以从 [Releases](https://github.com/zhengyanxiong/dsh-workloom/releases) 下载 `dsh-workloom-<版本>.tgz` 离线安装（就是 npm 上发布的同一个包）：
 
 ```bash
-dsh plugin --profile web add file:/path/to/dsh-workloom-0.3.6.tgz
+dsh plugin --profile web add file:/path/to/dsh-workloom-1.0.0.tgz
 ```
 
 ## Capability Layer runtime smoke
@@ -215,7 +215,7 @@ The Ouroboros integration shown in the four-view diagram is an internal referenc
 Requirements: DSH `>=0.3.0-rc.1 <0.4.0`, Node.js `^24.22.3 || >=26.13.1`.
 
 ```bash
-dsh plugin --profile web add dsh-workloom@0.3.6
+dsh plugin --profile web add dsh-workloom@1.0.0
 dsh --profile web
 ```
 
@@ -223,7 +223,7 @@ When the registry is unavailable, install the same package from the tarball
 attached to a GitHub Release:
 
 ```bash
-dsh plugin --profile web add file:/path/to/dsh-workloom-0.3.6.tgz
+dsh plugin --profile web add file:/path/to/dsh-workloom-1.0.0.tgz
 ```
 
 Development:

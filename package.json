@@ -1,6 +1,6 @@
 {
   "name": "dsh-workloom",
-  "version": "0.3.6",
+  "version": "1.0.0",
   "description": "Workloom (织) — a multi-project workbench for DeepSeek Harness with Git-backed versions, Locks, task workspaces and native Agent sessions.",
   "type": "module",
   "main": "lib/index.js",
@@ -22,28 +22,18 @@
       "default": "./lib/typert.remote-client.js"
     },
     "./extensions": {
-      "types": "./src/api/extensions.ts",
-      "default": "./src/api/extensions.ts"
+      "types": "./lib/api/extensions.d.ts",
+      "default": "./lib/api/extensions.js"
     },
     "./types": {
-      "types": "./src/types.ts"
+      "types": "./lib/types.d.ts"
     }
   },
   "files": [
-    "lib/index.js",
-    "lib/client.js",
+    "lib",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "src/types.ts",
-    "src/api/**/*.ts",
-    "src/domain/**/*.ts",
-    "src/shared/**/*.ts",
-    "lib/typert.host.js",
-    "lib/typert.host.d.ts",
-    "lib/typert.remote-client.js",
-    "lib/typert.remote-client.d.ts",
-    "lib/typert.remote-client.d.ts.map",
     "presets/*.patch.yml",
     "skills/**"
   ],
@@ -82,7 +72,7 @@
     "dsh": ">=0.3.0-rc.1 <0.4.0"
   },
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown && pnpm run build:public",
     "watch": "tsdown --watch",
     "typecheck": "tsc -p tsconfig.host.json && tsc -p tsconfig.client.json && tsc -p tsconfig.domain.json",
     "test": "vitest run",
@@ -91,7 +81,8 @@
     "install-local": "pnpm run generate && pnpm run build && node scripts/stage.mjs",
     "generate": "node --import tsx/esm scripts/generate-typert.ts",
     "prepack": "pnpm run generate && pnpm run build",
-    "devflow:smoke": "node scripts/devflow-smoke.mjs"
+    "devflow:smoke": "node scripts/devflow-smoke.mjs",
+    "build:public": "tsc -p tsconfig.public.json && tsc -p tsconfig.client-types.json && node scripts/rewrite-lib-imports.mjs"
   },
   "dependencies": {
     "zod": "^4.4.3"

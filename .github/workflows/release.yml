@@ -17,16 +17,26 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      DSH_HARNESS: ${{ github.workspace }}/.harness
     outputs:
       version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Check out the Typert protocol sources
+        uses: actions/checkout@v4
+        with:
+          repository: deepseek-ai/deepseek-harness
+          # release(dsh): 0.3.0-rc.1; keep in step with devDependencies.
+          ref: bb6cdc38265d7e445b9ae6e18ff025cc918a9b87
+          path: .harness
+          sparse-checkout: packages/typert/protocol
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.22.3
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
@@ -107,6 +117,15 @@ jobs:
         run: |
           mkdir -p release-assets
           npm pack --ignore-scripts --pack-destination release-assets
+          tarball="$(ls release-assets/*.tgz)"
+          if tar -tzf "$tarball" | grep -qE '^package/src/'; then
+            echo "::error::the tarball still ships source files"
+            exit 1
+          fi
+          if ! tar -tzf "$tarball" | grep -qE '^package/lib/types\.d\.ts$'; then
+            echo "::error::the tarball is missing compiled public types"
+            exit 1
+          fi
 
       - name: Upload the npm package artifact
         if: steps.release.outputs.work == 'true'
