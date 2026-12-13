@@ -472,7 +472,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
         onCreateTask={() => openCreate('task')}
         onOpenTemporary={() => setTemporaryOpen(true)}
       />}
-      {!sidebarCollapsed && !narrow && <LoomResizeHandle label={t('layout.resizeSidebar')} orientation="vertical" value={sidebarWidth} min={sidebarMin} max={sidebarMax} invert={false} onChange={setSidebarWidth} className="loom-sidebar-handle" />}
+      {!sidebarCollapsed && !narrow && <LoomResizeHandle label={t('layout.resizeSidebar')} orientation="vertical" value={sidebarWidth} min={sidebarMin} max={sidebarMax} invert={false} onChange={setSidebarWidth} className="loom-sidebar-handle" collapseAt={sidebarMin} collapseHint={t('layout.collapseHint')} onCollapse={() => setSidebarCollapsed(true)} />}
       <LoomRouteContent
         t={t}
         agentPresets={agentPresets}
@@ -560,7 +560,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
         createTaskForVersion={createTaskForVersion}
         togglePreviewWrap={togglePreviewWrap}
       />
-      {asideOpen && !previewFullscreen && <LoomResizeHandle label={t('layout.resizeAside')} orientation="vertical" value={asideWidth} min={asideMin} max={asideMax} invert onChange={setAsideWidth} className={view === 'kanban' ? 'loom-aside-handle loom-aside-handle-kanban' : 'loom-aside-handle'} />}
+      {asideOpen && !previewFullscreen && <LoomResizeHandle label={t('layout.resizeAside')} orientation="vertical" value={asideWidth} min={asideMin} max={asideMax} invert onChange={setAsideWidth} className={view === 'kanban' ? 'loom-aside-handle loom-aside-handle-kanban' : 'loom-aside-handle'} collapseAt={asideMin} collapseHint={t('layout.collapseHint')} onCollapse={() => { setAsideOpen(false); setPreferences(current => ({ ...current, contextOpen: false })) }} />}
       {asideOpen && route !== 'home' && route !== 'project' && route !== 'board' && route !== 'settings' && <aside className={`${shell.aside} ${preview === undefined && review === undefined ? 'loom-aside' : 'loom-aside loom-aside-preview'}${view === 'kanban' ? ' loom-aside-kanban' : ''}`} data-loom-preview-fullscreen={previewFullscreen ? 'true' : undefined} style={previewAsideStyle(previewFullscreen && (preview !== undefined || review !== undefined), asideWidth)}>
         <LoomAsideBody
           t={t}
@@ -588,7 +588,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
         />
       </aside>}
     </div>
-    {!bottomCollapsed && <LoomResizeHandle label={t('layout.resizeBottom')} orientation="horizontal" value={bottomHeight} min={80} max={bottomMax} invert onChange={(height) => setPreferences(current => ({ ...current, bottomHeight: height }))} />}
+    {!bottomCollapsed && <LoomResizeHandle label={t('layout.resizeBottom')} orientation="horizontal" value={bottomHeight} min={80} max={bottomMax} invert onChange={(height) => setPreferences(current => ({ ...current, bottomHeight: height }))} collapseAt={80} collapseHint={t('layout.collapseHint')} onCollapse={() => setBottomCollapsed(true)} />}
     <LoomBottomPanel
       t={t}
       height={bottomHeight}

@@ -55,7 +55,9 @@ export interface LoomTopbarProps {
  */
 export function LoomTopbar(props: LoomTopbarProps): JSX.Element {
   const { t, narrow, sidebarOpen, sidebarCollapsed, menuOpen, project, version, snapshot, route, asideOpen, createDisabledVersion, createDisabledTask, newMenuRef, onToggleSidebar, onToggleSidebarCollapsed, onToggleMenu, onSelectProject, onSelectVersion, onNavigate, onOpenCreate, onToggleAside, onOpenSettings, onOpenPalette } = props
-  return <header className={`${classes.topbar} loom-topbar`}>
+  // The native conversation header this panel replaces is a window drag row;
+  // keeping the mark here restores window dragging in windowed Desktop builds.
+  return <header className={`${classes.topbar} loom-topbar`} data-window-drag>
     {narrow && <LoomButton variant="ghost" size="sm" iconOnly icon={<IconFolderOpenRegular size={14} />} aria-label={t('side.projects')} aria-expanded={sidebarOpen} onClick={onToggleSidebar} />}
     <span className={classes.brand}>
       <LoomBrandMark size={22} />

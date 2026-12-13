@@ -5,7 +5,7 @@ import { LOOM_VERSION } from '../../shared/version.ts'
 import { LoomButton } from '../../ui/Button.tsx'
 import { Tag } from '../../ui/primitives.ts'
 import { SettingRow } from './LoomSettings.tsx'
-import { fetchLatestVersion, type LatestVersionResult } from './update-check.ts'
+import { currentDshVersion, fetchLatestVersion, isMajorUpgrade, satisfiesDshRange, type LatestVersionResult } from './update-check.ts'
 import classes from './LoomUpdateSection.module.css'
 
 type Translate = (key: LoomKey, params?: Readonly<Record<string, string>>) => string
@@ -51,6 +51,28 @@ export function LoomUpdateSection({ t }: LoomUpdateSectionProps): JSX.Element {
   const state = result !== undefined && !outdated
     ? t('settings.latestVersion').replace('{version}', result.latest)
     : undefined
+  let majorDescription: string | undefined
+  let majorTag: { readonly tone: 'success' | 'warning'; readonly label: string } | undefined
+  if (result !== undefined && result.outdated && isMajorUpgrade(result.latest, LOOM_VERSION)) {
+    const dsh = currentDshVersion()
+    const compatible = result.dshRange === undefined || dsh === undefined
+      ? undefined
+      : satisfiesDshRange(dsh, result.dshRange)
+    majorDescription = result.dshRange === undefined
+      ? t('settings.majorUpgradeNoRange')
+      : `${t('settings.majorUpgradeRequirement').replace('{range}', result.dshRange)} ${
+        dsh === undefined
+          ? t('settings.majorUpgradeUnknown')
+          : compatible === true
+            ? t('settings.majorUpgradeSatisfied').replace('{version}', dsh)
+            : t('settings.majorUpgradeUnsatisfied').replace('{version}', dsh)
+      }`
+    majorTag = compatible === true
+      ? { tone: 'success', label: t('settings.majorUpgradeCompatible') }
+      : compatible === false
+        ? { tone: 'warning', label: t('settings.majorUpgradeIncompatible') }
+        : { tone: 'warning', label: t('settings.majorUpgradeCheck') }
+  }
   return <>
     <SettingRow
       divider={false}
@@ -66,6 +88,11 @@ export function LoomUpdateSection({ t }: LoomUpdateSectionProps): JSX.Element {
       label={t('settings.updateState')}
       description={outdated ? t('settings.updateAvailable').replace('{latest}', result.latest).replace('{current}', LOOM_VERSION) : state}
       control={outdated ? <Tag tone="info">{t('settings.updateNewest')}</Tag> : <Tag tone="success">{t('settings.updateCurrent')}</Tag>}
+    />}
+    {majorDescription !== undefined && majorTag !== undefined && <SettingRow
+      label={t('settings.majorUpgrade')}
+      description={majorDescription}
+      control={<Tag tone={majorTag.tone}>{majorTag.label}</Tag>}
     />}
     {error !== undefined && <SettingRow
       label={t('settings.updateState')}

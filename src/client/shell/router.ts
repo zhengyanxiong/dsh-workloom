@@ -7,7 +7,7 @@
 export type LoomRoute = 'home' | 'board' | 'task' | 'session' | 'project' | 'settings'
 
 /** Fixed route order used by navigation and tests. */
-export const LOOM_ROUTES: readonly LoomRoute[] = ['home', 'board', 'task', 'session', 'project', 'settings']
+export const LOOM_ROUTES: readonly LoomRoute[] = ['home', 'board', 'project', 'task', 'session', 'settings']
 
 /** Routes shown as top-bar tabs; settings is reached from the gear action instead. */
 export const LOOM_NAV_ROUTES: readonly LoomRoute[] = LOOM_ROUTES.filter(item => item !== 'settings')

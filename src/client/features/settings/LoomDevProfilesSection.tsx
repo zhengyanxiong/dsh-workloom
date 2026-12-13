@@ -97,11 +97,7 @@ export function LoomDevProfilesSection({ t, devFlow, projects, extensionCatalog,
   return <div className={classes.panel}>
     <div className={classes.devFlowShell}>
       <div className={classes.devFlowOverviewHead}>
-        <div className={classes.devFlowOverviewHeadText}>
-          <h3 className={classes.devFlowOverviewTitle}>{t('settings.devProfiles')}</h3>
-          <p className={classes.hint}>{t('settings.devProfilesHint')}</p>
-        </div>
-        <div className={classes.devFlowDetailActions}>
+        <div className={classes.devFlowDetailActions} style={{ marginLeft: 'auto' }}>
           <Button variant="outline" size="sm" onClick={() => setPage({ kind: 'editor' })}>{t('settings.profileNew')}</Button>
         </div>
       </div>

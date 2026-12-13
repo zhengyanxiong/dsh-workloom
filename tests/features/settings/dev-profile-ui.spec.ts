@@ -125,7 +125,7 @@ describe('dev profile settings UI', () => {
       extensionCatalog: {},
       listExtensions: async () => ({ ok: true, value: [] }),
     }))
-    expect(html).toContain(en['settings.devProfiles'])
+    expect(html).not.toContain(en['settings.devProfiles'])
     expect(html).toContain(en['settings.profileLibrary'])
     expect(html).toContain(en['settings.profileBindings'])
     expect(html).toContain(en['settings.profileNew'])

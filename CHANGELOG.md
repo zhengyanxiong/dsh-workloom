@@ -129,6 +129,10 @@ the entries below will be released together.
   Session data/store and `desktopFiles` Remote APIs, `ui-session-status` for
   `useSessionStatus`, `/client` specifiers for the dynamic UI packages, and regenerated
   Typert declarations with their declaration map.
+- The workbench tab order is Overview, Board, Projects, Tasks, Sessions; dock
+  splitters hint and collapse at their minimum; Settings sections no longer repeat
+  their page title; About flags major upgrades whose DSH range the runtime misses;
+  the top bar restores the Desktop window drag region.
 - Stage checks now read the resolved project policy: required output sections come
   from the stage policy, while content-evidence patterns stay code-owned. The
   hardcoded per-stage section lists and `requirement-parse` are gone.

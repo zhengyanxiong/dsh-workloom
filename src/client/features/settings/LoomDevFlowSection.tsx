@@ -190,13 +190,9 @@ export function LoomDevFlowSection({ t, preferences, onChange, devFlow, extensio
 
   return <div className={classes.panel}>
     <div className={classes.devFlowShell}>
-      <div className={classes.devFlowOverviewHead}>
-        <div className={classes.devFlowOverviewHeadText}>
-          <h3 className={classes.devFlowOverviewTitle}>{t('settings.devFlowPreset')}</h3>
-          <p className={classes.hint}>{t('settings.devFlowPresetHint')}</p>
-        </div>
-        {view !== undefined && <Tag tone="quiet">{t('settings.devFlowVariantsCount').replace('{count}', String(view.variants.length))}</Tag>}
-      </div>
+      {view !== undefined && <div className={classes.devFlowOverviewHead}>
+        <div style={{ marginLeft: 'auto' }}><Tag tone="quiet">{t('settings.devFlowVariantsCount').replace('{count}', String(view.variants.length))}</Tag></div>
+      </div>}
       {loading && <p className={classes.hint}>{t('settings.devFlowLoading')}</p>}
       {message !== undefined && <p className={classes.notice} data-tone={message.tone}>{message.text}</p>}
       {!loading && view !== undefined && <>
