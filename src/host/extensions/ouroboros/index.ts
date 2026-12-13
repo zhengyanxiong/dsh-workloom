@@ -11,7 +11,10 @@ import { OUROBOROS_EXTENSION_ID } from '../../../api/ouroboros.ts'
 import type {
   CreateOuroborosRunInput,
   ListOuroborosRunsInput,
+  OuroborosCaseLint,
+  OuroborosCaseRecord,
   OuroborosConfig,
+  OuroborosEnvironment,
   OuroborosProvider,
   OuroborosRun,
   OuroborosRunId,
@@ -32,6 +35,98 @@ export type OuroborosProfileConfig = OuroborosConfig
 const extensionId = brandString<LoomExtensionId>(OUROBOROS_EXTENSION_ID)
 
 const invalidInput = (message: string): OuroborosProviderError => new OuroborosProviderError('invalid_input', message)
+/** Ouroboros ids (`environment`, `project`, `case`) share one naming rule. */
+const IDENT_PATTERN = /^[a-z][a-z0-9_]{2,63}$/
+/** YAML working copies are bounded the same way the Master CLI bounds them. */
+const MAX_CASE_CONTENT = 262_144
+
+/**
+ * Read one scalar top-level YAML field without a YAML parser.
+ *
+ * Case ids and project ids are plain scalars, and the Master lints the whole
+ * document anyway, so this only needs to recognize the field it validates.
+ *
+ * @param content - case YAML.
+ * @param key - top-level field name.
+ * @returns the scalar value, or undefined when the field is absent.
+ */
+function yamlScalar(content: string, key: 'id' | 'project'): string | undefined {
+  const match = new RegExp(`^${key}:[ \\t]*['"]?([^'"\\s#]+)`, 'm').exec(content)
+  return match?.[1]
+}
+
+/** Validate one project id used by environment and module lookups. */
+function requireIdent(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !IDENT_PATTERN.test(value)) throw invalidInput(`${label} is invalid`)
+  return value
+}
+
+/**
+ * Validate one environment-list request.
+ *
+ * @param input - decoded payload.
+ * @returns the optional project filter.
+ */
+export const parseListEnvironmentsInput = (input: unknown): { readonly projectId?: string } => {
+  if (!isRecord(input)) throw invalidInput('list-environments input is invalid')
+  if (Object.keys(input).some(key => key !== 'projectId')) throw invalidInput('list-environments input has unknown fields')
+  return input.projectId === undefined ? {} : { projectId: requireIdent(input.projectId, 'projectId') }
+}
+
+/**
+ * Validate one module-list request.
+ *
+ * @param input - decoded payload.
+ * @returns the required project id.
+ */
+export const parseListModulesInput = (input: unknown): { readonly projectId: string } => {
+  if (!isRecord(input)) throw invalidInput('list-modules input is invalid')
+  if (Object.keys(input).some(key => key !== 'projectId')) throw invalidInput('list-modules input has unknown fields')
+  return { projectId: requireIdent(input.projectId, 'projectId') }
+}
+
+/**
+ * Validate one lint request.
+ *
+ * @param input - decoded payload.
+ * @returns the case id and unsaved content.
+ */
+export const parseLintCaseInput = (input: unknown): { readonly caseId: string; readonly content: string } => {
+  if (!isRecord(input)) throw invalidInput('lint-case input is invalid')
+  if (Object.keys(input).some(key => key !== 'caseId' && key !== 'content')) throw invalidInput('lint-case input has unknown fields')
+  if (typeof input.content !== 'string' || input.content.trim() === '') throw invalidInput('content is required')
+  if (input.content.length > MAX_CASE_CONTENT) throw invalidInput('content exceeds the 256 KiB limit')
+  return { caseId: requireIdent(input.caseId, 'caseId'), content: input.content }
+}
+
+/**
+ * Validate one create-case request and refuse a YAML whose project differs.
+ *
+ * The Master derives a case's project from the YAML `project:` field, so a
+ * mismatch is how a case silently lands in the default project.
+ *
+ * @param input - decoded payload.
+ * @returns the intended project, case id and content.
+ */
+export const parseCreateCaseInput = (input: unknown): {
+  readonly projectId: string
+  readonly caseId: string
+  readonly content: string
+} => {
+  if (!isRecord(input)) throw invalidInput('create-case input is invalid')
+  if (Object.keys(input).some(key => key !== 'project' && key !== 'content')) throw invalidInput('create-case input has unknown fields')
+  const projectId = requireIdent(input.project, 'project')
+  if (typeof input.content !== 'string' || input.content.trim() === '') throw invalidInput('content is required')
+  if (input.content.length > MAX_CASE_CONTENT) throw invalidInput('content exceeds the 256 KiB limit')
+  const declared = yamlScalar(input.content, 'project')
+  if (declared === undefined) throw invalidInput('case YAML must declare a top-level project field')
+  if (declared !== projectId) {
+    throw invalidInput(`case YAML declares project ${declared}, but this call targets ${projectId}; fix the YAML project or target that project`)
+  }
+  const caseId = yamlScalar(input.content, 'id')
+  if (caseId === undefined || !IDENT_PATTERN.test(caseId)) throw invalidInput('case YAML must declare a valid top-level id')
+  return { projectId, caseId, content: input.content }
+}
 
 /**
  * Validate one create-run request; every rejection carries the invalid_input code.
@@ -45,10 +140,13 @@ const invalidInput = (message: string): OuroborosProviderError => new OuroborosP
  */
 export const parseOuroborosCreateInput = (input: unknown): CreateOuroborosRunInput => {
   if (!isRecord(input)) throw invalidInput('create input is invalid')
-  if (Object.keys(input).some(key => key !== 'caseName' && key !== 'variables')) throw invalidInput('create input has unknown fields')
+  if (Object.keys(input).some(key => key !== 'caseName' && key !== 'envId' && key !== 'variables')) throw invalidInput('create input has unknown fields')
   if (typeof input.caseName !== 'string' || input.caseName.length === 0 || input.caseName.length > 200) throw invalidInput('caseName is invalid')
+  if (input.envId !== undefined) {
+    if (typeof input.envId !== 'string' || !IDENT_PATTERN.test(input.envId)) throw invalidInput('envId is invalid')
+  }
   if (input.variables !== undefined) throw invalidInput('variables are not supported by Ouroboros runs')
-  return { caseName: input.caseName }
+  return { caseName: input.caseName, ...(input.envId === undefined ? {} : { envId: input.envId }) }
 }
 
 const parseGetInput = (input: unknown): { readonly runId: OuroborosRunId } => {
@@ -107,7 +205,7 @@ const createSessionRuns = (): SessionRuns => {
 
 const createApi = (provider: OuroborosProvider, runs: SessionRuns): ControlledApiDefinition<CreateOuroborosRunInput, OuroborosRun> => ({
   method: 'ouroboros.create-run',
-  summary: '创建并执行一条用例，返回 run id，并标记为当前任务所有',
+  summary: '创建并执行一条用例，返回 run id，并标记为当前任务所有；envId 需与用例同项目',
   parse: parseOuroborosCreateInput,
   async handle(input, caller) {
     const run = await provider.createRun({ ...input, externalRef: scopeOf(caller.taskId) })
@@ -207,6 +305,44 @@ const taskRefApi = (): ControlledApiDefinition<Record<string, never>, OuroborosT
   handle: (_input, caller) => ({ ref: scopeOf(caller.taskId) }),
 })
 
+const listEnvironmentsApi = (provider: OuroborosProvider): ControlledApiDefinition<{ readonly projectId?: string }, readonly OuroborosEnvironment[]> => ({
+  method: 'ouroboros.list-environments',
+  summary: '按项目列出环境；run 必须使用与用例同项目的环境',
+  parse: parseListEnvironmentsInput,
+  handle: input => provider.listEnvironments(input.projectId),
+})
+
+const listModulesApi = (provider: OuroborosProvider): ControlledApiDefinition<{ readonly projectId: string }, readonly string[]> => ({
+  method: 'ouroboros.list-modules',
+  summary: '列出某项目已有的业务模块，创建用例前先复用',
+  parse: parseListModulesInput,
+  handle: input => provider.listModules(input.projectId),
+})
+
+const lintCaseApi = (provider: OuroborosProvider): ControlledApiDefinition<{ readonly caseId: string; readonly content: string }, OuroborosCaseLint> => ({
+  method: 'ouroboros.lint-case',
+  summary: '只校验用例 YAML，不写入；返回 valid / errors / warnings',
+  parse: parseLintCaseInput,
+  handle: input => provider.lintCase(input.caseId, input.content),
+})
+
+const createCaseApi = (provider: OuroborosProvider): ControlledApiDefinition<
+  { readonly projectId: string; readonly caseId: string; readonly content: string },
+  { readonly case: OuroborosCaseRecord; readonly lint: OuroborosCaseLint }
+> => ({
+  method: 'ouroboros.create-case',
+  summary: '校验并创建 draft 用例；YAML 的 project 必须等于本次指定的项目',
+  parse: parseCreateCaseInput,
+  async handle(input) {
+    const lint = await provider.lintCase(input.caseId, input.content)
+    if (!lint.valid) {
+      const detail = [...lint.errors, ...lint.warnings].slice(0, 5).join('; ')
+      throw invalidInput(`case lint failed${detail === '' ? '' : `: ${detail}`}`)
+    }
+    return { case: await provider.createCase(input.caseId, input.projectId, input.content), lint }
+  },
+})
+
 /**
  * Build the public Loom extension definition for one validated profile configuration.
  *
@@ -233,21 +369,37 @@ export const createOuroborosExtension = (
     const listDefinition = listApi(provider, runs, context.config.username)
     const reportDefinition = reportApi(provider, runs, context.config.username)
     const refDefinition = taskRefApi()
+    const environmentsDefinition = listEnvironmentsApi(provider)
+    const modulesDefinition = listModulesApi(provider)
+    const lintDefinition = lintCaseApi(provider)
+    const caseDefinition = createCaseApi(provider)
     const createDisposer = context.registerControlledApi(createDefinition)
     const getDisposer = context.registerControlledApi(getDefinition)
     const listDisposer = context.registerControlledApi(listDefinition)
     const reportDisposer = context.registerControlledApi(reportDefinition)
     const refDisposer = context.registerControlledApi(refDefinition)
+    const environmentsDisposer = context.registerControlledApi(environmentsDefinition)
+    const modulesDisposer = context.registerControlledApi(modulesDefinition)
+    const lintDisposer = context.registerControlledApi(lintDefinition)
+    const caseDisposer = context.registerControlledApi(caseDefinition)
     const capabilities: readonly ExtensionCapability[] = [
       { kind: 'api', extensionId, method: createDefinition.method },
       { kind: 'api', extensionId, method: getDefinition.method },
       { kind: 'api', extensionId, method: listDefinition.method },
       { kind: 'api', extensionId, method: reportDefinition.method },
       { kind: 'api', extensionId, method: refDefinition.method },
+      { kind: 'api', extensionId, method: environmentsDefinition.method },
+      { kind: 'api', extensionId, method: modulesDefinition.method },
+      { kind: 'api', extensionId, method: lintDefinition.method },
+      { kind: 'api', extensionId, method: caseDefinition.method },
     ]
     const capabilityDisposers = capabilities.map(entry => context.registerCapability(entry))
     return {
       dispose: () => {
+        caseDisposer()
+        lintDisposer()
+        modulesDisposer()
+        environmentsDisposer()
         refDisposer()
         reportDisposer()
         listDisposer()

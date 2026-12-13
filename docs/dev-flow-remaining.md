@@ -116,6 +116,27 @@ Still open:
 - Consider one Session per stage for very long tasks, or surfacing `/compact`
   in the stage panel.
 
+### Ouroboros case authoring loop
+
+`list-environments`, `list-modules`, `lint-case` and `create-case` are now
+controlled APIs, so an Agent authors and creates a case without the Master CLI or
+the Workloom source. `create-case` refuses YAML whose `project:` differs from the
+requested project; previously only the YAML field decided where the case landed,
+so a case for `auth_service` ended up under `default` while the module carried the
+business name.
+
+`create-run` accepts `envId`. A run must use an environment of the case's own
+project, and Settings still holds exactly one configured environment.
+
+Remaining for a full loop:
+
+- `create-environment` (or letting Settings hold per-project environments):
+  `auth_service` currently has no environment at all, so a case created there
+  cannot run until one exists.
+- `update-case` for draft edits (`PUT /cases/{id}` with `expected_version`).
+- Moving an already-created case between projects; the Master decides a case's
+  project from its YAML, so the current remedy is creating it again.
+
 ## Remaining
 
 ### P0 — release blockers

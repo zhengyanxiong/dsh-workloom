@@ -1,5 +1,8 @@
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { OuroborosConfig, OuroborosProvider, OuroborosRun, OuroborosRunId, OuroborosRunStatus } from '../../../api/ouroboros.ts'
+import type {
+  OuroborosCaseLint, OuroborosCaseRecord, OuroborosConfig, OuroborosEnvironment, OuroborosProvider,
+  OuroborosRun, OuroborosRunId, OuroborosRunStatus,
+} from '../../../api/ouroboros.ts'
 import { OuroborosProviderError } from '../../../api/ouroboros.ts'
 import { isRecord } from './parse.ts'
 import { parseRunReport, parseRunSummaries } from './report.ts'
@@ -134,7 +137,7 @@ export function createOuroborosClient(config: OuroborosConfig, fetcher: typeof f
   }
   return {
     async createRun(input) {
-      const payload: Record<string, unknown> = { env_id: config.envId, scope_type: 'cases', case_ids: [input.caseName] }
+      const payload: Record<string, unknown> = { env_id: input.envId ?? config.envId, scope_type: 'cases', case_ids: [input.caseName] }
       if (input.externalRef !== undefined) payload.external_ref = input.externalRef
       const body = await withSession(() => request('/runs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }))
       if (!isRecord(body) || !('data' in body)) throw new OuroborosProviderError('remote_failed', 'Ouroboros create response is invalid')
@@ -152,5 +155,131 @@ export function createOuroborosClient(config: OuroborosConfig, fetcher: typeof f
     async getRunReport(runId) {
       return parseRunReport(await withSession(() => request(`/runs/${encodeURIComponent(runId)}`, { method: 'GET' })))
     },
+    async listEnvironments(projectId) {
+      const query = projectId === undefined ? '' : `?project_id=${encodeURIComponent(projectId)}`
+      return parseEnvironments(await withSession(() => request(`/environments${query}`, { method: 'GET' })))
+    },
+    async listModules(projectId) {
+      return parseModules(await withSession(() => request(`/cases/modules?project_id=${encodeURIComponent(projectId)}`, { method: 'GET' })))
+    },
+    async lintCase(caseId, content) {
+      return parseLint(await withSession(() => request(`/cases/${encodeURIComponent(caseId)}/lint`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ content }),
+      })))
+    },
+    async createCase(caseId, projectId, content) {
+      const body = await withSession(() => request('/cases', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ content }),
+      }))
+      return parseCreatedCase(body, caseId, projectId)
+    },
+  }
+}
+
+/**
+ * Read one environment list response.
+ *
+ * @param body - decoded Master response.
+ * @returns the environments in Master order.
+ * @throws OuroborosProviderError with `remote_failed` when the shape is unusable.
+ */
+export function parseEnvironments(body: unknown): readonly OuroborosEnvironment[] {
+  if (!isRecord(body) || !Array.isArray(body.data) && !isRecord(body.data)) {
+    throw new OuroborosProviderError('remote_failed', 'Ouroboros environment response is invalid')
+  }
+  const data = body.data
+  const items = Array.isArray(data) ? data : isRecord(data) && Array.isArray(data.items) ? data.items : undefined
+  if (items === undefined) throw new OuroborosProviderError('remote_failed', 'Ouroboros environment response is invalid')
+  return items.flatMap(item => {
+    if (!isRecord(item)) return []
+    const envId = typeof item.id === 'string' ? item.id : undefined
+    const projectId = typeof item.project_id === 'string' ? item.project_id : undefined
+    if (envId === undefined || projectId === undefined) return []
+    return [{
+      envId,
+      projectId,
+      name: typeof item.name === 'string' && item.name !== '' ? item.name : envId,
+      ...(typeof item.base_url === 'string' ? { baseUrl: item.base_url } : {}),
+    }]
+  })
+}
+
+/**
+ * Read one module list response; Master may return plain names or records.
+ *
+ * @param body - decoded Master response.
+ * @returns the module names in Master order.
+ * @throws OuroborosProviderError with `remote_failed` when the shape is unusable.
+ */
+export function parseModules(body: unknown): readonly string[] {
+  if (!isRecord(body)) throw new OuroborosProviderError('remote_failed', 'Ouroboros module response is invalid')
+  const data = body.data
+  const items = Array.isArray(data) ? data : isRecord(data) && Array.isArray(data.items) ? data.items : undefined
+  if (items === undefined) throw new OuroborosProviderError('remote_failed', 'Ouroboros module response is invalid')
+  return items.flatMap(item => {
+    if (typeof item === 'string' && item !== '') return [item]
+    if (isRecord(item) && typeof item.name === 'string' && item.name !== '') return [item.name]
+    return []
+  })
+}
+
+/** Flatten one lint diagnostic list into strings. */
+function lintMessages(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap(item => {
+    if (typeof item === 'string' && item !== '') return [item]
+    if (isRecord(item)) {
+      for (const key of ['message', 'error', 'detail', 'msg'] as const) {
+        const text = item[key]
+        if (typeof text === 'string' && text !== '') return [text]
+      }
+    }
+    return []
+  })
+}
+
+/**
+ * Read one lint response.
+ *
+ * @param body - decoded Master response.
+ * @returns the validity plus flattened errors and warnings.
+ * @throws OuroborosProviderError with `remote_failed` when `valid` is missing.
+ */
+export function parseLint(body: unknown): OuroborosCaseLint {
+  const data = isRecord(body) && isRecord(body.data) ? body.data : body
+  if (!isRecord(data) || typeof data.valid !== 'boolean') {
+    throw new OuroborosProviderError('remote_failed', 'Ouroboros lint response is invalid')
+  }
+  return {
+    valid: data.valid,
+    errors: lintMessages(data.errors),
+    warnings: lintMessages(data.warnings),
+  }
+}
+
+/**
+ * Read one created case.
+ *
+ * @param body - decoded Master response.
+ * @param caseId - identity Loom requested; used when Master echoes none.
+ * @param projectId - project Loom required the case to belong to.
+ * @returns the created draft identity.
+ * @throws OuroborosProviderError with `remote_failed` when Master did not answer a draft.
+ */
+export function parseCreatedCase(body: unknown, caseId: string, projectId: string): OuroborosCaseRecord {
+  const data = isRecord(body) && isRecord(body.data) ? body.data : body
+  if (!isRecord(data)) throw new OuroborosProviderError('remote_failed', 'Ouroboros case response is invalid')
+  const status = typeof data.status === 'string' ? data.status : undefined
+  if (status === undefined) throw new OuroborosProviderError('remote_failed', 'Ouroboros case status is missing')
+  if (status !== 'draft') throw new OuroborosProviderError('remote_failed', `Ouroboros did not create a draft: ${status}`)
+  return {
+    caseId: typeof data.id === 'string' && data.id !== '' ? data.id : caseId,
+    projectId: typeof data.project === 'string' && data.project !== '' ? data.project : projectId,
+    status,
+    ...(typeof data.version === 'number' && Number.isSafeInteger(data.version) ? { version: data.version } : {}),
   }
 }

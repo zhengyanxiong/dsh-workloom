@@ -17,9 +17,13 @@ describe('Ouroboros Extension', () => {
     const { definition, activation, apis } = activateWith(absentPasswordConfig)
     expect(definition.profileConfig).toEqual(absentPasswordConfig)
     expect([...apis.keys()].sort()).toEqual([
+      'ouroboros.create-case',
       'ouroboros.create-run',
       'ouroboros.get-report',
       'ouroboros.get-run',
+      'ouroboros.lint-case',
+      'ouroboros.list-environments',
+      'ouroboros.list-modules',
       'ouroboros.list-runs',
       'ouroboros.task-ref',
     ])
@@ -36,6 +40,59 @@ describe('Ouroboros Extension', () => {
   it('names the missing password environment in the failure', async () => {
     const client = createOuroborosClient(absentPasswordConfig, vi.fn<typeof fetch>())
     await expect(client.createRun({ caseName: 'case_a' })).rejects.toThrow(/OURO_ABSENT_PASSWORD/)
+  })
+
+  it('refuses to create a case whose YAML targets another project', async () => {
+    const { apis } = activateWith(config)
+    const create = apis.get('ouroboros.create-case')
+    // The reported defect: a case for auth_service silently landing in `default`.
+    await expect(create?.({
+      project: 'auth_service',
+      content: 'id: auth_login\nproject: default\nmodule: 认证服务\n',
+    })).rejects.toThrow(/declares project default, but this call targets auth_service/u)
+    await expect(create?.({
+      project: 'auth_service',
+      content: 'id: auth_login\nmodule: 认证服务\n',
+    })).rejects.toThrow(/project field/u)
+    await expect(create?.({
+      project: 'auth_service',
+      content: 'id: X\nproject: auth_service\n',
+    })).rejects.toThrow(/valid top-level id/u)
+  })
+
+  it('lints before creating and reports the lint failure instead of writing', async () => {
+    const lint = vi.fn().mockResolvedValue({ valid: false, errors: ['缺少 module'], warnings: [] })
+    const createCase = vi.fn()
+    const { apis } = activateWith(config, undefined, () => ({
+      createRun: vi.fn(), getRun: vi.fn(), listRuns: vi.fn(), getRunReport: vi.fn(),
+      listEnvironments: vi.fn(), listModules: vi.fn(), lintCase: lint, createCase,
+    }))
+    await expect(apis.get('ouroboros.create-case')?.({
+      project: 'auth_service',
+      content: 'id: auth_login\nproject: auth_service\nmodule: 认证服务\n',
+    })).rejects.toThrow(/case lint failed: 缺少 module/u)
+    expect(lint).toHaveBeenCalledWith('auth_login', expect.stringContaining('auth_service'))
+    expect(createCase).not.toHaveBeenCalled()
+  })
+
+  it('creates a draft case and runs in the requested environment', async () => {
+    const run = { runId: brandString<OuroborosRunId>('run_1'), caseName: 'auth_login', status: 'queued', variables: {} }
+    const createCase = vi.fn().mockResolvedValue({ caseId: 'auth_login', projectId: 'auth_service', status: 'draft' })
+    const createRun = vi.fn().mockResolvedValue(run)
+    const { apis } = activateWith(config, undefined, () => ({
+      createRun, getRun: vi.fn(), listRuns: vi.fn(), getRunReport: vi.fn(),
+      listEnvironments: vi.fn(), listModules: vi.fn(),
+      lintCase: vi.fn().mockResolvedValue({ valid: true, errors: [], warnings: [] }),
+      createCase,
+    }))
+    const created = await apis.get('ouroboros.create-case')?.({
+      project: 'auth_service',
+      content: 'id: auth_login\nproject: auth_service\nmodule: 认证服务\n',
+    }) as { case: { caseId: string; status: string } }
+    expect(created.case).toMatchObject({ caseId: 'auth_login', status: 'draft' })
+    await apis.get('ouroboros.create-run')?.({ caseName: 'auth_login', envId: 'auth_service_local' })
+    expect(createRun).toHaveBeenCalledWith(expect.objectContaining({ caseName: 'auth_login', envId: 'auth_service_local', externalRef: 'loom:task_1' }))
+    expect(createCase).toHaveBeenCalledWith('auth_login', 'auth_service', expect.stringContaining('project: auth_service'))
   })
 
   it('rejects an out-of-range history limit before network execution', async () => {

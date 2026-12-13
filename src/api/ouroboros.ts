@@ -71,6 +71,13 @@ export interface UpdateOuroborosConfigRequest {
  */
 export interface CreateOuroborosRunInput {
   readonly caseName: string
+  /**
+   * Environment to execute in; omitted reuses the configured `env_id`.
+   *
+   * A run must use an environment of the case's own project, so a case from a
+   * business project needs that project's environment instead of the default.
+   */
+  readonly envId?: string | undefined
   readonly variables?: Readonly<Record<string, string>> | undefined
   /**
    * Opaque owning reference stored on the run.
@@ -254,9 +261,40 @@ export class OuroborosProviderError extends LoomExtensionError {
  * The extension binds these operations to its controlled APIs; the adapter stays
  * unaware of Session, Task and Loom policy.
  */
+/** One Ouroboros environment: a project-scoped variable set plus its base URL. */
+export interface OuroborosEnvironment {
+  readonly envId: string
+  readonly name: string
+  readonly projectId: string
+  readonly baseUrl?: string | undefined
+}
+
+/** One Master lint result for unsaved case content. */
+export interface OuroborosCaseLint {
+  readonly valid: boolean
+  readonly errors: readonly string[]
+  readonly warnings: readonly string[]
+}
+
+/** One case created as a draft. */
+export interface OuroborosCaseRecord {
+  readonly caseId: string
+  readonly projectId: string
+  readonly status: string
+  readonly version?: number | undefined
+}
+
 export interface OuroborosProvider {
   createRun(input: CreateOuroborosRunInput): Promise<OuroborosRun>
   getRun(runId: OuroborosRunId): Promise<OuroborosRun>
   listRuns(limit: number, externalRef?: string): Promise<readonly OuroborosRunSummary[]>
   getRunReport(runId: OuroborosRunId): Promise<OuroborosRunReport>
+  /** Environments of one project, or every environment when the project is omitted. */
+  listEnvironments(projectId?: string): Promise<readonly OuroborosEnvironment[]>
+  /** Existing business modules of one project, so a new case reuses one. */
+  listModules(projectId: string): Promise<readonly string[]>
+  /** Lint unsaved case content without writing it. */
+  lintCase(caseId: string, content: string): Promise<OuroborosCaseLint>
+  /** Create one draft case from already-linted content. */
+  createCase(caseId: string, projectId: string, content: string): Promise<OuroborosCaseRecord>
 }

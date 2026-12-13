@@ -163,6 +163,13 @@ the entries below will be released together.
   and every Ouroboros method, and states that `create-run` starts a case that
   already exists in Ouroboros and that `test.check` verifies the last `run_...`
   id in `## 报告`. The shipped test-stage instructions name the methods too.
+- Ouroboros case authoring closes inside Loom: `list-environments`,
+  `list-modules`, `lint-case` and `create-case` are controlled APIs, so an Agent
+  no longer needs the Master CLI or the Workloom source. `create-case` refuses
+  YAML whose `project:` differs from the requested project — a case for
+  `auth_service` was silently landing under `default` because only the YAML
+  field decides the project. `create-run` accepts `envId`, because a run must use
+  an environment of the case's own project.
 
 - Dev-flow is a built-in Workloom capability rather than an optional profile
   bundle. The requirement/preset packages and the Ouroboros test stage moved

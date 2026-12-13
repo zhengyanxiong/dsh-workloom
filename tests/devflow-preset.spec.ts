@@ -73,5 +73,12 @@ describe('built-in stage author skill', () => {
     expect(skill).toContain('"runId"')
     expect(skill).toContain('loom_list_extensions')
     expect(skill).toContain('test.check')
+    // The closed loop through Loom, including the project rule that caused a
+    // case for auth_service to land under `default`.
+    for (const method of ['ouroboros.list-environments', 'ouroboros.list-modules', 'ouroboros.lint-case', 'ouroboros.create-case']) {
+      expect(skill).toContain(method)
+    }
+    expect(skill).toContain('"envId"')
+    expect(skill).toContain('cannot silently land in `default`')
   })
 })

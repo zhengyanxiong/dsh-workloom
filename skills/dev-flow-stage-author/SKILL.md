@@ -59,15 +59,43 @@ the Ouroboros Master configuration; do not pass them.
 
 | Method | Input | Output |
 |---|---|---|
-| `ouroboros.create-run` | `{ "caseName": "<existing case id>" }` | `{ runId, caseName, status }` — `status` is `queued`/`running`/`passed`/`failed` |
+| `ouroboros.create-run` | `{ "caseName": "<existing case id>", "envId"?: "<environment of that project>" }` | `{ runId, caseName, status }` — `status` is `queued`/`running`/`passed`/`failed` |
 | `ouroboros.get-run` | `{ "runId": "run_..." }` | the same run shape |
 | `ouroboros.list-runs` | `{ "limit"?: 1..50, "onlyTask"?: true }` | run summaries for this Task |
 | `ouroboros.get-report` | `{ "runId": "run_..." }` | `{ summary, cases, environment }` |
 | `ouroboros.task-ref` | `{}` | `{ ref: "loom:<taskId>" }` |
+| `ouroboros.list-environments` | `{ "projectId"?: "auth_service" }` | `[{ envId, name, projectId, baseUrl? }]` |
+| `ouroboros.list-modules` | `{ "projectId": "auth_service" }` | `["认证服务", ...]` |
+| `ouroboros.lint-case` | `{ "caseId": "auth_login", "content": "<yaml>" }` | `{ valid, errors, warnings }` — no write |
+| `ouroboros.create-case` | `{ "project": "auth_service", "content": "<yaml>" }` | `{ case: { caseId, projectId, status }, lint }` |
 
-`create-run` starts a case that **already exists in Ouroboros**; it does not
-author or upload YAML. If the case is missing, author it with the
-`ouroboros-case-author` skill first, then run it here. `variables` are rejected.
+`create-run` starts a case that **already exists in Ouroboros**. `variables` are
+rejected, and the run uses the configured environment unless `envId` names one.
+
+### Where a case lives
+
+A case belongs to the project written in its YAML `project:` field — not to the
+environment and not to the module. Two consequences:
+
+- `create-case` refuses content whose `project:` differs from the request, so a
+  case for `auth_service` cannot silently land in `default` again.
+- `create-run` must use an environment of that project. Get it from
+  `list-environments { "projectId": "auth_service" }` and pass `envId`; the
+  configured environment is usually the `default` project's.
+
+### Authoring a case through Loom
+
+1. `list-environments { "projectId": ... }` for the target project, and keep the
+   `envId` for the run later.
+2. `list-modules { "projectId": ... }` and reuse an exact existing module name
+   instead of inventing one.
+3. Write the YAML. The `ouroboros-case-author` skill owns the case schema,
+   assertion rules and lint semantics; `id` and `project` follow
+   `^[a-z][a-z0-9_]{2,63}$`.
+4. `lint-case` and fix every `errors[]` entry before writing.
+5. `create-case { "project": "<same project>", "content": "<yaml>" }`; it lints
+   again and creates a `draft`.
+6. `create-run { "caseName": "<case id>", "envId": "<that project's env>" }`.
 
 ## Test stage
 

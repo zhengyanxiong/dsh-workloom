@@ -28,6 +28,44 @@ describe('Ouroboros Provider', () => {
     expect(() => parseOuroborosCreateInput({ caseName: 'case_a', unexpected: true })).toThrow(/input/)
   })
 
+  it('maps environment, module, lint and create-case requests to Master', async () => {
+    const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(login)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: [
+        { id: 'auth_service_local', project_id: 'auth_service', name: '认证服务本地', base_url: 'http://127.0.0.1:8080' },
+        { id: 'broken' },
+      ] } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { items: ['认证服务', { name: '订单管理' }] } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { valid: true, errors: [], warnings: ['deprecated field'] } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 'auth_login', project: 'auth_service', status: 'draft', version: 2 } }), { status: 201 }))
+    const client = createOuroborosClient(config, fetcher)
+    expect(await client.listEnvironments('auth_service')).toEqual([
+      { envId: 'auth_service_local', projectId: 'auth_service', name: '认证服务本地', baseUrl: 'http://127.0.0.1:8080' },
+    ])
+    expect(await client.listModules('auth_service')).toEqual(['认证服务', '订单管理'])
+    expect(await client.lintCase('auth_login', 'id: auth_login\n')).toEqual({ valid: true, errors: [], warnings: ['deprecated field'] })
+    expect(await client.createCase('auth_login', 'auth_service', 'id: auth_login\n')).toEqual({
+      caseId: 'auth_login', projectId: 'auth_service', status: 'draft', version: 2,
+    })
+    expect(fetcher.mock.calls[1]?.[0]).toBe('http://127.0.0.1:8000/api/v1/environments?project_id=auth_service')
+    expect(fetcher.mock.calls[2]?.[0]).toBe('http://127.0.0.1:8000/api/v1/cases/modules?project_id=auth_service')
+    expect(fetcher.mock.calls[3]?.[0]).toBe('http://127.0.0.1:8000/api/v1/cases/auth_login/lint')
+    expect(JSON.parse(String(fetcher.mock.calls[3]?.[1]?.body))).toEqual({ content: 'id: auth_login\n' })
+    expect(fetcher.mock.calls[4]?.[0]).toBe('http://127.0.0.1:8000/api/v1/cases')
+    expect(JSON.parse(String(fetcher.mock.calls[4]?.[1]?.body))).toEqual({ content: 'id: auth_login\n' })
+  })
+
+  it('sends the requested environment instead of the configured one', async () => {
+    const login = new Response(JSON.stringify({ data: { token: 'ignored' } }), { status: 200, headers: { 'set-cookie': 'session=secret; HttpOnly' } })
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(login)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { run: { id: 'run_1', status: 'queued', scope: { case_ids: ['auth_login'] } } } }), { status: 202 }))
+    const client = createOuroborosClient(config, fetcher)
+    await client.createRun({ caseName: 'auth_login', envId: 'auth_service_local' })
+    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toMatchObject({ env_id: 'auth_service_local', case_ids: ['auth_login'] })
+  })
+
   it('logs in once and reuses the session for later calls', async () => {
     const runs = JSON.stringify({ data: { items: [] } })
     const fetcher = vi.fn<typeof fetch>()
