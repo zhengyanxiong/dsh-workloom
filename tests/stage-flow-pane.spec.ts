@@ -49,6 +49,21 @@ it('scrolls the run list inside its own row instead of over the rail', () => {
   expect(declares('.runs', 'min-height: 0')).toBe(true)
 })
 
+it('shares one time column across activity rows', () => {
+  // Two-day-old rows carry the full stamp; a fixed 48px clock column wrapped it
+  // onto three lines and knocked the time out of alignment.
+  expect(declares('.timeline', 'grid-template-columns: max-content minmax(0, 1fr)')).toBe(true)
+  expect(declares('.event', 'grid-template-columns: subgrid')).toBe(true)
+})
+
+it('draws the activity connector per row instead of on the scrollport', () => {
+  // A track sized to the scrollport stopped short of the last rows and the
+  // current row's background cut it, so long activity lists showed a broken line.
+  expect(paneCss).toContain('.event::after')
+  expect(paneCss).toContain('.event:last-child::after')
+  expect(paneCss).not.toContain('.timeline::before')
+})
+
 it('stacks the three sections in one scrollable column on a narrow screen', () => {
   expect(declares('.body', 'overflow-y: auto')).toBe(true)
   expect(declares('.runsSection', 'grid-row: 2')).toBe(true)

@@ -19,6 +19,12 @@ introduces them. Releases start at 0.1.8 in this repository.
 - macOS desktop: the Loom panel owns the window drag over the shell's top
   clearance band again, so dragging the empty strip above the top bar moves the
   window while the shell's leading controls and the top bar stay clickable.
+- Stage activity lists the newest event first and draws its connector per row,
+  so a long, scrolled timeline no longer shows a broken rail or cuts the line
+  behind the highlighted row.
+- Activity timestamps share one Loom format: a local clock while an entry is
+  recent and the full `YYYY-MM-DD HH:MM:SS` stamp once it is older than two
+  days. The activity columns widened to keep the long stamp on one line.
 - Stage runs: rejecting a review closes that run before the rework opens the
   next iteration, so the run history no longer shows two runs awaiting a
   decision for one stage.

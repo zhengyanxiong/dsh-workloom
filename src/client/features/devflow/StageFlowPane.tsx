@@ -3,7 +3,7 @@
  */
 import type { ReactNode } from 'react'
 import type { StageActor, StageHistoryKind, TaskRecord } from 'dsh-workloom/types'
-import { formatClock } from '../../shared/format.ts'
+import { formatWhen } from '../../shared/format.ts'
 import type { LoomKey } from '../../shared/locales.ts'
 import {
   DEV_FLOW_STAGE_IDS,
@@ -64,7 +64,9 @@ export function StageFlowPane({ t, task, onOpenGate }: StageFlowPaneProps): Reac
   const statusText = current === undefined ? '—' : t(stageStatusKey(current.status))
   const failures = state.stages.reduce((total, stage) => total + (stage.failures?.length ?? 0), 0)
   const awaiting = state.stages.filter((stage) => stage.status === 'awaiting_review').length
-  const history = state.history
+  // Newest activity first: the decision a person has to make is the last thing
+  // that happened, not the oldest entry scrolled off the top.
+  const history = [...state.history].reverse()
   const run = current?.runs?.find(item => item.id === current.currentRunId)
   const runs = current?.runs ?? []
   const checks = current?.gate?.checks ?? []
@@ -109,7 +111,7 @@ export function StageFlowPane({ t, task, onOpenGate }: StageFlowPaneProps): Reac
           ? <span className={classes.gateEmpty}>{t('stage.noArtifact')}</span>
           : <span className={classes.gateArtifactLine}>
             <span>{t('stage.artifactBy').replace('{actor}', t(actorLabelKey(actorOf(artifact.by))))}</span>
-            <time data-loom-time dateTime={artifact.at}>{formatClock(artifact.at) ?? '—'}</time>
+            <time data-loom-time dateTime={artifact.at}>{formatWhen(artifact.at) ?? '—'}</time>
           </span>}
       </div>
     </section>}
@@ -150,9 +152,9 @@ export function StageFlowPane({ t, task, onOpenGate }: StageFlowPaneProps): Reac
             key={`${entry.at}:${String(index)}`}
             className={classes.event}
             data-tone={EVENT_TONE[entry.kind]}
-            data-current={index === history.length - 1 ? 'true' : undefined}
+            data-current={index === 0 ? 'true' : undefined}
           >
-            <time className={classes.time} data-loom-time dateTime={entry.at}>{formatClock(entry.at) ?? '—'}</time>
+            <time className={classes.time} data-loom-time dateTime={entry.at}>{formatWhen(entry.at) ?? '—'}</time>
             <span className={classes.eventBody}>
               <span className={classes.eventTitle}>
                 {t(historyLabelKey(entry.kind))}

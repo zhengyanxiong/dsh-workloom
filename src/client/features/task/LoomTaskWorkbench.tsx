@@ -16,7 +16,7 @@ import { LoomExtensionsSection } from '../settings/LoomExtensionsSection.tsx'
 import { StageArtifacts, StageStepper } from '../devflow/index.ts'
 import type { LoomHostPort } from '../../../ports/loom-host.ts'
 import { displayTaskStatus, type TaskAttemptRow } from '../../shared/projection.ts'
-import { formatClock } from '../../shared/format.ts'
+import { formatWhen } from '../../shared/format.ts'
 import { absoluteTime, relativeTime } from '../../shared/time.ts'
 import classes from './LoomTaskWorkbench.module.css'
 
@@ -246,7 +246,7 @@ export function LoomTaskWorkbench(props: LoomTaskWorkbenchProps): ReactNode {
       {recent.length > 0 && <section className={classes.activity} aria-label={t('workbench.activity')}>
         <h3 className={classes.activityHead}>{t('workbench.activity')}</h3>
         {recent.map(entry => <div key={entry.id} className={classes.activityRow}>
-          <span className={classes.activityTime}>{formatClock(entry.at) ?? '—'}</span>
+          <span className={classes.activityTime}>{formatWhen(entry.at) ?? '—'}</span>
           <span className={classes.activityBody}>
             <span>{t(AUDIT_LABEL[entry.event])}</span>
             <span>{t(ACTOR_LABEL[entry.actor])}</span>

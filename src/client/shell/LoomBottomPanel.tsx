@@ -5,7 +5,7 @@ import type { AuditEntry } from 'dsh-workloom/types'
 import { LoomDiff, type LoadWorkspaceChanges } from '../features/preview/LoomDiff.tsx'
 import { ACTOR_LABEL, AUDIT_LABEL } from '../ui/labels.ts'
 import { metaLine } from '../ui/styles.ts'
-import { formatClock } from '../shared/format.ts'
+import { formatWhen } from '../shared/format.ts'
 import type { TokenUsageView } from '../shared/projection.ts'
 import type { LoomKey } from '../shared/locales.ts'
 import { LOOM_FULLSCREEN_SURFACE } from './preview-layout.ts'
@@ -113,7 +113,7 @@ export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
       {pane === 'audit' && (audit.length === 0
         ? <p style={{ ...metaLine, margin: 0 }}>{t('bottom.activityEmpty')}</p>
         : audit.map(entry => <div key={entry.id} className={classes.auditRow}>
-            <span className={classes.auditTime}>{formatClock(entry.at) ?? '—'}</span>
+            <span className={classes.auditTime}>{formatWhen(entry.at) ?? '—'}</span>
             <span className={classes.auditEvent}>{t(AUDIT_LABEL[entry.event])}</span>
             <span className={classes.auditDetail}>{entry.detail ?? entry.sessionId ?? entry.taskId ?? entry.workspaceId ?? '—'}</span>
             <span className={classes.auditActor}>{t(ACTOR_LABEL[entry.actor])}</span>

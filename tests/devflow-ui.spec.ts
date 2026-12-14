@@ -5,7 +5,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { StageStepper } from '../src/client/features/devflow/StageStepper.tsx'
 import { StageArtifacts } from '../src/client/features/devflow/StageArtifacts.tsx'
 import { DEV_FLOW_STAGE_IDS, StageFlowPane, StageGateCard, StageHoverContent, TaskFlowFields } from '../src/client/features/devflow/index.ts'
-import { formatClock } from '../src/client/shared/format.ts'
+import { formatWhen } from '../src/client/shared/format.ts'
 import { failStage, initialFlowState, requestReview, startFlowState, type FlowExtensionId, type StageArtifact, type TaskFlowConfig } from '../src/domain/flow.ts'
 import type { TaskRecord } from '../src/api/records.ts'
 import { displayTaskStatus, pendingApprovalTasks } from '../src/client/shared/projection.ts'
@@ -33,10 +33,21 @@ function taskWith(artifacts: readonly StageArtifact[]): TaskRecord {
 
 describe('dev-flow UI', () => {
   it('formats a local clock and ignores unusable timestamps', () => {
-    expect(formatClock(undefined)).toBeUndefined()
-    expect(formatClock('')).toBeUndefined()
-    expect(formatClock('not-a-date')).toBeUndefined()
-    expect(formatClock('2026-12-07T08:27:42.000Z')).toMatch(/^\d{2}:\d{2}$/u)
+    expect(formatWhen(undefined)).toBeUndefined()
+    expect(formatWhen('')).toBeUndefined()
+    expect(formatWhen('not-a-date')).toBeUndefined()
+    const at = '2026-12-07T08:27:42.000Z'
+    expect(formatWhen(at, Date.parse(at) + 60_000)).toMatch(/^\d{2}:\d{2}$/u)
+  })
+
+  it('switches to the full local stamp once an entry is older than two days', () => {
+    const at = '2026-12-07T08:27:42.000Z'
+    const day = 24 * 60 * 60 * 1_000
+    expect(formatWhen(at, Date.parse(at) + 2 * day)).toMatch(/^\d{2}:\d{2}$/u)
+    const older = formatWhen(at, Date.parse(at) + 3 * day)
+    expect(older).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/u)
+    // The long form carries seconds, so a two-day-old row no longer reads as "just now".
+    expect(older).toContain(':42')
   })
 
   it('renders the current stage, gate type and status', () => {
@@ -60,7 +71,36 @@ describe('dev-flow UI', () => {
     expect(html).toContain('stage.notConfigured')
     const firstAt = task.flowState?.history[0]?.at
     expect(firstAt).toBeDefined()
-    expect(html).toContain(formatClock(firstAt) ?? 'missing-clock')
+    expect(html).toContain(formatWhen(firstAt) ?? 'missing-clock')
+  })
+
+  it('lists the newest activity first and marks it as current', () => {
+    const now = Date.now()
+    const minute = 60_000
+    const at = (offset: number): string => new Date(now - offset).toISOString()
+    const history = [
+      { at: at(9 * minute), kind: 'stage_enter', from: 'pending', to: 'running', by: 'machine', stageId: 'requirement' },
+      { at: at(6 * minute), kind: 'gate_request', from: 'running', to: 'awaiting_review', by: 'agent', stageId: 'requirement' },
+      { at: at(3 * minute), kind: 'gate_reject', from: 'awaiting_review', to: 'running', by: 'user', stageId: 'requirement', note: '边界不清' },
+      { at: at(1 * minute), kind: 'gate_request', from: 'running', to: 'awaiting_review', by: 'agent', stageId: 'requirement' },
+    ] as const
+    const task: TaskRecord = {
+      ...taskWith([]),
+      flowState: {
+        current: 0,
+        stages: [{ extensionId: requirement, status: 'awaiting_review', gate: { kind: 'human', status: 'pending', checks: [] } }],
+        history,
+      },
+    }
+    const html = renderToStaticMarkup(createElement(StageFlowPane, { t: translate, task }))
+    const newest = formatWhen(history[3].at)
+    const oldest = formatWhen(history[0].at)
+    expect(newest).toBeDefined()
+    expect(oldest).toBeDefined()
+    expect(html.indexOf(newest!)).toBeGreaterThanOrEqual(0)
+    expect(html.indexOf(newest!)).toBeLessThan(html.indexOf(oldest!))
+    // The newest row carries the current highlight, not the oldest one.
+    expect(html.indexOf('data-current="true"')).toBeLessThan(html.indexOf(oldest!))
   })
 
   it('names the stage of each activity and shows the approval basis', () => {

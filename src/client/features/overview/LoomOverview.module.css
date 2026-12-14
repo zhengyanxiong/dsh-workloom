@@ -82,4 +82,4 @@
 .activityDot { width: 5px; height: 5px; flex: none; margin-top: 5px; border-radius: var(--radius-pill); background: var(--color-accent); }
 .activityBody { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .activityText { color: var(--color-ink-3); font-size: var(--text-label-size); line-height: var(--text-label-lh); }
-.activityMeta { color: var(--color-muted); font-family: var(--font-mono); font-size: var(--text-nano-size); }
+.activityMeta { color: var(--color-muted); font-family: var(--font-mono); font-size: var(--text-nano-size); white-space: nowrap; }
