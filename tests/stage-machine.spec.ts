@@ -156,6 +156,9 @@ describe('stage machine', () => {
     expect(rejected.status).toBe('running')
     expect(rejected.flowState?.stages[0]?.status).toBe('running')
     expect(rejected.flowState?.stages[0]?.feedback).toBe('边界不清')
+    // The rejected review closes its run; the rework opens the next iteration.
+    expect(rejected.flowState?.stages[0]?.runs?.map(run => [run.iteration, run.status]))
+      .toEqual([[1, 'failed'], [2, 'running']])
     expect(followup).toHaveBeenCalledWith('session-1', expect.stringContaining('边界不清'))
     expect(followup).toHaveBeenCalledWith('session-1', expect.stringContaining('需求可验证'))
   })

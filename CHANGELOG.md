@@ -13,6 +13,12 @@ introduces them. Releases start at 0.1.8 in this repository.
 - macOS desktop: the Loom panel owns the window drag over the shell's top
   clearance band again, so dragging the empty strip above the top bar moves the
   window while the shell's leading controls and the top bar stay clickable.
+- Stage runs: rejecting a review closes that run before the rework opens the
+  next iteration, so the run history no longer shows two runs awaiting a
+  decision for one stage.
+- Stage pane: explicit grid rows keep the run history below the stage rail and
+  let the activity column span the full height. A short bottom pane used to
+  collapse the rail and overlap the run history.
 
 ## [1.0.0] - 2026-12-13
 
