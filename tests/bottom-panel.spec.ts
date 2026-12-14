@@ -28,6 +28,17 @@ it('hides the changed-file tag when nothing changed', () => {
   const html = renderToStaticMarkup(createElement(LoomBottomPanel, props))
   expect(html).not.toContain('data-tone="info"')
 })
+it('flags a stage awaiting review on the stage tab', () => {
+  const html = renderToStaticMarkup(createElement(LoomBottomPanel, { ...props, stagePendingCount: 1 }))
+  expect(html).toContain('data-tone="warning"')
+  expect(html).toMatch(/>1<\/span>/u)
+})
+
+it('hides the stage hint when no stage awaits review', () => {
+  const html = renderToStaticMarkup(createElement(LoomBottomPanel, props))
+  expect(html).not.toContain('data-tone="warning"')
+})
+
 it('lets the sessions pane follow the dragged panel height', () => {
   const html = renderToStaticMarkup(createElement(LoomBottomPanel, { ...props, pane: 'sessions', height: 170 }))
   expect(html).toContain('height:170px')

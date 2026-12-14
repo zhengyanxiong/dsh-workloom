@@ -8,6 +8,12 @@ introduces them. Releases start at 0.1.8 in this repository.
 
 ## [Unreleased]
 
+### Added
+
+- The bottom panel's `阶段` tab carries a warning badge while the current task
+  has a stage awaiting a human decision, so the pending approval stays visible
+  when the pane is collapsed.
+
 ### Fixed
 
 - macOS desktop: the Loom panel owns the window drag over the shell's top

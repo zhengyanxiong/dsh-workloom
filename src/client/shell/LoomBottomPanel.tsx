@@ -36,6 +36,8 @@ export interface LoomBottomPanelProps {
   readonly graphContent?: ReactNode | undefined
   readonly sessionCount?: number | undefined
   readonly runningCount?: number | undefined
+  /** Stages of the selected task waiting for a human decision. */
+  readonly stagePendingCount?: number | undefined
   readonly diffCount: number
   readonly usage: TokenUsageView | undefined
   readonly workspaceId: string | undefined
@@ -52,9 +54,14 @@ export interface LoomBottomPanelProps {
   readonly onPane: (pane: Pane) => void
 }
 
-/** Read-only count capsule for a bottom tab; hides itself at zero. */
-function CountBadge({ count }: { count: number }): ReactNode {
-  return count > 0 ? <Tag tone="info">{String(count)}</Tag> : null
+/**
+ * Read-only count capsule for a bottom tab; hides itself at zero.
+ * @param props.count - number shown in the capsule.
+ * @param props.tone - informational by default; warning where the count asks for a decision.
+ * @returns the capsule, or null at zero.
+ */
+function CountBadge({ count, tone = 'info' }: { count: number; tone?: 'info' | 'warning' }): ReactNode {
+  return count > 0 ? <Tag tone={tone}>{String(count)}</Tag> : null
 }
 
 const PANES: readonly { id: Pane; key: LoomKey }[] = [
@@ -74,7 +81,7 @@ const PANES: readonly { id: Pane; key: LoomKey }[] = [
  * @returns the bottom region of the Loom page.
  */
 export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
-  const { t, collapsed, height, collapsing = false, overlay, pane, audit, stageContent, sessionsContent, runContent, runtimeContent, graphContent, sessionCount, runningCount, diffCount, usage, workspaceId, attemptId, loadChanges, onChangesCount, wrap, onToggleWrap, onOpenInRight, onToggle, onPane } = props
+  const { t, collapsed, height, collapsing = false, overlay, pane, audit, stageContent, sessionsContent, runContent, runtimeContent, graphContent, sessionCount, runningCount, stagePendingCount, diffCount, usage, workspaceId, attemptId, loadChanges, onChangesCount, wrap, onToggleWrap, onOpenInRight, onToggle, onPane } = props
   const [diffFullscreen, setDiffFullscreen] = useState(false)
   // The sessions pane used to force a 420px body while the splitter clamps to
   // the panel maximum, so dragging that tab changed state but nothing moved.
@@ -92,7 +99,7 @@ export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
   return <section className={classes.panel}>
     {overlay}
     <div className={`${classes.tabbar} ${collapsed ? classes.tabbarCollapsed : ''}`}>
-      {PANES.map(item => <button key={item.id} type="button" className={`${classes.tab} ${pane === item.id && !collapsed ? classes.tabActive : ''}`} onClick={() => { onPane(item.id); if (collapsed) onToggle() }}>{t(item.key)}{item.id === 'diff' ? <CountBadge count={diffCount} /> : item.id === 'sessions' ? <CountBadge count={sessionCount ?? 0} /> : item.id === 'runtime' ? <CountBadge count={runningCount ?? 0} /> : item.id === 'audit' ? <CountBadge count={audit.length} /> : null}</button>)}
+      {PANES.map(item => <button key={item.id} type="button" className={`${classes.tab} ${pane === item.id && !collapsed ? classes.tabActive : ''}`} onClick={() => { onPane(item.id); if (collapsed) onToggle() }}>{t(item.key)}{item.id === 'stage' ? <CountBadge count={stagePendingCount ?? 0} tone="warning" /> : item.id === 'diff' ? <CountBadge count={diffCount} /> : item.id === 'sessions' ? <CountBadge count={sessionCount ?? 0} /> : item.id === 'runtime' ? <CountBadge count={runningCount ?? 0} /> : item.id === 'audit' ? <CountBadge count={audit.length} /> : null}</button>)}
       {!collapsed && pane === 'diff' && <button type="button" className={classes.fullscreenButton} title={t('diff.fullscreen')} aria-label={t('diff.fullscreen')} onClick={() => setDiffFullscreen(true)}><IconFullscreenOutlineRegular size={13} />{t('diff.fullscreen')}</button>}
       <button type="button" onClick={onToggle} className={`${classes.toggleButton} ${!collapsed && pane === 'diff' ? classes.toggleButtonWithFullscreen : ''}`}>{collapsed ? `▴ ${t('bottom.expand')}` : `▾ ${t('bottom.collapse')}`}</button>
     </div>

@@ -222,6 +222,10 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
     .filter(row => !archivedSessionIds.has(row.id))
   const temporarySessionList = snapshot === undefined ? [] : taskSessionRows(temporarySessionCandidates, temporaryIds, search, preferences.sessionLimit)
   const detailTask = task === undefined ? undefined : snapshot?.tasks.find(candidate => candidate.id === task.id) ?? task
+  // A stage awaiting a human decision is the one thing the collapsed bottom
+  // panel has to advertise: the tab badge is the only hint left once the pane
+  // is folded away.
+  const stagePendingCount = detailTask?.flowState?.stages.filter(stage => stage.status === 'awaiting_review').length ?? 0
   const taskVersion = detailTask === undefined || snapshot === undefined ? undefined : snapshot.versions.find(candidate => candidate.id === detailTask.versionId)
   const displayProject = currentProject ?? (taskVersion === undefined ? undefined : snapshot?.projects.find(candidate => candidate.id === taskVersion.projectId))
   const displayPresetName = displayProject?.config.agentPreset === undefined ? undefined : agentPresets.find(candidate => candidate.id === displayProject.config.agentPreset)?.name ?? displayProject.config.agentPreset
@@ -649,6 +653,7 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
       graphContent={snapshot !== undefined && taskVersion !== undefined ? <LoomVersionGraph t={t} snapshot={snapshot} version={taskVersion} sessionLabel={sessionLabel} runningSessionIds={runningSessionIds} onSelectTask={selectTask} onRelease={(workspaceId, owner) => { void ownership.releaseOwner(workspaceId, owner) }} releasingWorkspaceId={ownership.releasingWorkspace} releaseError={ownership.releaseError} onReleaseAll={() => { void ownership.releaseAllStale() }} releasingAll={ownership.releasingAll} /> : undefined}
       sessionCount={activeSessionRows.filter(row => row.archived !== true).length}
       runningCount={activeSessionRows.filter(row => row.running).length}
+      stagePendingCount={stagePendingCount}
       diffCount={diffCount}
       usage={selectedUsage}
       workspaceId={detailWorkspace?.id}
