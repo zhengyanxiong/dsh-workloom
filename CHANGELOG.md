@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Catalog
 format changes that need a manual migration are documented in the release that
 introduces them. Releases start at 0.1.8 in this repository.
 
+## [Unreleased]
+
+### Fixed
+
+- macOS desktop: the Loom panel owns the window drag over the shell's top
+  clearance band again, so dragging the empty strip above the top bar moves the
+  window while the shell's leading controls and the top bar stay clickable.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

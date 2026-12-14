@@ -426,6 +426,10 @@ export function LoomPanel({ t, useSessions, useSessionStatus, retainSession, fil
     return () => { delete document.body.dataset.theme }
   }, [resolvedLoomTheme])
   return <div ref={rootRef} data-theme={resolvedLoomTheme} data-density={preferences.density} data-loom-reduced-motion={preferences.reducedMotion ? 'true' : undefined} className={`${LOOM_ROOT_CLASS} loom-root ${shell.root}`}>
+    {/* The native conversation header this panel replaces carried the macOS
+        window drag over the shell's clearance band; the band above the topbar
+        owns it again without painting or swallowing the leading controls. */}
+    <div className={shell.windowDrag} data-window-drag aria-hidden="true" />
     <LoomThemeStyles />
     <LoomGlobalStyles fontSize={preferences.fontSize} />
     <LoomCommandPalette open={paletteOpen} t={t} snapshot={snapshot} onClose={() => setPaletteOpen(false)} onActivate={activatePaletteItem} />
