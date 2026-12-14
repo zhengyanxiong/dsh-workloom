@@ -96,38 +96,44 @@ export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
     return () => { window.removeEventListener('keydown', onKey) }
   }, [diffFullscreen])
   const diffBody = <LoomDiff t={t} workspaceId={workspaceId} {...(attemptId === undefined ? {} : { attemptId })} loadChanges={loadChanges} wrap={wrap} onToggleWrap={onToggleWrap} {...onOpenInRight === undefined ? {} : { onOpenInRight }} {...onChangesCount === undefined ? {} : { onChangesCount }} />
-  return <section className={classes.panel}>
-    {overlay}
-    <div className={`${classes.tabbar} ${collapsed ? classes.tabbarCollapsed : ''}`}>
-      {PANES.map(item => <button key={item.id} type="button" className={`${classes.tab} ${pane === item.id && !collapsed ? classes.tabActive : ''}`} onClick={() => { onPane(item.id); if (collapsed) onToggle() }}>{t(item.key)}{item.id === 'stage' ? <CountBadge count={stagePendingCount ?? 0} tone="warning" /> : item.id === 'diff' ? <CountBadge count={diffCount} /> : item.id === 'sessions' ? <CountBadge count={sessionCount ?? 0} /> : item.id === 'runtime' ? <CountBadge count={runningCount ?? 0} /> : item.id === 'audit' ? <CountBadge count={audit.length} /> : null}</button>)}
-      {!collapsed && pane === 'diff' && <button type="button" className={classes.fullscreenButton} title={t('diff.fullscreen')} aria-label={t('diff.fullscreen')} onClick={() => setDiffFullscreen(true)}><IconFullscreenOutlineRegular size={13} />{t('diff.fullscreen')}</button>}
-      <button type="button" onClick={onToggle} className={`${classes.toggleButton} ${!collapsed && pane === 'diff' ? classes.toggleButtonWithFullscreen : ''}`}>{collapsed ? `▴ ${t('bottom.expand')}` : `▾ ${t('bottom.collapse')}`}</button>
-    </div>
-    {!collapsed && <div className={`${classes.body} ${pane === 'stage' || pane === 'sessions' || pane === 'run' || pane === 'runtime' || pane === 'graph' ? classes.bodyText : classes.bodyMono}`} style={{ height: collapsing ? 0 : bodyHeight, ...(collapsing ? { overflow: 'hidden' as const, transition: 'height 180ms ease' } : {}) }}>
-      {pane === 'diff' && diffBody}
-      {pane === 'stage' && stageContent}
-      {pane === 'sessions' && sessionsContent}
-      {pane === 'run' && runContent}
-      {pane === 'runtime' && runtimeContent}
-      {pane === 'graph' && graphContent}
-      {pane === 'audit' && (audit.length === 0
-        ? <p style={{ ...metaLine, margin: 0 }}>{t('bottom.activityEmpty')}</p>
-        : audit.map(entry => <div key={entry.id} className={classes.auditRow}>
-            <span className={classes.auditTime}>{formatWhen(entry.at) ?? '—'}</span>
-            <span className={classes.auditEvent}>{t(AUDIT_LABEL[entry.event])}</span>
-            <span className={classes.auditDetail}>{entry.detail ?? entry.sessionId ?? entry.taskId ?? entry.workspaceId ?? '—'}</span>
-            <span className={classes.auditActor}>{t(ACTOR_LABEL[entry.actor])}</span>
-          </div>))}
-      {pane === 'costs' && (usage === undefined
-        ? <p style={{ ...metaLine, margin: 0 }}>{t('ctx.notTracked')}</p>
-        : <div className={classes.usage}>
-            <span>{t('ctx.usageInput')}: {String(usage.uncachedInputTokens)}</span>
-            <span>{t('ctx.usageOutput')}: {String(usage.outputTokens)}</span>
-            <span>{t('ctx.usageCached')}: {String(usage.cacheReadTokens + usage.cacheWriteTokens)}</span>
-            <span>{t('ctx.usageTotal')}: {String(usage.uncachedInputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens)}</span>
-            <span style={metaLine}>{t('ctx.usageNote')}</span>
-          </div>)}
-    </div>}
+  // The expanded Diff anchors to the Loom root, not to the dock: the panel owns
+  // `position: relative` for its collapse overlay, so an overlay rendered inside
+  // it would be trapped in the dock's box and the "fullscreen" would change
+  // nothing. Rendering it beside the dock makes the root its containing block.
+  return <>
+    <section className={classes.panel}>
+      {overlay}
+      <div className={`${classes.tabbar} ${collapsed ? classes.tabbarCollapsed : ''}`}>
+        {PANES.map(item => <button key={item.id} type="button" className={`${classes.tab} ${pane === item.id && !collapsed ? classes.tabActive : ''}`} onClick={() => { onPane(item.id); if (collapsed) onToggle() }}>{t(item.key)}{item.id === 'stage' ? <CountBadge count={stagePendingCount ?? 0} tone="warning" /> : item.id === 'diff' ? <CountBadge count={diffCount} /> : item.id === 'sessions' ? <CountBadge count={sessionCount ?? 0} /> : item.id === 'runtime' ? <CountBadge count={runningCount ?? 0} /> : item.id === 'audit' ? <CountBadge count={audit.length} /> : null}</button>)}
+        {!collapsed && pane === 'diff' && <button type="button" className={classes.fullscreenButton} title={t('diff.fullscreen')} aria-label={t('diff.fullscreen')} onClick={() => setDiffFullscreen(true)}><IconFullscreenOutlineRegular size={13} />{t('diff.fullscreen')}</button>}
+        <button type="button" onClick={onToggle} className={`${classes.toggleButton} ${!collapsed && pane === 'diff' ? classes.toggleButtonWithFullscreen : ''}`}>{collapsed ? `▴ ${t('bottom.expand')}` : `▾ ${t('bottom.collapse')}`}</button>
+      </div>
+      {!collapsed && <div className={`${classes.body} ${pane === 'stage' || pane === 'sessions' || pane === 'run' || pane === 'runtime' || pane === 'graph' ? classes.bodyText : classes.bodyMono}`} style={{ height: collapsing ? 0 : bodyHeight, ...(collapsing ? { overflow: 'hidden' as const, transition: 'height 180ms ease' } : {}) }}>
+        {pane === 'diff' && diffBody}
+        {pane === 'stage' && stageContent}
+        {pane === 'sessions' && sessionsContent}
+        {pane === 'run' && runContent}
+        {pane === 'runtime' && runtimeContent}
+        {pane === 'graph' && graphContent}
+        {pane === 'audit' && (audit.length === 0
+          ? <p style={{ ...metaLine, margin: 0 }}>{t('bottom.activityEmpty')}</p>
+          : audit.map(entry => <div key={entry.id} className={classes.auditRow}>
+              <span className={classes.auditTime}>{formatWhen(entry.at) ?? '—'}</span>
+              <span className={classes.auditEvent}>{t(AUDIT_LABEL[entry.event])}</span>
+              <span className={classes.auditDetail}>{entry.detail ?? entry.sessionId ?? entry.taskId ?? entry.workspaceId ?? '—'}</span>
+              <span className={classes.auditActor}>{t(ACTOR_LABEL[entry.actor])}</span>
+            </div>))}
+        {pane === 'costs' && (usage === undefined
+          ? <p style={{ ...metaLine, margin: 0 }}>{t('ctx.notTracked')}</p>
+          : <div className={classes.usage}>
+              <span>{t('ctx.usageInput')}: {String(usage.uncachedInputTokens)}</span>
+              <span>{t('ctx.usageOutput')}: {String(usage.outputTokens)}</span>
+              <span>{t('ctx.usageCached')}: {String(usage.cacheReadTokens + usage.cacheWriteTokens)}</span>
+              <span>{t('ctx.usageTotal')}: {String(usage.uncachedInputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens)}</span>
+              <span style={metaLine}>{t('ctx.usageNote')}</span>
+            </div>)}
+      </div>}
+    </section>
     {diffFullscreen && pane === 'diff' && <section aria-label={t('diff.title')} className={classes.fullscreen} style={LOOM_FULLSCREEN_SURFACE}>
       <div className={classes.fullscreenHead}>
         <strong className={classes.fullscreenTitle}>{t('diff.title')}</strong>
@@ -136,5 +142,5 @@ export function LoomBottomPanel(props: LoomBottomPanelProps): ReactNode {
       </div>
       <div className={classes.fullscreenBody}>{diffBody}</div>
     </section>}
-  </section>
+  </>
 }

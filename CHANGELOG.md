@@ -19,6 +19,9 @@ introduces them. Releases start at 0.1.8 in this repository.
 - macOS desktop: the Loom panel owns the window drag over the shell's top
   clearance band again, so dragging the empty strip above the top bar moves the
   window while the shell's leading controls and the top bar stay clickable.
+- The bottom dock's `全屏` (expanded Diff) covers the Loom panel again: the
+  overlay rendered inside the dock, and the dock's own `position: relative`
+  trapped it in the dock's box, so expanding changed nothing.
 - Stage activity lists the newest event first and draws its connector per row,
   so a long, scrolled timeline no longer shows a broken rail or cuts the line
   behind the highlighted row.

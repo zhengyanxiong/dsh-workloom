@@ -35,6 +35,9 @@ it('expands the Diff against the Loom panel instead of the window', async () => 
   await act(async () => { open?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
   const section = container.querySelector<HTMLElement>(`section[aria-label="${en['diff.title']}"]`)
   expect(section).not.toBeNull()
+  // The dock owns `position: relative` for its collapse overlay; an expanded
+  // Diff rendered inside it would be trapped in the dock and look inert.
+  expect(section?.parentElement).toBe(container)
   expect(getComputedStyle(section as HTMLElement).position).toBe('absolute')
   expect((section as HTMLElement).style.inset).toMatch(/^0(px)?$/u)
   await act(async () => {
