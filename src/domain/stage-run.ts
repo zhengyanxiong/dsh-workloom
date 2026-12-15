@@ -100,7 +100,14 @@ export function syncStageRuns(state: TaskFlowState, context: StageRunContext): T
         continue
       }
       const opened = startsRun(last, record.extensionId, context)
-      result = replaceStage(result, index, patchRecord(record, [...runs, opened], opened.id))
+      // A stage that returns to running from review keeps the rejected run
+      // open unless it is closed here: the rework opens a new iteration, and
+      // two runs would otherwise both claim to await a decision.
+      const superseded = last?.status === 'awaiting_review'
+        ? finishRun(last, 'failed', context.at)
+        : undefined
+      const kept = superseded === undefined ? runs : [...runs.slice(0, -1), superseded]
+      result = replaceStage(result, index, patchRecord(record, [...kept, opened], opened.id))
       continue
     }
     const target = runStatusOf(record.status)

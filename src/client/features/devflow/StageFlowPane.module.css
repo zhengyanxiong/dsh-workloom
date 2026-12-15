@@ -222,10 +222,16 @@
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  /* The rail keeps its own height and the runs take the remainder: with only
+     implicit auto rows, a short bottom pane collapsed the rail to its label,
+     so the stepper overflowed into the runs and both columns lost their
+     measured boxes. */
+  grid-template-rows: max-content minmax(0, 1fr);
   gap: var(--space-5);
   flex: 1;
   min-width: 0;
   min-height: 0;
+  align-content: start;
   padding: var(--space-3) var(--space-4) var(--space-2);
 }
 
@@ -237,7 +243,14 @@
   min-height: 0;
 }
 
+.railSection {
+  grid-column: 1;
+  grid-row: 1;
+}
+
 .timelineSection {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   overflow: hidden;
 }
 
@@ -382,10 +395,13 @@
 
 .timeline {
   position: relative;
-  display: flex;
+  display: grid;
+  /* One shared time column: a two-day-old row carries the full stamp, and every
+     body still lines up under it. */
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--space-2);
+  row-gap: 1px;
   flex: 1;
-  flex-direction: column;
-  gap: 1px;
   min-height: 0;
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -393,24 +409,46 @@
   list-style: none;
 }
 
-.timeline::before {
+.event {
+  position: relative;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: start;
+  min-width: 0;
+  padding: 2px 0 2px var(--space-8);
+}
+
+/* Without subgrid the row keeps the old shape and its fixed clock column. */
+@supports not (grid-template-columns: subgrid) {
+  .event {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .time {
+    width: 120px;
+    flex: none;
+  }
+}
+
+/* Every row draws its own connector down to the next dot. One track on the
+   scrollport stopped short of the last rows and any current row's background
+   cut it, so a long, scrolled activity list showed a broken line. */
+.event::after {
   content: '';
   position: absolute;
-  top: 8px;
-  bottom: 8px;
   left: 2.5px;
+  top: 11px;
+  bottom: -12px;
   width: 1px;
   background: var(--color-line-strong);
   opacity: 0.45;
 }
 
-.event {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: 2px 0 2px var(--space-8);
+.event:last-child::after {
+  display: none;
 }
 
 .event::before {
@@ -441,8 +479,7 @@
 }
 
 .time {
-  flex: none;
-  width: 48px;
+  white-space: nowrap;
   color: var(--color-muted);
   font-family: var(--font-mono);
   font-size: var(--text-nano-size);
@@ -474,16 +511,26 @@
 @media (max-width: 720px) {
   .body {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content max-content max-content;
     gap: var(--space-3);
+    overflow-y: auto;
+  }
+
+  .railSection {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .runsSection {
+    grid-column: 1;
+    grid-row: 2;
   }
 
   .timelineSection {
+    grid-column: 1;
+    grid-row: 3;
     padding-top: var(--space-2);
     border-top: 1px solid var(--color-line-soft);
-  }
-
-  .body {
-    grid-template-rows: minmax(0, auto) minmax(0, 1fr);
   }
 
   .stepStatus { display: none; }
@@ -495,12 +542,19 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+  min-height: 0;
+  grid-column: 1;
+  grid-row: 2;
+  overflow: hidden;
 }
 
 .runs {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;

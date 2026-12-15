@@ -48,19 +48,37 @@
 :global(html[data-platform='darwin']) .root {
   padding-top: var(--dsh-frame-top-clearance, 48px);
 }
-/* Full-bleed mode pins the panel to the viewport, escaping the frame padding,
-   so it reserves the desktop chrome itself: on Windows the caption row carries
-   the app menu and window controls, and on macOS the traffic lights sit in the
-   same clearance band. Keeping the top edge below them stops the Loom topbar
-   from covering the native titlebar and its left-hand buttons. */
+/* The clearance band above the topbar is window chrome: the shell only gives
+   `data-window-drag` boxes the native drag, and the conversation header that
+   normally covers this band is replaced by the panel. The band adds that drag
+   back without painting (the shell chrome stays visible through it) and
+   without taking pointer events from the traffic lights or the shell's leading
+   controls, whose own no-drag regions subtract from it in DOM order. */
+:global(html[data-platform='darwin']) .windowDrag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--dsh-frame-top-clearance, 48px);
+  pointer-events: none;
+}
+/* Full-bleed mode takes the window's top edge so that band is real layout; an
+   offset above the fixed root would rely on clipped boxes still contributing
+   native regions. The clearance moves into padding, so the topbar still starts
+   below the traffic lights and the leading controls; the root paints only
+   below it and forwards pointer events to keep those controls clickable. */
 :global(body.loom-fullwidth) .root {
   position: fixed;
-  top: var(--dsh-frame-top-clearance, 0px);
+  top: 0;
   right: 0;
   bottom: 0;
   left: 0;
   z-index: 80;
-  width: 100vw;
-  height: calc(100vh - var(--dsh-frame-top-clearance, 0px));
-  padding-top: 0;
+  box-sizing: border-box;
+  padding-top: var(--dsh-frame-top-clearance, 0px);
+  background-clip: content-box;
+  pointer-events: none;
+}
+:global(body.loom-fullwidth) .root > :not(.windowDrag) {
+  pointer-events: auto;
 }

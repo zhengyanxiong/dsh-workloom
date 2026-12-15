@@ -6,6 +6,35 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Catalog
 format changes that need a manual migration are documented in the release that
 introduces them. Releases start at 0.1.8 in this repository.
 
+## [1.0.1] - 2026-12-15
+
+### Added
+
+- The bottom panel's `阶段` tab carries a warning badge while the current task
+  has a stage awaiting a human decision, so the pending approval stays visible
+  when the pane is collapsed.
+
+### Fixed
+
+- macOS desktop: the Loom panel owns the window drag over the shell's top
+  clearance band again, so dragging the empty strip above the top bar moves the
+  window while the shell's leading controls and the top bar stay clickable.
+- The bottom dock's `全屏` (expanded Diff) covers the Loom panel again: the
+  overlay rendered inside the dock, and the dock's own `position: relative`
+  trapped it in the dock's box, so expanding changed nothing.
+- Stage activity lists the newest event first and draws its connector per row,
+  so a long, scrolled timeline no longer shows a broken rail or cuts the line
+  behind the highlighted row.
+- Activity timestamps share one Loom format: a local clock while an entry is
+  recent and the full `YYYY-MM-DD HH:MM:SS` stamp once it is older than two
+  days. The activity columns widened to keep the long stamp on one line.
+- Stage runs: rejecting a review closes that run before the rework opens the
+  next iteration, so the run history no longer shows two runs awaiting a
+  decision for one stage.
+- Stage pane: explicit grid rows keep the run history below the stage rail and
+  let the activity column span the full height. A short bottom pane used to
+  collapse the rail and overlap the run history.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

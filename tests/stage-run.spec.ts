@@ -69,6 +69,25 @@ describe('stage runs', () => {
     expect(retried.stages[0]?.currentRunId).toBe('run-2')
   })
 
+  it('closes the rejected run when the stage returns to running', () => {
+    const state = running()
+    const awaiting = syncStageRuns({
+      ...state,
+      stages: state.stages.map((stage, index) => index === 0 ? { ...stage, status: 'awaiting_review' } : stage),
+    }, context('review'))
+    expect(awaiting.stages[0]?.runs?.[0]?.status).toBe('awaiting_review')
+    const reworked = syncStageRuns({
+      ...awaiting,
+      stages: awaiting.stages.map((stage, index) => index === 0 ? { ...stage, status: 'running' } : stage),
+    }, context('run-2', '2026-12-12T10:20:00.000Z'))
+    expect(reworked.stages[0]?.runs?.map(run => [run.iteration, run.status]))
+      .toEqual([[1, 'failed'], [2, 'running']])
+    expect(reworked.stages[0]?.runs?.[0]?.finishedAt).toBe('2026-12-12T10:20:00.000Z')
+    expect(reworked.stages[0]?.currentRunId).toBe('run-2')
+    // A rejected review must not stay pending beside the rework iteration.
+    expect(reworked.stages[0]?.runs?.some(run => run.status === 'awaiting_review')).toBe(false)
+  })
+
   it('records artifacts and checks on the current run', () => {
     const state = running()
     const withArtifact = attachRunArtifact(state, requirement, 'artifact-1')

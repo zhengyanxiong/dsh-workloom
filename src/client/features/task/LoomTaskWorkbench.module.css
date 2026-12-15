@@ -301,7 +301,8 @@
 
 .activityRow {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  /* Fits the two-day-old full stamp without wrapping the clock column. */
+  grid-template-columns: 120px minmax(0, 1fr);
   gap: var(--space-3);
   align-items: baseline;
   padding: var(--space-2) 0;
