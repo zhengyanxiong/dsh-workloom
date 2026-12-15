@@ -6,7 +6,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Catalog
 format changes that need a manual migration are documented in the release that
 introduces them. Releases start at 0.1.8 in this repository.
 
-## [Unreleased]
+## [1.0.1] - 2026-12-15
 
 ### Added
 
